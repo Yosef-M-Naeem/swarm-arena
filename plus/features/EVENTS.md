@@ -1,0 +1,41 @@
+# EVENTS (append-only). Format: name · fields · meaning · emitter
+## RULES (p2.js engine, synced to guests by p6.js; seats are already rotated for guests)
+- `sw` · [k,0,0,-1,typeIdx] · special wave starts; BT_KEYS[typeIdx]: 'mi' = SWARM (16 minis), 'au' = GOLD RUSH, 'gi' = BOSS (giant ball) · RULES
+- `pu` · [k,x,y,-1,puIdx] · a floor pick-up appeared at world x,y; PU_KEYS[puIdx] (sh shield, wd wide, sl stasis, mb multiball, fz freeze, hp heal, mg magnet+, bn bounty) · RULES
+- `pg` · [k,x,y,seat,puIdx] · seat claimed a pick-up (also sent when a Medic ball heals: puIdx = heal) · RULES
+- `tr` · [k,x,y,seat,code,pts] · trick-shot bonus; TRICKS[code] = BANK, TRICK SHOT, REVENGE, MULTI, KO, GOLD STEAL, GOLD · RULES
+- `cb` · [k,x,y,seat,mult] · seat's combo multiplier went up (x2..x5; every 6 returns without conceding) · RULES
+- `sp` · [k,x,y,seat] · a Splitter ball (or Multiball pick-up) split into 3 · RULES
+- `ko` · [k,x,y,killer,victim] · killer's goal knocked victim out (+250) · RULES
+- `ls` · [k,x,y,seat] · seat is on Last Stand (1 life: paddle +25%, reach +25) · RULES
+- `rsp` · [k,x,y,seat] · Survival: a bot respawned with 3 lives · RULES
+- `crown` · [k,x,y,seat] · King of the Bowl: new crown holder · RULES
+- `mend` · [k,0,0,winSeat] · match over (any mode), right before ph='over' · RULES
+- `wall` with seat -1 and e[4]=2 · ball hit a Glacier ice pillar (play a metal/ice clank) · RULES
+### RULES state other agents can read (all on `room`, also on guests)
+- `room.mode` 'classic'|'survival'|'team'|'potato'|'king'|'daily'|'practice'; `room.diff` 'easy'|'normal'|'hard'|'nightmare'
+- `room.gt` seconds played this match, `room.kt` King timer (match ends at 180), `room.crown` seat, `room.wt` winning team, `room.miss` Practice misses
+- `room.hz` hazards [{k:'vn'|'sd'|'dd'|'ic'|'ip'|'gw',x,y,r,o?,a?,w?}] (world pos: `Engine.hzPos(room,h)`), `room.pu` pick-ups [{id,k,x,y,t}], `room.biome`, `room.tw` daily twists
+- per ball: `b.t` type key of BALL_TYPES ('hv','sp','gh','au','sl','zz','mi','md','gi'), radius = BALL_TYPES[b.t].r||10; ghost hidden when `!Engine.ghostVis(room,b)`
+- per player: `p.cb` combo count, `p.fx.fz/wd/sl/mg` seconds left of Freeze/Wide/Stasis/Magnet+, `p.ls` last stand, `p.rs` respawn timer, `p.team` 0/1 (-1 = none), `p.pers` index into PERSONAS
+- per player stats for results: `p.st = {h hits, g goals scored, ko, cb best combo, pu pick-ups, tr trick shots}`
+### RULES API
+- Lists: `GAME_MODES`, `BOT_LEVELS` (= `DIFFICULTIES`), `PERSONAS`, `BALL_TYPES`, `PICKUPS`, `HAZARDS`, `TRICKS`, `DAILY_TWISTS` ({id,name,desc} objects)
+- `getGameMode()/setGameMode(id)`, `getDifficulty()/setDifficulty(id)` (keeps SOCIAL's `INP.bots` in sync), `RULES.set(k,v)` for 'types'|'pickups'|'hazards'|'assist' (0/1)
+- `RULES.daily()` → {seed,biome,twists,text,best}; `RULES.best(modeId)` → {score,round,time}; `rulesResult` after a match (mode, score, round, time, nb new-best flags, st)
+- Menu: RULES adds an "Extras" toggle row (and a mode select only if `#hub` is missing, a difficulty select only if `#botLv` is missing).
+- HOOK IN p4.js (VISUALS please keep): in the ball loop right after the `if(b.bomb){...}` line:
+  `const lk=b.t&&typeof RULES_LOOK==='function'&&RULES_LOOK(b);if(lk){cc=lk[0];em=lk[1];v.grp.visible=lk[2];v.grp.scale.multiplyScalar(lk[3]);v.grp.position.y+=BR*(lk[3]-1)}`
+  (RULES_LOOK(b) → [THREE.Color, emissive, visible, scale]). Hazards, pick-ups, popups and the mode line are drawn by RULES by wrapping `worldOverlay()`; RULES also wraps `events()`.
+## CARDS (meta_cards.js on host/solo; guests get them through the normal event sync, seats rotated)
+- `coin` · [k,x,y,seat,n] · seat gained n coins (round cash-out, Tip Jar, Jackpot, Bounty Hunter, Thorn Crown); x,y = that paddle · CARDS
+- `cfx` · [k,x,y,seat,kind] · a card effect fired; kind: 'crit' (ball turned hot, x,y = ball), 'split' (Mitosis, x,y = ball), 'heal' (Leech / Iron Heart), 'shield' (Spite), 'echo' (cooldown refund), 'phoenix' (Firebird recharge), 'set' (set bonus unlocked), 'evo' (evolution taken), 'buy' (shop purchase), 'skip' (draft skipped) · CARDS
+### CARDS state/API other agents can read
+- `CARDS[i]` = [name, text, tier, cat, apply, meta]; tiers 0-3 normal, 4 EVOLVED, 5 CURSED, 6 RELIC, 7 RUN modifier, 8 SET bonus; `TIERS`, `CAT` (16 categories), `kindOf(i)` 'card'|'curse'|'evo'|'relic'|'set'|'mod'
+- `CODEX.all()` → [{i,name,text,tier,tierName,tierColor,cat,catName,color,kind,need,cost,seen,picked}], `CODEX.card(i)` → card HTML (same look as the draft), `CODEX.progress()` → {seen,total}
+- `cardHud(p=room.P[0])` → {coin, ban, reroll (cost), relics[], seed, mod}; coins also at `p.m.coin` (synced in M)
+- `RUN` {mod, pick, seed}; `RUN_MODS` [[id,name,text]] (menu select `#runMod`, field `#runField`)
+## AUDIO (audio.js) — consumes every event above; no new events
+- API: audioVolume(bus,v) bus master|music|sfx|ui|voice|amb; audioOption(key,v) voice|amb|stems|uiSfx|thump|mono; auBuildSettings(el) (auto-mounted in #audioOpts after #musicRow if absent); AUDIO_JUKEBOX/auJukebox(id|null); AUDIO_SFX_TEST/auSoundTest(i); auSay(text); EV_SFX[k]=fn(x,s,e) to add sounds. PALETTES[k].audio='Desert' etc. picks a biome sound set.
+- INPUT+SOCIAL: p4 fixed keys V/O/R now skip when the key is bound in CTL (hook line in p4 keydown). Request to UI (controls.js): add CTL actions 'camMode','photo','replay' calling VFX.set('cam',next)/VFX.photo()/VFX.replay(); then p4's listener can be gated on typeof CTL==='undefined'.
+- INPUT+SOCIAL: globals INP (input-feel options), SOC (emote(i), say(i), qr(text)), couchSeat (seat of couch P2 or null). Host shared state key `soc` (see parts/social.js header). p6 hook: netOpen(asHost, forcedCode).

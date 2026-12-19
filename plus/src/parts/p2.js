@@ -1,0 +1,676 @@
+ return '<button class="tier'+t+'" style="--tone:'+tone+';--mist:'+tone+'40;--rar:'+tc+'" onclick="pick('+j+')"><small><b>'+(j+1)+'</b>'+type+'</small><svg aria-hidden="true" viewBox="0 0 160 110"><circle cx="80" cy="55" r="51" opacity=".3" stroke-dasharray="2 7"/>'+symbols[cat]+'</svg><strong>'+n+'</strong><span>'+txt+'</span><i>'+'★'.repeat(t+1)+' '+tn+'</i></button>'
+}
+function draft(){
+ const p=room.P[0];offers=offerFor(p,room.lv);
+ if(!offers.length){room.gate.delete(0);if(!room.gate.size)room.timer=1.3;return}
+ showDraft(room.lv)
+}
+function showDraft(lv){
+ $('reason').textContent='ROUND '+String(lv).padStart(2,'0')+' CLEAR   /   PICK ONE · IT WON\'T BE OFFERED AGAIN';
+ $('cards').innerHTML=offers.map((i,j)=>upgradeCard(i,j)).join('');
+ clearInput();$('draft').showModal();sound(330,.3,990,'square',.03)
+}
+function pick(j){if(!$('draft').open||offers[j]==null)return;if(Net.role==='client'){netSet({pk:[room.lv,j]})}else{grant(room.P[0],offers[j]);room.gate.delete(0);if(!room.gate.size)room.timer=1.3}offers=[];$('draft').close();clearInput();sound(500,.25,1100)}
+$('draft').oncancel=e=>e.preventDefault();
+function selectCount(n,force){
+ if(playing||(Net.role==='client'&&!force))return;
+ count=n;
+ room=Engine.mkRoom('solo',Math.max(4,n));
+ T=tau/room.N;L=A*Math.tan(T/2);cache='';
+ Engine.startGame(room);
+ for(let el of $('seats').children)el.classList.toggle('active',+el.textContent===n);$('mode').textContent='SOLO  /  '+n+' PLAYERS';$('desc').textContent=typeof rulesDesc==='function'?rulesDesc():(['','','Duel','','Square','','Hexagon','','Octagon'][n])+' · You vs '+(n-1)+' bot'+(n===2?'':'s');
+ if(typeof ensureView==='function')ensureView();
+ if(Net.role==='host')netReseat();else if(Net.role)applyIdentity()}
+$('depth').onclick=()=>{deep=!deep;$('depth').textContent=deep?'3D':'2.5D'};
+function fire(){const p=room.P[0];if(Net.role==='client'){if(p.m.bomb&&!(p.reload>0))Net.bombN++;return}fireFor(0)}
+function fireFor(s){
+ const p=room.P[s],c=room.c;if(!p.m.bomb||p.reload>0||room.fuse||room.ph!=='play')return;
+ p.reload=20;const th=p.aim*1.48,[x,y]=Engine.toW(c,s,p.u,450),[dx,dy]=Engine.toW(c,s,Math.sin(th),-Math.cos(th));
+ room.balls.push({id:room.nid++,x,y,z:0,vx:dx*610,vy:dy*610,last:s,prev:-1,cap:-1,hot:0,bomb:6});if(s===0)sound(160,.22,820)
+}
+
+// ================= RULES (PLUS): game modes, bot levels, ball types, pick-ups, biome hazards =================
+// Public API (documented in plus/features/EVENTS.md): GAME_MODES, BOT_LEVELS, PERSONAS, BALL_TYPES, PICKUPS, HAZARDS, RULES.
+const GAME_MODES=[
+ {id:'classic',name:'Classic',desc:'Rounds of waves and upgrade drafts. Last paddle standing wins.'},
+ {id:'survival',name:'Survival',desc:'Endless. Bots come back after 8 s, you do not. Survive as long as you can.'},
+ {id:'team',name:'Teams',desc:'Every other side is your team mate. Last team standing wins.',min:4},
+ {id:'potato',name:'Hot Potato',desc:'Only ticking balls. Whoever touched it last when it blows loses a life.'},
+ {id:'king',name:'King of the Bowl',desc:'3-minute points battle. Goals cost points, not lives. The leader wears the crown, scores double and draws the waves.'},
+ {id:'daily',name:'Daily Challenge',desc:'Today\'s seed picks the arena, two twists and every roll. Same for everyone.'},
+ {id:'practice',name:'Practice',desc:'No bots, lives never drop. Try every ball type, pick-up and hazard.'}];
+const BOT_LEVELS=[
+ {id:'easy',name:'Easy',desc:'Slow, forgiving bots that rarely shoot.',spd:.72,err:55,fire:.45,bank:0,react:.3},
+ {id:'normal',name:'Normal',desc:'The classic bots.',spd:1,err:25,fire:1,bank:0,react:0},
+ {id:'hard',name:'Hard',desc:'Quick bots that read wall bounces and shoot often.',spd:1.16,err:12,fire:1.6,bank:1,react:0},
+ {id:'nightmare',name:'Nightmare',desc:'Near-perfect reads, full-charge corner shots, they hunt the leader.',spd:1.36,err:4,fire:2.4,bank:2,react:0}];
+const PERSONAS=[
+ {id:'vulture',name:'Vulture',desc:'Shoots at whoever has the fewest lives',fire:1,hold:[.35,1.1]},
+ {id:'brawler',name:'Brawler',desc:'Shoots often, at the leader',fire:1.7,hold:[.2,.6]},
+ {id:'keeper',name:'Keeper',desc:'Defends first, shoots rarely',fire:.55,hold:[.3,.8]},
+ {id:'sniper',name:'Sniper',desc:'Waits for full charge, aims at the corners',fire:.9,hold:[.9,1.6]},
+ {id:'trick',name:'Trickster',desc:'Radial pulses and bank shots',fire:1.2,hold:[.35,1]}];
+// r = radius, spd = speed factor, dmg = goal damage, grip = magnet grip factor, nomag = magnet-immune, col/em = look
+const BALL_TYPES={
+ hv:{name:'Heavy',r:13,spd:.82,dmg:2,grip:.4,mass:2.5,col:0x6a6e7e,em:.04},
+ sp:{name:'Splitter',col:0x7cc6d6,em:.18},
+ gh:{name:'Ghost',col:0xc4cbe6,em:.35},
+ au:{name:'Golden',col:0xe8b83c,em:.4,dmg:0},
+ sl:{name:'Slick',col:0x9bd88a,em:.15,nomag:1},
+ zz:{name:'Zigzag',col:0xd08ac8,em:.18},
+ mi:{name:'Mini',r:6,spd:1.22,col:0xf2efe6,em:.25},
+ md:{name:'Medic',col:0x6fd89e,em:.3},
+ gi:{name:'Giant',r:28,spd:.62,dmg:3,grip:.12,mass:6,col:0xa84a3c,em:.12}};
+const BT_KEYS=Object.keys(BALL_TYPES);
+const PICKUPS={
+ sh:{name:'Shield',g:'S',col:'#8fc3d9'},wd:{name:'Wide',g:'W',col:'#f0b44c'},sl:{name:'Stasis',g:'T',col:'#9aa7e8'},mb:{name:'Multiball',g:'M',col:'#7cc6d6'},
+ fz:{name:'Freeze',g:'F',col:'#cfe8f0'},hp:{name:'Heal',g:'H',col:'#6fd89e'},mg:{name:'Magnet+',g:'C',col:'#e08ab8'},bn:{name:'Bounty',g:'$',col:'#e8b83c'}};
+const PU_KEYS=Object.keys(PICKUPS);
+const HAZARDS={vn:{name:'Vines',col:'#5f9a4a'},sd:{name:'Sand trap',col:'#c8a060'},dd:{name:'Dust devil',col:'#d8b880'},ic:{name:'Ice slide',col:'#bfe4f2'},ip:{name:'Ice pillar',col:'#e6f6fc'},gw:{name:'Gravity well',col:'#9a86e0'}};
+const HZ_KEYS=Object.keys(HAZARDS);
+const TRICKS=['BANK','TRICK SHOT','REVENGE','MULTI','KO','GOLD STEAL','GOLD'];
+const DAILY_TWISTS=[['swift','Swift balls +15%'],['ghosts','Ghost balls everywhere'],['giants','A boss every round'],['bounty','Double pick-ups'],['wide','Every paddle +20%'],['heavy','Heavy metal'],['storm','Hazards from the start, stronger']];
+const RULES=(()=>{
+ let s={};try{s=JSON.parse(localStorage.swarmRules||'{}')}catch{}
+ const R={mode:'classic',diff:'normal',types:1,pickups:1,hazards:1,assist:0,...s,remote:null};
+ if(!GAME_MODES.some(m=>m.id===R.mode))R.mode='classic';if(!BOT_LEVELS.some(m=>m.id===R.diff))R.diff='normal';
+ R.save=()=>{try{localStorage.swarmRules=JSON.stringify({mode:R.mode,diff:R.diff,types:R.types,pickups:R.pickups,hazards:R.hazards,assist:R.assist})}catch{}};
+ // current effective rules (a guest uses the host's)
+ R.cur=()=>R.remote||R;
+ R.modeInfo=id=>GAME_MODES.find(m=>m.id===(id||R.cur().mode))||GAME_MODES[0];
+ R.diffInfo=id=>BOT_LEVELS.find(m=>m.id===(id||R.cur().diff))||BOT_LEVELS[1];
+ // SOCIAL's menu (#botLv, INP.bots 0..3) and RULES share one difficulty
+ R.diffNow=()=>{try{if(typeof INP==='object'&&INP&&BOT_LEVELS[INP.bots])return BOT_LEVELS[INP.bots].id}catch{}return R.diff};
+ R.pack=()=>[R.mode,R.diffNow(),+R.types,+R.pickups,+R.hazards,+R.assist];
+ R.unpack=a=>Array.isArray(a)?{mode:String(a[0]),diff:String(a[1]),types:+a[2],pickups:+a[3],hazards:+a[4],assist:+a[5]}:null;
+ R.daySeed=(d=new Date())=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+ R.daily=(seed=R.daySeed())=>{const rng=mulberry(seed),biomes=['Space','Jungle','Desert','Glacier'],biome=biomes[Math.floor(rng()*4)],t=[...DAILY_TWISTS];const a=t.splice(Math.floor(rng()*t.length),1)[0],b=t.splice(Math.floor(rng()*t.length),1)[0];
+  return {seed,biome,twists:[a[0],b[0]],text:[a[1],b[1]],best:R.best('daily-'+seed).score||0}};
+ R.best=k=>{try{return JSON.parse(localStorage.swarmRulesBest||'{}')[k]||{}}catch{return {}}};
+ R.record=(k,o)=>{let all={};try{all=JSON.parse(localStorage.swarmRulesBest||'{}')}catch{}const b=all[k]||{},nb={};let better=false;
+  for(const f in o){if(o[f]>0&&!(o[f]<=(b[f]??0))){nb[f]=1;better=true}b[f]=Math.max(o[f],b[f]??0)}all[k]=b;try{localStorage.swarmRulesBest=JSON.stringify(all)}catch{}return better?nb:null};
+ // set('mode','survival') / set('diff','hard') / set('hazards',0) ... the UI calls this; it re-seats the arena when needed
+ R.set=(k,v)=>{if(typeof playing!=='undefined'&&playing)return;if(Net.role==='client')return;R[k]=k==='mode'||k==='diff'?String(v):+v;R.save();
+  if(k==='mode'&&v==='daily'){const d=R.daily();if(typeof $==='function'&&$('realm')&&$('realm').value!==d.biome){$('realm').value=d.biome;$('realm').dispatchEvent(new Event('change'))}if(count!==6)selectCount(6)}
+  if(k==='mode'&&v==='team'&&count<4)selectCount(4);
+  if(typeof rulesMenuSync==='function')rulesMenuSync();if(Net.role==='host'&&typeof netLobby==='function')netLobby()};
+ return R})();
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+const Engine = (() => {
+  const DT = 1 / 240, PT = 8, MAXHOLD = 4, tau = 2 * Math.PI;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const mk = o => { o.PY = o.A - 24; o.cs = []; o.sn = []; for (let s = 0; s < o.N; s++) { const a = s * 2 * Math.PI / o.N; o.cs.push(Math.cos(a)); o.sn.push(Math.sin(a)); }
+    o.L = o.A * Math.tan(Math.PI / o.N); o.G = o.L - 14; // goal mouth spans the whole side, corner posts sit on the vertices
+    o.SP = Math.sqrt(o.L / 215); o.PW = 55 * o.SP; return o; };
+  const BASE = { A: 520, BR: 10, LIVES: 6, MR: 125, drop: 190, rim: 160, botBase: 318, gap: 0.40,
+      base: lv => Math.min(330 + 26 * lv, 640) * cfg.speed, BOWL: 46, BOWLZ: 150,
+      // The centre bowl pushes balls out in waves: 1, 3, 6, 12, then the rest of the round in waves of up to 12.
+      waves: lv => { const w = [1, 3, 6, 12]; let extra = Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2); while (extra > 0) { const n = Math.min(12, extra); w.push(n); extra -= n; } return w; } };
+  const CFGS = {}; for (const n of [4, 6, 8]) CFGS[n] = mk({ ...BASE, N: n });
+  const toL = (c, s, x, y) => [x * c.cs[s] + y * c.sn[s], -x * c.sn[s] + y * c.cs[s]];
+  const toW = (c, s, x, y) => [x * c.cs[s] - y * c.sn[s], x * c.sn[s] + y * c.cs[s]];
+  // Cast a ray from a world point; returns [hitX, hitY, side, distance]
+  function rayHit(c, x, y, dx, dy) {
+    let best = [x, y, 0, Infinity];
+    for (let i = 0; i < c.N; i++) { const m = dy * c.cs[i] - dx * c.sn[i]; if (m > 1e-6) { const d = (c.A + x * c.sn[i] - y * c.cs[i]) / m; if (d < best[3]) best = [x + dx * d, y + dy * d, i, d]; } }
+    return best;
+  }
+  const newP = c => ({ m:newMods(),taken:new Set(),picks:0,guard:0,reload:0,aim:0,disabled:false,u: 0, tu: 0, vu: 0, lives: c.LIVES, score: 0, pulse:false, mag: false, pull:false, alt:false, fire:false, fast: false, ch: 0, cd: 0, held:0, name: 'BOT', bt: 0,
+    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0} });
+  function mkRoom(code, N) {
+    const c = CFGS[N];
+    return { code, N, c, clients: new Set(), seats: Array(N).fill(null), P: Array.from({ length: N }, () => newP(c)),
+      ph: 'lobby', lv: 1, balls: [], nid: 1, spawned: 0, total: 0, spT: 0, waves: [], wk: [], wi: 0, aim: { seats: [0], ang: 0 }, timer: 0, ev: [], tick: 0, win: -1, gate: new Set(),
+      mode:'classic', diff:'normal', opt:{types:1,pickups:1,hazards:1,assist:0}, gt:0, kt:0, crown:-1, wt:-1, miss:0, pu:[], puT:0, hz:[], tw:[], biome:'Space' };
+  }
+  function resetPlayers(r) { r.P.forEach((p, i) => { Object.assign(p, newP(r.c), { name: r.seats[i] ? 'YOU' : 'BOT', pers: i % PERSONAS.length }); }); }
+  const mates = (r, a, b) => r.mode === 'team' && a >= 0 && b >= 0 && r.P[a].team === r.P[b].team;
+  const BT = b => BALL_TYPES[b.t] || NOBT, NOBT = {};
+  const rad = b => (b.t && BALL_TYPES[b.t].r) || 10;
+  // Pick who the next wave is aimed at: consecutive living players, rotating every wave.
+  // 1 ball -> one player, 3 -> three neighbours, bigger waves cover everyone. r.aim.ang = direction the bowl tips.
+  function nextAim(r) {
+    const c = r.c, al = r.P.map((p, i) => p.lives > 0 && !p.disabled ? i : -1).filter(i => i >= 0);
+    if (!al.length) { r.aim = { seats: [0], ang: Math.PI / 2 }; return; }
+    r.wrot = ((r.wrot ?? Math.floor(Math.random() * al.length)) + 1 + Math.floor(Math.random() * 2)) % al.length;
+    const n = Math.min(r.waves[r.wi] || 1, al.length), seats = [];
+    for (let k = 0; k < n; k++) seats.push(al[(r.wrot + k) % al.length]);
+    // bowl mercy: a single ball usually skips someone on their last life
+    if (n === 1 && al.length > 1 && r.P[seats[0]].lives === 1 && r.mode !== 'practice' && Math.random() < .6) seats[0] = al[(r.wrot + 1) % al.length];
+    // King of the Bowl: the crown always draws fire
+    if (r.mode === 'king' && r.crown >= 0 && r.P[r.crown].lives > 0 && !seats.includes(r.crown)) seats[0] = r.crown;
+    let sx = 0, sy = 0; for (const s of seats) { const [x, y] = toW(c, s, 0, c.A); sx += x; sy += y; }
+    r.aim = { seats, ang: Math.hypot(sx, sy) > 1 ? Math.atan2(sy, sx) : Math.atan2(...toW(c, seats[0], 0, c.A).reverse()) };
+  }
+  const twist = (r, k) => r.mode === 'daily' && r.tw.includes(k);
+  // Biome hazards: static ones get a world position, moving ones orbit the centre (o = radius, a = phase, w = rad/s)
+  function mkHazards(r) {
+    r.hz = []; if (!r.opt.hazards || r.mode === 'potato') return;
+    const a0 = Math.random() * tau, H = (k, rad, ang, size, w) => r.hz.push(w ? { k, x: 0, y: 0, r: size, o: rad, a: ang, w } : { k, x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, r: size });
+    const b = r.biome;
+    if (b === 'Jungle') for (let i = 0; i < 3; i++) H('vn', rnd(200, 260), a0 + i * tau / 3, 62);
+    else if (b === 'Desert') { H('sd', 215, a0, 58); H('sd', 215, a0 + Math.PI, 58); H('dd', 265, a0 + Math.PI / 2, 50, .22); }
+    else if (b === 'Glacier') { H('ic', 240, a0, 76); H('ic', 240, a0 + Math.PI, 76); H('ip', 300, a0 + Math.PI / 2, 16); H('ip', 300, a0 - Math.PI / 2, 16); }
+    else { H('gw', 230, a0, 170, .16); H('gw', 230, a0 + Math.PI, 170, .16); }
+  }
+  const hzPos = (r, h) => h.o ? [Math.cos(h.a + h.w * r.gt) * h.o, Math.sin(h.a + h.w * r.gt) * h.o] : [h.x, h.y];
+  function setup(r) {
+    r.solo=0; r.fuse=0; r.waves = r.c.waves(r.lv); r.wk = r.waves.map(() => 0);
+    if (r.mode === 'potato') { r.waves = Array(3 + Math.min(r.lv, 5)).fill(1); r.wk = r.waves.map(() => 'pot'); }
+    else if (r.lv >= 2) {
+      const ins = (at, n, k) => { at = Math.min(at, r.waves.length); r.waves.splice(at, 0, n); r.wk.splice(at, 0, k); };
+      if (r.lv % 4 === 2) ins(3, 16, 'mi');           // swarm wave
+      if (r.lv % 4 === 3) ins(2, 5, 'au');            // gold rush
+      if (r.lv % 4 === 0 || twist(r, 'giants')) ins(99, 1, 'gi'); // boss
+    }
+    r.wi = 0; r.total = r.waves.reduce((a, b) => a + b, 0); r.spawned = 0; r.spT = 2.6; r.pour = null; r.balls = []; r.pu = []; r.puT = 10;
+    mkHazards(r); nextAim(r);
+    if (r.opt.assist) r.P.forEach((p, i) => { if (r.seats[i] && p.lives > 0) p.guard = Math.max(p.guard, 1); });
+  }
+  function startGame(r) {
+    const human = r.seats.some(Boolean), cur = RULES.cur();
+    r.mode = human ? cur.mode : 'classic'; r.diff = human ? (RULES.remote ? cur.diff : RULES.diffNow()) : 'normal';
+    if (r.mode === 'team' && (count < 4 || r.N < 4)) r.mode = 'classic';
+    r.opt = { types: human ? +cur.types : 1, pickups: human ? +cur.pickups : 0, hazards: human ? +cur.hazards : 1, assist: human ? +cur.assist : 0 };
+    r.biome = typeof themeKey === 'function' ? themeKey() : 'Space'; r.tw = []; r.rng = null;
+    if (r.mode === 'daily') { const d = RULES.daily(); r.tw = d.twists; r.seed = d.seed; r.rng = mulberry(d.seed); r.opt = { types: 1, pickups: 1, hazards: 1, assist: 0 }; }
+    resetPlayers(r);offers=[];
+    let couch = -1; try { if (!Net.role && typeof INP === 'object' && INP && INP.couch) couch = r.N / 2; } catch {}
+    r.P.forEach((p,i)=>{if(count===2 && i%2){p.disabled=true;p.lives=0} p.team = r.mode === 'team' ? i % 2 : -1;
+      if (r.mode === 'practice' && !r.seats[i] && i !== couch) { p.disabled = true; p.lives = 0; }
+      if (twist(r, 'wide')) p.m.width += .2; });
+    r.lv = 1; r.mt = 0; r.gt = 0; r.kt = 0; r.crown = -1; r.wt = -1; r.miss = 0; r.win = -1; r.gate=new Set(); setup(r); r.ph = 'play'; r.ev.push(['lv',1]);
+  }
+
+  // mode: 'shot' = aimed power shot (pulse pressed while magnet held), 'minor' = magnet released without pulse, 'radial' = pulse on its own
+  function shoot(r, s, mode) {
+    const c = r.c, p = r.P[s], radial = mode === 'radial', q = Math.min(1, p.ch / (radial ? pulseCharge(p) : charge(p)));
+    const f = mode === 'shot' ? Math.max(.45, q) : mode === 'minor' ? 0 : Math.max(.35, q); // a quick tap still gives a real pulse
+    p.mag = false; p.pulse = false; p.held = 0; p.ch = 0;
+    p.cd = (mode === 'minor' ? .3 : radial ? cfg.pulseCool : cfg.cool) * (mode === 'minor' ? 1 : Math.max(.2, 1 - p.m.cool));
+    const range = radial ? pulseRange(p) : reach(p), theta = p.aim * 1.48;
+    const [ox, oy] = toW(c, s, p.u, c.PY), [adx, ady] = toW(c, s, Math.sin(theta), -Math.cos(theta)), hit = rayHit(c, ox, oy, adx, ady);
+    for (const b of r.balls) {
+      if (b.z > 0) continue;
+      const [lx, ly] = toL(c, s, b.x, b.y);
+      if (Math.hypot(lx - p.u, ly - c.PY) > range) continue;
+      let dx, dy;
+      if (radial) { dx = lx - p.u + p.vu * .035; dy = ly - (c.A + 30); } else { dx = Math.sin(theta); dy = -Math.cos(theta); }
+      const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+      const sp = (mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * 1.55 + 760 * f * (radial ? cfg.pulsePow : cfg.power)) * (1 + p.m.shot + (radial ? .1 : .15)))) * (b.t === 'gi' ? .6 : b.t === 'hv' ? .85 : 1);
+      const [wx, wy] = toW(c, s, dx, dy);
+      b.vx = wx * sp; b.vy = wy * sp; touch(b, s); b.cap = -1; b.bk = 0;
+      if (mode === 'minor') { b.surge = .35; }
+      else { b.bolt = .29; b.trail = []; if (f > .85) { b.hot = 3; b.xd = p.m.dmg; } if (!radial && p.m.seek) { b.seek = 1.5; b.tx = hit[0]; b.ty = hit[1]; } }
+    }
+    r.ev.push([mode === 'minor' ? 'mp' : 'bl', Math.round(ox), Math.round(oy), s, f]);
+  }
+
+  function pickTarget(r, s) {
+    const opts = r.P.map((p, i) => i).filter(i => i !== s && r.P[i].lives > 0 && !mates(r, i, s));
+    if (!opts.length) return -1;
+    const per = PERSONAS[r.P[s].pers]?.id, nm = r.diff === 'nightmare';
+    if (r.mode === 'king' && r.crown >= 0 && opts.includes(r.crown) && Math.random() < .6) return r.crown;
+    if (per === 'brawler' || (nm && Math.random() < .5)) { opts.sort((a, b) => r.P[b].score - r.P[a].score + (r.seats[b] ? 30 : 0) - (r.seats[a] ? 30 : 0)); return opts[0]; }
+    if (per === 'sniper' || per === 'keeper' || per === 'trick') return opts[Math.floor(Math.random() * opts.length)];
+    opts.sort((a, b) => r.P[a].lives - r.P[b].lives + (Math.random() - .5) * 8);
+    return opts[0];
+  }
+  // Where (local x) a ball will cross my paddle line, following up to `bounces` wall reflections; null if it never comes.
+  function predict(r, s, b, bounces) {
+    const c = r.c; let x = b.x, y = b.y, sp = Math.hypot(b.vx, b.vy); if (sp < 30) return null; let dx = b.vx / sp, dy = b.vy / sp, dist = 0;
+    for (let k = 0; k <= bounces; k++) {
+      const [hx, hy, i, d] = rayHit(c, x, y, dx, dy); dist += d;
+      if (i === s) { const [lx] = toL(c, s, hx, hy); return [lx, dist / sp]; }
+      const nx = -c.sn[i], ny = c.cs[i], dot = dx * nx + dy * ny; dx -= 2 * dot * nx; dy -= 2 * dot * ny; x = hx - nx * 2; y = hy - ny * 2;
+    }
+    return null;
+  }
+  function botThink(r, s) {
+    const c = r.c, p = r.P[s], L = BOT_LEVELS.find(l => l.id === r.diff) || BOT_LEVELS[1], per = PERSONAS[p.pers] || PERSONAS[0];
+    if (r.ph !== 'play') { p.tu = 0; p.pull = p.alt = false; return; }
+    if (L.react && (p.rt = (p.rt || 0) - DT) > 0 && !p.mag) return; // easy bots react late
+    if (L.react) p.rt = L.react * rnd(.6, 1.4);
+    let best = null, bt = 1e9, near = 0;
+    const errK = L.err / 25;
+    for (const b of r.balls) {
+      if (b.z > 0 || (b.t === 'gh' && L.id === 'easy' && !ghostVis(r, b))) continue;
+      const [lx, ly] = toL(c, s, b.x, b.y), [vx, vy] = toL(c, s, b.vx, b.vy);
+      if (Math.hypot(lx - p.u, ly - c.PY) < reach(p) * .9) near++;
+      const jit = ((b.id * 37) % 11 - 5) * 5 * errK;
+      if (vy > 10 && ly < c.PY) { const t = (c.PY - ly) / vy; if (t < bt) { bt = t; best = Math.max(-c.G, Math.min(c.G, lx + vx * t)) + jit; } }
+      else if (L.bank) { const q = predict(r, s, b, L.bank); if (q && q[1] < bt) { bt = q[1]; best = Math.max(-c.G, Math.min(c.G, q[0])) + jit; } }
+    }
+    if (best === null && per.id === 'keeper') best = 0;
+    p.tu = (best === null ? 0 : best) / (c.G - width(p));
+    if (p.mag && p.pulse) { p.alt = p.held < pulseCharge(p); return; } // trickster: release the radial pulse once charged
+    if (p.mag && !p.pulse) {
+      p.pull = true; p.bt -= DT;
+      if (p.bt <= 0 && (L.id !== 'nightmare' || p.ch >= charge(p) || p.held > 2)) {
+        const tg = pickTarget(r, s), wide = per.id === 'sniper' || L.id === 'nightmare' ? rnd(.6, .9) * (Math.random() < .5 ? -1 : 1) : rnd(-.6, .6);
+        if (tg >= 0) { const [gx, gy] = toW(c, tg, wide * c.G, c.A), [lx, ly] = toL(c, s, gx, gy); p.aim = Math.max(-1, Math.min(1, Math.atan2(lx - p.u, -(ly - c.PY)) / 1.48)); }
+        if (Math.random() < .75 + (L.fire > 1 ? .2 : 0)) p.fire = true; else p.pull = false;
+      }
+    } else {
+      p.pull = false; p.alt = false;
+      const skill = Math.min(1, .3 + r.lv * .07), rate = .0035 * (1 + 2 * skill) * L.fire * per.fire;
+      if (p.cd <= 0 && near >= 2 && per.id === 'trick' && Math.random() < rate * .6) { p.alt = true; return; }
+      if (p.cd <= 0 && near >= 1 && Math.random() < rate) { p.pull = true; p.bt = rnd(per.hold[0], per.hold[1]); }
+    }
+  }
+  const ghostVis = (r, b) => ((r.gt * .9 + b.id * .37) % 1) < .58;
+  // ---- ball types, pick-ups and scoring helpers ----
+  function pickType(r, kind) {
+    if (kind && kind !== 'pot') return kind;
+    if (!r.opt.types) return 0;
+    const pr = r.mode === 'practice' ? .5 : r.lv < 2 ? 0 : Math.min(.4, .1 + .06 * (r.lv - 2));
+    if (Math.random() >= pr) return 0;
+    const pool = ['hv', 'hv', 'sp', 'sp', 'gh', 'au', 'sl', 'sl', 'zz', 'zz', 'mi', 'md'];
+    if (twist(r, 'ghosts')) pool.push('gh', 'gh', 'gh', 'gh'); if (twist(r, 'heavy')) pool.push('hv', 'hv', 'hv', 'hv');
+    if (r.mode === 'king') pool.push('au', 'au');
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  const clone = (r, b, ang) => { const ca = Math.cos(ang), sa = Math.sin(ang); return { ...b, id: r.nid++, vx: b.vx * ca - b.vy * sa, vy: b.vx * sa + b.vy * ca, t: 0, trail: [], cap: -1 }; };
+  function split(r, b, add) { add.push(clone(r, b, .38), clone(r, b, -.38)); b.t = 0; r.ev.push(['sp', Math.round(b.x), Math.round(b.y), b.last]); }
+  function trick(r, s, code, pts, x, y) { if (s < 0) return; const p = r.P[s]; p.score += pts; p.st.tr++; r.ev.push(['tr', Math.round(x), Math.round(y), s, code, pts]); }
+  const mult = p => 1 + Math.min(4, Math.floor(p.cb / 6));
+  function tmp(p, k, t, on) { if (!(p.fx[k] > 0)) on(); p.fx[k] = Math.max(p.fx[k] || 0, t); }
+  function grab(r, q, b, add) {
+    const s = b.last, p = r.P[s], k = q.k; if (!p || p.lives <= 0) return false; p.st.pu++;
+    if (k === 'sh') p.guard++;
+    else if (k === 'wd') tmp(p, 'wd', 10, () => p.m.width += .4);
+    else if (k === 'sl') tmp(p, 'sl', 8, () => { p.fx.sl0 = p.m.slow; p.m.slow = 1; });
+    else if (k === 'mb') split(r, b, add);
+    else if (k === 'fz') r.P.forEach((o, i) => { if (i !== s && !mates(r, i, s) && o.lives > 0) o.fx.fz = 4; });
+    else if (k === 'hp') { if (r.mode === 'king') p.score += 100; else p.lives = Math.min(9, p.lives + 1); }
+    else if (k === 'mg') tmp(p, 'mg', 10, () => p.m.reach += 60);
+    else if (k === 'bn') p.score += 150;
+    r.ev.push(['pg', Math.round(q.x), Math.round(q.y), s, PU_KEYS.indexOf(k)]); return true;
+  }
+  function tickFx(p, dt) {
+    const f = p.fx;
+    for (const k of ['wd', 'sl', 'mg', 'fz']) if (f[k] > 0 && (f[k] -= dt) <= 0) {
+      f[k] = 0; if (k === 'wd') p.m.width -= .4; else if (k === 'mg') p.m.reach -= 60; else if (k === 'sl') p.m.slow = f.sl0 || 0;
+    }
+  }
+  function lastStand(r) {
+    if (r.mode === 'king' || r.mode === 'practice') return;
+    const strong = r.P.some(p => p.lives >= 3);
+    r.P.forEach((p, s) => { const want = p.lives === 1 && strong && !p.disabled;
+      if (want && !p.ls) { p.ls = 1; p.m.width += .25; p.m.reach += 25; const [gx, gy] = toW(r.c, s, 0, r.c.A); r.ev.push(['ls', Math.round(gx), Math.round(gy), s]); }
+      else if (!want && p.ls) { p.ls = 0; p.m.width -= .25; p.m.reach -= 25; } });
+  }
+
+  function step(r) {
+    if (r.rng) { const m = Math.random; Math.random = r.rng; try { step0(r); } finally { Math.random = m; } } else step0(r);
+  }
+  function step0(r) {
+    const c = r.c, N = r.N, A = c.A, G = c.G, PY = c.PY, BR = c.BR, dt = DT, play = r.ph === 'play', L = BOT_LEVELS.find(l => l.id === r.diff) || BOT_LEVELS[1];
+    const held = new Array(N).fill(0); for (const b of r.balls) if (b.cap >= 0) held[b.cap]++;
+    for (let s = 0; s < N; s++) {
+      const p = r.P[s]; if (p.cd > 0) p.cd -= dt; tickFx(p, play ? dt : 0);
+      if (p.lives <= 0) { p.mag = false; p.fire = false;
+        if (play && r.mode === 'survival' && !r.seats[s] && !p.disabled) { p.rs = (p.rs > 0 ? p.rs : 8.001) - dt; if (p.rs <= 0) { p.rs = 0; p.lives = 3; p.cb = 0; const [x, y] = toW(c, s, 0, c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), s]); } }
+        continue; }
+      if (!r.seats[s]) botThink(r, s);
+      p.reload=Math.max(0,p.reload-dt);const lim = G - width(p), tg = Math.max(-1, Math.min(1, p.tu)) * lim;
+      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * dt * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
+      const m = Math.max(-mx, Math.min(mx, tg - p.u)); p.u += m; p.vu = m / dt;
+      if (!play) { p.mag = p.pulse = p.fire = false; p.ch = 0; continue; }
+      if (p.mag && !p.pulse) {          // magnet held: pull balls in, charge the shot, aim
+        p.ch = Math.min(charge(p), p.ch + dt); p.held += dt;
+        if (p.fire) shoot(r, s, 'shot');
+        else if (!p.pull || p.held > MAXHOLD) shoot(r, s, 'minor');
+      } else if (p.mag && p.pulse) {    // pulse on its own: charge a radial blast
+        p.ch = Math.min(pulseCharge(p), p.ch + dt); p.held += dt;
+        if (!p.alt || p.held > pulseCharge(p) + .8) shoot(r, s, 'radial');
+      } else if (p.cd <= 0) {
+        if (p.pull) { p.mag = true; p.pulse = false; p.ch = 0; p.held = 0; if (p.fire) shoot(r, s, 'shot'); }
+        else if (p.alt) { p.mag = true; p.pulse = true; p.ch = 0; p.held = 0; }
+      }
+      p.fire = false;
+    }
+    if (r.ph === 'inter') { r.timer -= dt; if (r.timer <= 0 && !r.gate.size) { r.lv++; setup(r); r.ph = 'play'; r.ev.push(['lv', r.lv]); } }
+    else if (r.ph === 'over') { if ((r.timer -= dt) <= 0) { r.ph = 'lobby'; r.balls = []; } }
+    if (!play) return;
+
+    // Pace: the first minute or so is relaxed, then it ramps up. 'Wave pace' and 'Launch rate' scale it.
+    r.mt = (r.mt || 0) + dt; r.gt += dt;
+    if (r.mode === 'king') r.kt += dt;
+    const warm = Math.min(1, r.mt / 90), pace = (cfg.wave || 1) * (.5 + .5 * warm * warm) * (1 + .06 * Math.min(10, r.lv - 1));
+    const potWait = r.mode === 'potato' && r.balls.length > 0;
+    if (!r.pour && !potWait) r.spT -= dt;
+    const live = r.balls.length;
+    if (!r.pour && r.wi < r.waves.length && live <= 1 && r.spT > 1.6 / pace) r.spT = 1.6 / pace; // field nearly empty: next wave comes early
+    if (!r.pour && r.wi < r.waves.length && r.spT <= 0) {
+      r.pour = { n: r.waves[r.wi], k: 0, t: 0, seats: r.aim.seats, kind: r.wk[r.wi] || 0 };
+      r.ev.push(['wave', r.wi, r.pour.n, +r.aim.ang.toFixed(3)]);
+      if (r.pour.kind && r.pour.kind !== 'pot') r.ev.push(['sw', 0, 0, -1, BT_KEYS.indexOf(r.pour.kind)]);
+      r.wi++;
+    }
+    if (r.pour && (r.pour.t -= dt) <= 0) {
+      // The floating bowl tips toward the wave's target players and the balls fall out one after another.
+      const P = r.pour, k = P.k, tg = P.seats, sp = c.base(r.lv) * .8 * (.8 + .2 * warm);
+      const s = tg[k % tg.length], [gx, gy] = toW(c, s, rnd(-.55, .55) * c.G, c.A);
+      const a = Math.atan2(gy, gx) + rnd(-.05, .05), ca = Math.cos(a), sa = Math.sin(a), t = pickType(r, P.kind);
+      const nb = { id: r.nid++, x: ca * c.BOWL * .55, y: sa * c.BOWL * .55, z: c.BOWLZ, vz: 90 + rnd(-25, 25), vx: ca * sp, vy: sa * sp, hot: 0, last: -1, prev: -1, cap: -1, t, bk: 0 };
+      if (P.kind === 'pot') nb.bomb = Math.max(6, rnd(10, 13) - r.lv * .5);
+      r.balls.push(nb);
+      r.spawned++; P.k++; P.t = .55 / ((cfg.rate || 1) * (.6 + .4 * warm)) * (P.kind === 'mi' ? .3 : 1);
+      if (P.k >= P.n) { r.pour = null; r.spT = r.wi < r.waves.length ? (4.6 + P.n * (P.kind === 'mi' ? .15 : .45)) / pace : 0; if (r.wi < r.waves.length) nextAim(r); }
+    }
+    const final = r.wi>=r.waves.length && !r.pour && r.balls.length===1 && !r.balls[0].z && r.mode !== 'potato';
+    r.solo=final?r.solo+dt:0;
+    if(final && r.balls[0].last<0)r.solo=Math.min(r.solo,20.001);
+    r.fuse=Math.max(0,r.solo-20);
+    const bs = (c.base(r.lv) * (.8 + .2 * warm) + r.fuse*64) * (twist(r, 'swift') ? 1.15 : 1);
+    if(r.fuse>=10){
+      const b=r.balls[0];
+      if(b.last>=0 && r.P[b.last].lives>0){
+        const v=r.P[b.last];
+        if (r.mode === 'king') { v.score = Math.max(0, v.score - 200); }
+        else if(v.m.phoenix){v.m.phoenix=0;v.lives=2;r.ev.push(['phoenix',b.x,b.y,b.last])}else{v.lives=0;r.ev.push(['out',b.last])}
+        r.ev.push(['boom',b.x,b.y,b.last]);r.balls=[];
+      }else r.fuse=r.solo=0;
+    }
+    // pick-ups: one every ~14 s (6 s in Practice) after the calm opening, at most 2 on the floor, each lasts 16 s
+    if (r.opt.pickups && r.mode !== 'potato' && (r.gt > 40 || r.mode === 'practice')) {
+      r.puT -= dt * (twist(r, 'bounty') ? 2 : 1);
+      if (r.puT <= 0 && r.pu.length < 2) {
+        r.puT = r.mode === 'practice' ? 6 : rnd(11, 17);
+        const a = Math.random() * tau, d = rnd(110, 300), pool = PU_KEYS.filter(k => k !== 'hp' || r.P.some(p => p.lives > 0 && p.lives < c.LIVES));
+        const q = { id: r.nid++, k: pool[Math.floor(Math.random() * pool.length)], x: Math.cos(a) * d, y: Math.sin(a) * d, t: 16 };
+        r.pu.push(q); r.ev.push(['pu', Math.round(q.x), Math.round(q.y), -1, PU_KEYS.indexOf(q.k)]);
+      }
+      for (const q of r.pu) q.t -= dt; r.pu = r.pu.filter(q => q.t > 0);
+    }
+    const hzA = r.mode === 'practice' || twist(r, 'storm') ? (twist(r, 'storm') ? 1.4 : 1) : Math.max(0, Math.min(1, (r.gt - 50) / 15));
+    const add = [];
+    const kf = sp => Math.min(1500, Math.max(sp * cfg.kick, bs * 1.15)) / (sp || 1); // walls hand the ball extra momentum
+    for (const b of r.balls) {
+      if (b.z > 0) { b.vz = (b.vz || 0) - 1500 * dt; b.z += b.vz * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.z <= 0) { b.z = 0; b.vz = 0; r.ev.push(['ld', Math.round(b.x), Math.round(b.y)]); } continue; }
+      if(b.bomb && (b.bomb-=dt)<=0){let owner=r.P[b.last];if(owner?.lives>0){if(r.mode==='king')owner.score=Math.max(0,owner.score-150);else if(!--owner.lives)r.ev.push(['out',b.last])}r.ev.push(['boom',b.x,b.y,b.last]);b.dead=true;continue}
+      const ty = BT(b), br = ty.r || BR, bsb = bs * (ty.spd || 1);
+      if(b.bolt>0)b.bolt-=dt;
+      if(b.surge>0)b.surge-=dt;
+      if (b.hot > 0) b.hot -= dt;
+      if (b.seek > 0) { b.seek -= dt; const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx); const want = Math.atan2(b.ty - b.y, b.tx - b.x), da = ((want - ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; }
+      b.cap = -1;
+      if (!ty.nomag) for (let s = 0; s < N; s++) { // magnets
+        const p = r.P[s]; if (r.fuse || !p.mag || p.pulse || p.lives <= 0) continue;
+        const [lx, ly] = toL(c, s, b.x, b.y);
+        if (Math.hypot(lx - p.u, ly - PY) >= reach(p)) continue;
+        let [vx, vy] = toL(c, s, b.vx, b.vy);
+        const hx=p.u+((b.id%3)-1)*20, hy=PY-36-(b.id%2)*18;
+        const grip=1-Math.exp(-dt*132*(ty.grip||1));
+        vx+=((hx-lx)*24+p.vu-vx)*grip; vy+=((hy-ly)*24-vy)*grip; b.bolt=0; b.seek=0;
+        [b.vx, b.vy] = toW(c, s, vx, vy); b.cap = s; touch(b,s); break;
+      }
+      if (b.cap < 0) {
+        if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a); [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca]; }
+        const sp = Math.hypot(b.vx, b.vy) || 1, hi = bsb * 1.25; let ns = sp;
+        if(sp===1 && !b.vx && !b.vy)b.vx=bsb; if (sp > hi && !(b.bolt>0) && !(b.surge>0)) ns = sp - (sp - hi) * 0.7 * dt; else if (sp < bsb * 0.9) ns = sp + (bsb - sp) * 2 * dt;
+        b.vx *= ns / sp; b.vy *= ns / sp;
+        let m = -1e9; for (let s = 0; s < N; s++) { const l = -b.x * c.sn[s] + b.y * c.cs[s]; if (l > m) m = l; }
+        const k = Math.max(0, (m - (A - c.rim)) / c.rim); // raised rim: gentle push toward the middle
+        if (k > 0) { const d = Math.hypot(b.x, b.y) || 1; b.vx -= b.x / d * 140 * k * dt; b.vy -= b.y / d * 140 * k * dt; }
+        for (let s = 0; s < N; s++) { const p = r.P[s]; if (!p.m.slow || p.lives <= 0) continue; // stasis field
+          if (-b.x * c.sn[s] + b.y * c.cs[s] > A - 170) { const v = Math.hypot(b.vx, b.vy), lo = bsb * .65; if (v > lo) { const q = Math.max(lo / v, 1 - 3 * dt); b.vx *= q; b.vy *= q; } } }
+        // biome hazards
+        if (hzA > 0) for (const h of r.hz) {
+          const [hx, hy] = hzPos(r, h), dx = b.x - hx, dy = b.y - hy, d = Math.hypot(dx, dy) || 1, v = Math.hypot(b.vx, b.vy) || 1;
+          if (h.k === 'gw') { if (d < h.r && d > 18) { const f = Math.min(900, 2.4e6 / (d * d)) * hzA * dt; b.vx -= dx / d * f; b.vy -= dy / d * f; } continue; }
+          if (h.k === 'ip') { if (d < h.r + br) { const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny; b.x = hx + nx * (h.r + br); b.y = hy + ny * (h.r + br);
+              if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; b.bk = (b.bk || 0) + 1; r.ev.push(['wall', Math.round(b.x), Math.round(b.y), -1, 2]); } } continue; }
+          if (d >= h.r) continue;
+          if (h.k === 'vn') { const lo = bsb * .5; if (v > lo) { const q = Math.max(lo / v, 1 - 2.6 * hzA * dt); b.vx *= q; b.vy *= q; } }
+          else if (h.k === 'sd') { const lo = bsb * .55; if (v > lo) { const q = Math.max(lo / v, 1 - 2 * hzA * dt); b.vx *= q; b.vy *= q; } b.vx -= dx / d * 260 * hzA * dt; b.vy -= dy / d * 260 * hzA * dt; }
+          else if (h.k === 'dd') { const f = 700 * hzA * dt * (1 - d / h.r); b.vx += -dy / d * f; b.vy += dx / d * f; }
+          else if (h.k === 'ic') { const hi2 = bsb * 1.3; if (v < hi2) { const q = Math.min(hi2 / v, 1 + 1.1 * hzA * dt); b.vx *= q; b.vy *= q; } }
+        }
+      }
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      // pick-ups: a ball you touched last claims what it rolls over
+      if (b.last >= 0) for (const q of r.pu) if (!q.dead && Math.hypot(b.x - q.x, b.y - q.y) < 22 + br) { if (grab(r, q, b, add)) q.dead = true; }
+      for (let s = 0; s < N && !b.dead; s++) {
+        const p = r.P[s], alive = p.lives > 0;
+        let [lx, ly] = toL(c, s, b.x, b.y), [lvx, lvy] = toL(c, s, b.vx, b.vy), ch = false;
+        // Solid corner posts on every vertex
+        if(ly>A-60){
+          const post=Math.sign(lx)*c.L, dx=lx-post,dy=ly-A,dist=Math.hypot(dx,dy);
+          if(dist<br+14 && dist>0){
+            const nx=dx/dist,ny=dy/dist,vn=lvx*nx+lvy*ny;
+            lx+=nx*(br+14-dist);ly+=ny*(br+14-dist);
+            if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
+            ch=true;
+          }
+        }
+        if (ly + br > A) {
+          if (alive && Math.abs(lx) < G) {
+            if (ly >= A) {
+              const [wx, wy] = toW(c, s, lx, A), sc = b.last >= 0 && b.last !== s && !mates(r, b.last, s) ? b.last : -1, K = sc >= 0 ? r.P[sc] : null;
+              let dmg = b.hot > 0 ? (ty.dmg ?? 1) + 1 + (b.xd || 0) : (ty.dmg ?? 1);
+              if (b.t === 'au') { if (K) trick(r, sc, 5, 200, wx, wy); dmg = 0; }
+              let blocked=Math.min(p.guard,dmg);p.guard-=blocked;dmg-=blocked;
+              if (r.mode === 'practice' && r.seats[s]) { if (dmg) r.miss++; dmg = 0; }
+              if (r.mode === 'king' && dmg) {
+                p.score = Math.max(0, p.score - 100 * dmg); p.cb = 0;
+                if (K) { K.score += 100 * dmg * (sc === r.crown ? 2 : 1) * mult(K); K.st.g++; }
+                r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]); b.dead = true; break;
+              }
+              if (dmg) { p.lives = Math.max(0, p.lives - dmg); p.cb = 0;
+                if (K) { K.score += 50 * dmg * mult(K); K.st.g++;
+                  if (b.bk >= 2) trick(r, sc, 1, 100, wx, wy); else if (b.bk >= 1) trick(r, sc, 0, 40, wx, wy);
+                  if (K.nem === s) { trick(r, sc, 2, 60, wx, wy); K.nem = -1; }
+                  if (r.gt - K.lg < 2) trick(r, sc, 3, 75, wx, wy); K.lg = r.gt;
+                  p.nem = sc; }
+                if (b.prev >= 0 && b.prev !== s && b.prev !== b.last && r.P[b.prev]) r.P[b.prev].score += 20; }
+              r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]);
+              if (p.lives <= 0) { if (p.m.phoenix) { p.m.phoenix = 0; p.lives = 2; r.ev.push(['phoenix', wx, wy, s]); } else { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
+              b.dead = true; break;
+            }
+          } else { ly = A - br; if (lvy > 0){ lvy = -lvy; const q=kf(Math.hypot(lvx,lvy)); lvx*=q; lvy*=q; b.surge=.7; b.bk=(b.bk||0)+1; r.ev.push(['wall',b.x,b.y,s,0]);} ch = true; }
+        }
+        if (alive && b.cap!==s && lvy > 0 && ly + br > PY - PT && ly - br < PY + PT && Math.abs(lx - p.u) < width(p) + br * 0.6) {
+          const sp0 = Math.hypot(lvx, lvy), ns = Math.min(sp0 * (1.06+p.m.rico) + 10, 1550);
+          lvx += ((lx - p.u) / width(p)) * 160 + p.vu * 0.25; lvy = -Math.abs(lvy);
+          let n = Math.hypot(lvx, lvy) || 1, dx = lvx / n, dy = lvy / n;
+          if (dy > -0.35) { dy = -0.35; dx = (dx < 0 ? -1 : 1) * Math.sqrt(1 - 0.1225); }
+          lvx = dx * ns; lvy = dy * ns; ly = PY - PT - br; ch = true;
+          touch(b,s); b.bk = 0; const mu0 = mult(p); p.cb++; p.st.h++; p.st.cb = Math.max(p.st.cb, p.cb); p.score += mu0;
+          const [wx, wy] = toW(c, s, lx, ly); r.ev.push(['h', Math.round(wx), Math.round(wy), s]);
+          if (mult(p) > mu0) r.ev.push(['cb', Math.round(wx), Math.round(wy), s, mult(p)]);
+          if (b.t === 'au') { trick(r, s, 6, 100, wx, wy); b.t = 0; }
+          else if (b.t === 'md') { if (r.mode === 'king') p.score += 100; else p.lives = Math.min(c.LIVES, p.lives + 1); r.ev.push(['pg', Math.round(wx), Math.round(wy), s, PU_KEYS.indexOf('hp')]); b.t = 0; }
+          else if (b.t === 'sp') { [b.x, b.y] = toW(c, s, lx, ly); [b.vx, b.vy] = toW(c, s, lvx, lvy); ch = false; split(r, b, add); }
+        }
+        if (ch) { [b.x, b.y] = toW(c, s, lx, ly); [b.vx, b.vy] = toW(c, s, lvx, lvy); }
+      }
+    }
+    r.pu = r.pu.filter(q => !q.dead);
+    if (add.length) r.balls.push(...add);
+    const bl = r.balls;
+    for (let i = 0; i < bl.length; i++) for (let j = i + 1; j < bl.length; j++) {
+      const a = bl[i], b = bl[j]; if (a.dead || b.dead || a.z > 0 || b.z > 0 || a.t === 'gh' || b.t === 'gh') continue;
+      const ra = rad(a), rb = rad(b), dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+      if (d2 < (ra + rb) * (ra + rb) && d2 > 0) {
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, ma = BT(a).mass || 1, mb = BT(b).mass || 1, wa = 2 * mb / (ma + mb), wb = 2 * ma / (ma + mb);
+        if (rel < -200)r.ev.push(["clack",a.x,a.y]);if (rel < 0) { a.vx += rel * nx * wa; a.vy += rel * ny * wa; b.vx -= rel * nx * wb; b.vy -= rel * ny * wb; }
+        const sep = (ra + rb - d), sa = sep * mb / (ma + mb), sb = sep * ma / (ma + mb); a.x -= nx * sa; a.y -= ny * sa; b.x += nx * sb; b.y += ny * sb;
+      }
+    }
+    r.balls = bl.filter(b => !b.dead);
+
+    lastStand(r);
+    if (r.mode === 'king') { let top = -1, ts = 0, tie = false; r.P.forEach((p, i) => { if (p.disabled) return; if (p.score > ts) { ts = p.score; top = i; tie = false; } else if (p.score === ts && ts > 0) tie = true; });
+      if (!tie && top >= 0 && top !== r.crown) { r.crown = top; const [gx, gy] = toW(c, top, 0, c.A); r.ev.push(['crown', Math.round(gx), Math.round(gy), top]); } }
+    const alive = r.P.map((p, i) => p.lives > 0 ? i : -1).filter(i => i >= 0);
+    const humanAlive = alive.some(i => r.seats[i]), rank = (a, b) => (r.P[b].lives * 1e4 + r.P[b].score) - (r.P[a].lives * 1e4 + r.P[a].score);
+    const teams = new Set(alive.map(i => r.P[i].team)), human = r.seats.some(Boolean);
+    let over = false;
+    if (r.mode === 'practice') over = !humanAlive;
+    else if (r.mode === 'king') { if (r.kt >= 180) { over = true; const top = r.P.map((p, i) => i).filter(i => !r.P[i].disabled).sort((a, b) => r.P[b].score - r.P[a].score)[0]; r.win = r.P[top]?.score > 0 ? top : -1; } }
+    else if (r.mode === 'survival') over = human ? !humanAlive : alive.length <= 1;
+    else if (r.mode === 'team') { if (teams.size <= 1) { over = true; r.wt = alive.length ? r.P[alive[0]].team : -1; const tm = r.P.map((p, i) => i).filter(i => r.P[i].team === r.wt); r.win = tm.find(i => r.seats[i] && r.P[i].lives > 0) ?? tm.sort(rank)[0] ?? -1; } }
+    else over = alive.length <= 1 || (human && !humanAlive);
+    if (over) {
+      r.ph = 'over'; r.timer = 7; r.balls = []; r.pu = [];
+      if (r.mode !== 'king' && r.mode !== 'team') r.win = alive.sort(rank)[0] ?? -1;
+      r.ev.push(['mend', 0, 0, r.win]);
+    } else if(r.wi>=r.waves.length && !r.pour && !r.balls.length){
+      // Round cleared: breather + global animation, then the upgrade draft (humans) / auto-pick (bots)
+      r.ph='inter'; r.timer=2.4; r.gate=new Set(r.P.map((p,i)=>i).filter(i=>r.seats[i]&&r.P[i].lives>0)); r.ev.push(['rend',r.lv]); r.pu = [];
+      r.P.forEach((p,i)=>{if(!r.seats[i]&&p.lives>0){const o=offerFor(p,r.lv);if(o.length)grant(p,o[Math.floor(Math.random()*o.length)])}});
+    }
+  }
+  function startGameR(r) { if (RULES.cur().mode === 'daily' && r.seats.some(Boolean)) { const m = Math.random; Math.random = mulberry(RULES.daily().seed ^ 0x5eed); try { startGame(r); } finally { Math.random = m; } } else startGame(r); }
+  return {DT,mkRoom,startGame:startGameR,step,rayHit,toW,toL,hzPos,ghostVis,predict};
+})();
+
+// ================= RULES presentation: ball looks (p4 hook), floor overlay, popups, menu, online helpers =================
+const RULES_COL={};
+// p4 asks this for every typed ball: [THREE.Color, emissive, visible, scale]
+function RULES_LOOK(b){const t=BALL_TYPES[b.t];if(!t)return null;const c=RULES_COL[b.t]??=new THREE.Color(t.col);return [c,t.em??.15,b.t!=='gh'||Engine.ghostVis(room,b),(t.r||10)/10]}
+const RP=[];// floating popups {x,y,t,txt,col,big}
+function rulesPop(x,y,txt,col,big){if(!isFinite(x)||!isFinite(y))return;const k=RP.filter(o=>clock-o.t<.5&&Math.hypot(o.x-x,o.y-y)<160).length;RP.push({x,y,t:clock,txt,col:col||'#ece7da',big,k});if(RP.length>14)RP.shift()}
+const BANNER_SW={mi:['SWARM WAVE','SIXTEEN MINI BALLS','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','A GIANT BALL · 3 DAMAGE','#e0614f']};
+let rulesResult=null;
+function rulesEvents(){
+ for(const e of room.ev){const [k,x,y,s]=e;
+  if(k==='sw'){const b=BANNER_SW[BT_KEYS[e[4]]];if(b&&playing){banner={t:clock,title:b[0],sub:b[1],col:b[2]}}}
+  else if(k==='pu'){const q=PICKUPS[PU_KEYS[e[4]]];if(q)rulesPop(x,y,q.name,q.col)}
+  else if(k==='pg'){const q=PICKUPS[PU_KEYS[e[4]]];if(q){rulesPop(x,y,q.name+'!',C[s]||q.col,s===0);if(s===0&&playing){note=q.name.toUpperCase()+(q.name==='Freeze'?' · RIVALS SLOWED':'');until=clock+1.6}}}
+  else if(k==='tr')rulesPop(x,y,TRICKS[e[4]]+' +'+e[5],C[s],s===0);
+  else if(k==='cb')rulesPop(x,y,'x'+e[4]+' COMBO',C[s],s===0);
+  else if(k==='sp')rulesPop(x,y,'SPLIT','#7cc6d6');
+  else if(k==='rsp')rulesPop(x,y,names[s]+' IS BACK',C[s]);
+  else if(k==='ls'&&playing){if(s===0){note='LAST STAND · PADDLE +25%';until=clock+2.2}else rulesPop(x,y,'LAST STAND',C[s])}
+  else if(k==='crown'&&playing){note=names[s]+' WEARS THE CROWN';until=clock+1.8}
+  else if(k==='ko'&&playing&&(s===0||e[4]===0)){note=names[s]+' KO '+names[e[4]];until=clock+2}
+  else if(k==='mend'&&playing)rulesFinish();
+ }
+}
+function rulesFinish(){
+ const p=room.P[0],m=room.mode,key=m==='daily'?'daily-'+(room.seed||RULES.daySeed()):m,o={score:p.score,round:room.lv};
+ if(m==='survival')o.time=Math.floor(room.gt);
+ const nb=RULES.record(key,o);rulesResult={m,key,score:p.score,round:room.lv,time:room.gt,nb,best:RULES.best(key),team:room.mode==='team'?(p.team===room.wt):null,miss:room.miss,st:{...p.st},at:clock};
+}
+const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+// One short line of mode status under the top panel
+function rulesStatus(){
+ const m=room.mode,p=room.P[0];let t='';
+ if(m==='king')t='KING · '+mmss(Math.max(0,180-room.kt))+(room.crown>=0?' · CROWN '+names[room.crown]:'');
+ else if(m==='survival')t='SURVIVAL · '+mmss(room.gt);
+ else if(m==='practice')t='PRACTICE · MISSES '+room.miss;
+ else if(m==='potato')t='HOT POTATO';
+ else if(m==='team'){const a=room.P.filter(q=>q.team===0&&q.lives>0).length,b=room.P.filter(q=>q.team===1&&q.lives>0).length;t='TEAMS · '+(p.team===0?'YOU':'')+' A '+a+'  VS  B '+b+(p.team===1?' YOU':'')}
+ else if(m==='daily')t='DAILY · '+(room.tw||[]).map(k=>(DAILY_TWISTS.find(d=>d[0]===k)||[,''])[1]).join(' · ');
+ if(p.cb>=6)t+=(t?'   ':'')+'COMBO x'+(1+Math.min(4,Math.floor(p.cb/6)));
+ if(p.fx?.fz>0)t+=(t?'   ':'')+'FROZEN';
+ return t.toUpperCase()
+}
+function rulesOverlay(){
+ if(!view||!view.project)return;const P=Math.max(1,typeof pixSize==='number'?pixSize:2),S=v=>Math.max(P,Math.round(v/P)*P);
+ const px=(x,y,h=2)=>view.project(x,y,view.height(x,y)+h),dot=(x,y,s,col,a)=>{g.globalAlpha=a;g.fillStyle=col;g.fillRect(Math.round((x-s/2)/P)*P,Math.round((y-s/2)/P)*P,s,s)};
+ const gt=room.gt||0,hzA=room.mode==='practice'||room.mode==='daily'&&(room.tw||[]).includes('storm')?1:Math.max(0,Math.min(1,(gt-50)/15));
+ g.save();
+ // hazards: dotted floor rings and textures, fade in with the hazard strength
+ if(room.ph!=='lobby')for(const h of room.hz||[]){
+  const [hx,hy]=Engine.hzPos(room,h),col=HAZARDS[h.k]?.col||'#fff',a=.25+.5*hzA,s=S(scale*7);
+  if(h.k==='ip'){const [bx,by]=px(hx,hy,0),[,ty]=px(hx,hy,46),w=S(scale*h.r*1.6);g.globalAlpha=.9;g.fillStyle='#9fc4d4';g.fillRect(Math.round(bx-w/2),Math.round(ty),w,Math.round(by-ty));g.fillStyle=col;g.fillRect(Math.round(bx-w/2),Math.round(ty),Math.round(w/2),Math.round(by-ty));g.fillRect(Math.round(bx-w/2),Math.round(ty)-P,w,P*2);continue}
+  const n=Math.max(12,Math.floor(h.r/5));
+  if(h.k==='gw'){for(let ring=1;ring<=3;ring++){const rr=h.r*ring/3*(1-((gt*.5)%1)/3),m=Math.floor(n*ring/3);for(let i=0;i<m;i++){const an=i/m*tau+gt*(.6/ring),[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,s,col,a*(.35+.2*ring))}}const [cx0,cy0]=px(hx,hy);dot(cx0,cy0,s*2,'#1a1430',.9*a);continue}
+  if(h.k==='dd'){for(let i=0;i<28;i++){const f=i/28,an=f*tau*2.2+gt*5,rr=h.r*f,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr,4+f*26);dot(x,y,s,col,a*(1-f*.5))}continue}
+  for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(hx+Math.cos(an)*h.r,hy+Math.sin(an)*h.r);dot(x,y,s,col,a)}
+  for(let i=0;i<14;i++){const an=i*2.399,rr=h.r*Math.sqrt((i+.5)/14)*.9,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,h.k==='ic'?s*2:s,col,a*(h.k==='ic'?.45+.3*Math.sin(gt*2+i):.6))}
+ }
+ // pick-ups: a small floating pixel plate with a glyph, blinking before it expires
+ for(const q of room.pu||[]){const d=PICKUPS[q.k];if(!d)continue;if(q.t<3&&(clock*6|0)%2)continue;
+  const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),[sx,sy]=px(q.x,q.y,1),w=S(scale*26);
+  dot(sx,sy,S(w*.8),'#000',.3);g.globalAlpha=1;g.fillStyle='#0b0d15';g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,w);g.fillStyle=d.col;
+  g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,P);g.fillRect(Math.round(x-w/2),Math.round(y+w/2)-P,w,P);g.fillRect(Math.round(x-w/2),Math.round(y-w/2),P,w);g.fillRect(Math.round(x+w/2)-P,Math.round(y-w/2),P,w);
+  if(typeof ptext==='function')ptext(d.g,x,y,Math.max(1,Math.round(w/14)),d.col,'center',false)}
+ // hidden ghost balls keep a faint outline so nothing is unfair
+ for(const b of room.balls)if(b.t==='gh'&&!b.z&&!Engine.ghostVis(room,b)){const n=10;for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(b.x+Math.cos(an)*11,b.y+Math.sin(an)*11,10);dot(x,y,P,'#c4cbe6',.5)}}
+ // team / personality tags under each seat label
+ if(playing&&typeof hcap==='function')for(let i=1;i<room.N;i++){const p=room.P[i];if(p.disabled)continue;const [x,y]=view.label(i);
+  const tag=room.mode==='team'?(p.team===room.P[0].team?'MATE':'RIVAL'):(!room.seats[i]&&room.ph!=='play'||room.mt<6)&&!(Net.role==='client'&&Net.humans[(i+Net.seat)%room.N])&&!(Net.role==='host'&&room.seats[i])?PERSONAS[p.pers]?.name:'';
+  if(tag){g.globalAlpha=.85;hcap(tag,x,y+(W<520?20:25),room.mode==='team'&&p.team===room.P[0].team?'#8fc3d9':'#8a8ea1','center',9)}}
+ // popups
+ for(let i=RP.length-1;i>=0;i--){const o=RP[i],k=(clock-o.t)/1.3;if(k>=1||k<0){RP.splice(i,1);continue}
+  const [x,y]=px(o.x,o.y,30+k*40);const yy=y-o.k*(W<520?12:16);g.globalAlpha=k<.7?1:1-(k-.7)/.3;if(typeof ptext==='function')ptext(o.txt,x,yy,o.big?(W<520?1.5:2):1,o.col,'center',true)}
+ // mode line under the top panel
+ if(playing&&typeof hcap==='function'){const t=rulesStatus();if(t){g.globalAlpha=.95;const y=(W<=H?54:16)+(W<520?50:42)+(clock<until&&note?44:16);if(typeof hplate==='function'){const w=capW(t,10)+22;hplate(W/2-w/2,y-10,w,20)}hcap(t,W/2,y,'#ece7da','center',10)}}
+ g.restore();g.globalAlpha=1
+}
+// ---------- menu (fallback controls when the UI has none) ----------
+// Bridges for the UI agent's Modes panel (ui_plus.js) and SOCIAL's bot buttons
+const DIFFICULTIES=BOT_LEVELS;
+function getGameMode(){return RULES.cur().mode}
+function setGameMode(id){RULES.set('mode',id)}
+function getDifficulty(){return RULES.remote?RULES.remote.diff:RULES.diffNow()}
+function setDifficulty(id){const i=BOT_LEVELS.findIndex(l=>l.id===id);if(i<0)return;RULES.set('diff',id);
+ try{if(typeof INP==='object'&&INP){INP.bots=i;if(typeof saveINP==='function')saveINP();if($('botLv'))[...$('botLv').children].forEach((b,j)=>b.classList.toggle('on',j===i))}}catch{}}
+function rulesMenu(){
+ if(typeof document==='undefined'||!$('matchSetup'))return;
+ if(!$('ruleMode')&&!$('ruleTog')){
+  const hasModes=!!$('hub'),hasDiff=!!$('botLv');
+  const st='font:600 12px Space,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:#0b0d15cc;border:1px solid var(--line2);border-radius:2px;padding:0 8px;min-height:36px;cursor:pointer';
+  const opt=(a)=>a.map(m=>'<option value="'+m.id+'">'+m.name+'</option>').join('');
+  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield']];
+  $('matchSetup').closest('.field').insertAdjacentHTML('afterend',(hasModes&&hasDiff?'':'<div class="field" id="rulesField"><span class="lab">'+(hasModes?'Bots':'Rules')+'</span><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch">'+(hasModes?'':'<select id="ruleMode" aria-label="Game mode" title="Game mode" style="'+st+'">'+opt(GAME_MODES)+'</select>')+(hasDiff?'':'<select id="ruleDiff" aria-label="Bot difficulty" title="Bot difficulty" style="'+st+'">'+opt(BOT_LEVELS)+'</select>')+'</div></div>')+'<div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div>');
+  if($('ruleMode'))$('ruleMode').onchange=e=>RULES.set('mode',e.target.value);if($('ruleDiff'))$('ruleDiff').onchange=e=>setDifficulty(e.target.value);
+  for(const b of $('ruleTog').children)b.onclick=()=>RULES.set(b.dataset.k,RULES[b.dataset.k]?0:1);
+  for(const id of ['ruleMode','ruleDiff'])if($(id))$(id).onkeydown=e=>e.stopPropagation();
+ }
+ rulesMenuSync()
+}
+function rulesMenuSync(){
+ const c=RULES.cur(),guest=Net.role==='client';
+ if($('ruleMode')){$('ruleMode').value=c.mode;$('ruleMode').disabled=guest}
+ if($('ruleDiff')){$('ruleDiff').value=getDifficulty();$('ruleDiff').disabled=guest||c.mode==='practice'}
+ if($('ruleTog'))for(const b of $('ruleTog').children){const on=!!c[b.dataset.k];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
+ if(!playing&&$('desc'))$('desc').textContent=rulesDesc();
+}
+function rulesDesc(){
+ const c=RULES.cur(),m=RULES.modeInfo(),d=RULES.diffInfo(getDifficulty()),n=count;
+ let t=(['','','Duel','','Square','','Hexagon','','Octagon'][n]||'')+' · '+m.name+(c.mode==='practice'?'':' · '+d.name+' bots')+' — '+m.desc;
+ if(c.mode==='daily'){const dl=RULES.daily();t+=' Today: '+dl.biome+', '+dl.text.join(', ')+(dl.best?'. Best '+dl.best:'')+'.'}
+ else{const b=RULES.best(c.mode);if(b.score)t+=' Best '+b.score+(b.time?' · '+mmss(b.time):'')+'.'}
+ return t
+}
+function rulesResultText(){
+ const o=rulesResult;if(!o)return '';
+ let t=RULES.modeInfo(o.m).name+' · round '+o.round+' · '+o.score+' points';
+ if(o.m==='survival')t+=' · survived '+mmss(o.time);
+ if(o.m==='practice')t+=' · '+o.miss+' misses';
+ t+=' · best combo x'+(1+Math.min(4,Math.floor(o.st.cb/6)))+' ('+o.st.cb+' returns)';
+ if(o.nb)t+=' · NEW BEST'+(o.nb.time?' TIME':o.nb.score?' SCORE':' ROUND');
+ return t
+}
+// ---------- online: compact extra state on top of the snapshot ----------
+function rulesSnap(r){
+ return {gt:r1(r.gt||0),kt:r1(r.kt||0),cr:r.crown,wt:r.wt,mi:r.miss,
+  X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr]),
+  U:r.pu.map(q=>[q.id,PU_KEYS.indexOf(q.k),Math.round(q.x),Math.round(q.y),r1(q.t)]),
+  H:r.hz.map(h=>[HZ_KEYS.indexOf(h.k),Math.round(h.x),Math.round(h.y),h.r,h.o||0,r3(h.a||0),h.w||0])}
+}
+function rulesApply(m,my,R){
+ const r=room,c=r.c,rot=my*2*Math.PI/r.N;
+ r.gt=+m.gt||0;r.kt=+m.kt||0;r.crown=R(m.cr??-1);r.wt=m.wt??-1;r.miss=m.mi||0;
+ (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11]}});
+ r.pu=(m.U||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[2],a[3]);return {id:a[0],k:PU_KEYS[a[1]],x,y,t:a[4]}}).filter(q=>q.k);
+ r.hz=(m.H||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]);return {k:HZ_KEYS[a[0]],x,y,r:a[3],o:a[4],a:a[5]-rot,w:a[6]}}).filter(h=>h.k);
+}
+function rulesGuestStart(cf){
+ RULES.remote=RULES.unpack(cf.ru)||RULES.remote;const c=RULES.cur(),r=room;
+ r.mode=c.mode;r.diff=c.diff;r.opt={types:c.types,pickups:c.pickups,hazards:c.hazards,assist:c.assist};
+ r.tw=c.mode==='daily'?RULES.daily().twists:[];r.seed=c.mode==='daily'?RULES.daily().seed:0;rulesResult=null;
+}
+// Install: wrap the shared overlay and event pump (called once from p6 after every part is defined)
+function rulesInstall(){
+ if(typeof worldOverlay==='function'){const wo=worldOverlay;worldOverlay=function(){rulesOverlay();return wo.apply(this,arguments)}}
+ if(typeof events==='function'){const ev=events;events=function(){try{rulesEvents()}catch(e){console.warn(e)}return ev.apply(this,arguments)}}
+ setTimeout(rulesMenu,0)
+}
