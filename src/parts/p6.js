@@ -148,12 +148,12 @@ function netMods(){netSet({M:room.P.map(p=>[MK.map(k=>r3(+p.m[k]||0)),[...p.take
 function netStart(){
  for(const s of takenSeats())room.seats[s]={remote:1};
  Net.lastIn={};Net.offers={};Net.offerLv={};Net.recent=[];Net.acc=1;Net.modsLv=-1;
- const cf={};for(const k of ['move','boost','speed','rate','power','hold','cool','kick'])cf[k]=cfg[k];
+ const cf={};for(const k of ['move','boost','speed','wave','rate','power','hold','cool','kick','pulseHold','pulsePow','pulseRad','pulseCool'])cf[k]=cfg[k];
  netSet({ep:++Net.epN,cf,dr:null,E:[],s:null,M:null});
 }
 function netEnd(){if(Net.role==='host')netSet({ep:0,s:null,E:[],dr:null})}
 function netSnap(){
- return {k:Net.k++,lv:room.lv,ph:room.ph,tm:r1(room.timer),fu:r1(room.fuse),so:r1(room.solo),sp:room.spawned,to:room.total,wi:room.wi,wt:r1(room.spT),wn:room.waves.length,w:room.win??-1,
+ return {k:Net.k++,lv:room.lv,ph:room.ph,tm:r1(room.timer),fu:r1(room.fuse),so:r1(room.solo),sp:room.spawned,to:room.total,wi:room.wi,wt:r1(room.spT),wn:room.waves.length,wa:r3(room.aim?.ang||0),w:room.win??-1,
   P:room.P.map(p=>[r1(p.u),Math.round(p.vu)||0,p.lives,p.mag?1:0,p.pulse?1:0,r3(p.ch),r3(p.cd),r3(p.aim),p.guard||0,p.score,p.disabled?1:0,p.fast?1:0,r1(p.reload||0)]),
   B:room.balls.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.z),Math.round(b.vx),Math.round(b.vy),b.last??-1,b.cap??-1,b.hot>0?r1(b.hot):0,b.bomb?r1(b.bomb):0,b.bolt>0?r3(b.bolt):0])};
 }
@@ -207,7 +207,7 @@ function startGuestMatch(st){
 }
 function applySnap(m,E){
  const N=room.N,c=room.c,my=Net.seat,R=i=>i==null||i<0?-1:(i-my+N)%N;
- Object.assign(room,{lv:m.lv,ph:m.ph,timer:m.tm,fuse:m.fu,solo:m.so,spawned:m.sp,total:m.to,wi:m.wi,spT:m.wt,waves:Array(m.wn).fill(0),win:m.w<0?null:R(m.w)});
+ Object.assign(room,{lv:m.lv,ph:m.ph,timer:m.tm,fuse:m.fu,solo:m.so,spawned:m.sp,total:m.to,wi:m.wi,spT:m.wt,waves:Array(m.wn).fill(0),aim:{seats:[],ang:(m.wa||0)-my*2*Math.PI/N},win:m.w<0?null:R(m.w)});
  m.P.forEach((a,i)=>{const p=room.P[R(i)],me=R(i)===0;if(!p)return;
   if(!me){p.u=a[0];p.vu=a[1];p.aim=a[7];p.fast=!!a[11]}
   p.lives=a[2];p.mag=!!a[3];p.pulse=!!a[4];p.ch=a[5];p.cd=a[6];p.guard=a[8];p.score=a[9];p.disabled=!!a[10];p.reload=a[12]});
@@ -216,7 +216,8 @@ function applySnap(m,E){
   return {id:a[0],x,y,z:a[3],vx,vy,last:R(a[6]),cap:R(a[7]),hot:a[8],bomb:a[9],bolt:a[10],trail:old.get(a[0])?.trail||[]}});
  for(const raw of E){if(!(raw[0]>Net.lastSeq))continue;Net.lastSeq=raw[0];const e=raw.slice(1),k=e[0];
   if(k==='out')e[1]=R(e[1]);
-  else if(k!=='lv'&&k!=='rend'&&k!=='wave'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g')e[5]=R(e[5])}
+  else if(k==='wave'){if(e[3]!=null)e[3]-=my*2*Math.PI/N}
+  else if(k!=='lv'&&k!=='rend'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g')e[5]=R(e[5])}
   room.ev.push(e)}
  if(m.ph==='over'){$('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';mode(false);renderLobby()}
 }

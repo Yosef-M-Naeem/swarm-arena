@@ -13,8 +13,9 @@ function mode(on){
 function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;$('pause').innerHTML=pauseIcon;$('go').blur()}
 $('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'||(onlineMode&&!Net.role))return;sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch();return;ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;$('pause').innerHTML=pauseIcon;$('go').blur()};
 let lastPtr=null,prevAlt=false;
-onkeydown=e=>{if($('draft').open){e.preventDefault();if(!e.repeat&&['1','2','3'].includes(e.key))pick(+e.key-1);return}if(panel.open||e.repeat)return;let k=e.code;if(k==='KeyC')$('cam').click();if(k==='KeyM')$('audio').click();if(k==='KeyP'||k==='Escape')pause();if(!playing||paused)return;if(k==='KeyF')fire();if(k==='KeyE')keys.fireTap=true;keys[k]=true;if(['Space','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()};
-onkeyup=e=>keys[e.code]=false;
+// Keyboard: every key goes through the rebindable action map in controls.js (CTL)
+onkeydown=e=>{if(CTL.capturing)return;if($('draft').open){e.preventDefault();if(!e.repeat&&['1','2','3'].includes(e.key))pick(+e.key-1);return}if(panel.open||e.repeat||e.target.closest?.('input,select'))return;CTL.press('k:'+e.code,e)};
+onkeyup=e=>{keys['k:'+e.code]=false};
 onblur=()=>{clearInput();if(playing&&!paused&&!panel.open&&!$('draft').open)pause()};
 cv.oncontextmenu=e=>e.preventDefault();
 function fieldPoint(x,y,h=12){
@@ -35,38 +36,36 @@ function aimAt(p,x,y){
  }
  p.aim=(low+high)/2.96
 }
-const holding=()=>!!(keys.mag||keys.Space);
+const holding=()=>!!(keys.mag||CTL.act('mag'));
 cv.onpointermove=e=>{
  lastPtr={x:e.clientX,y:e.clientY};
- if(!playing||paused)return;
+ if(!playing||paused||(e.pointerType==='mouse'&&!CTL.pointer()))return;
  if(holding()){aimAt(room.P[0],e.clientX,e.clientY);return}
  target=Math.max(-1,Math.min(1,view?view.mouseU(e.clientX):(e.clientX-cx)/(scale*115)))};
-// Mouse chords only generate pointerdown for the first pressed button.
-cv.addEventListener('mousedown',e=>{
- if(!playing||paused)return;
- if(e.button===2){keys.pulse=true;keys.fireTap=true}
- if(e.button===0)keys.mag=true
-});
-addEventListener('mouseup',e=>{if(e.button===2)keys.pulse=false;if(e.button===0)keys.mag=false});
+// Mouse buttons are bindable too (m:0 LMB, m:1 middle, m:2 RMB, m:3/m:4 side buttons). Chords only fire pointerdown once, so use mousedown.
+cv.addEventListener('mousedown',e=>{if(CTL.capturing||!playing||paused)return;if(e.button===1)e.preventDefault();CTL.press('m:'+e.button,e)});
+addEventListener('mouseup',e=>{keys['m:'+e.button]=false;if(e.button>2&&CTL.bound('m:'+e.button))e.preventDefault()});
+// Wheel nudges the aim while the magnet is held (mouse schemes)
+cv.addEventListener('wheel',e=>{if(!playing||paused||!CTL.pointer())return;e.preventDefault();const p=room.P[0];if(holding())p.aim=Math.max(-1,Math.min(1,p.aim+Math.sign(e.deltaY)*.05))},{passive:false});
 cv.onpointerdown=e=>{if(e.pointerType==='touch')cv.onpointermove(e);else if(e.pointerType!=='mouse'){keys[e.button===2?'pulse':'mag']=true;if(e.button===2)keys.fireTap=true}};
 $('mag').onpointerdown=e=>{keys.mag=true;$('mag').setPointerCapture(e.pointerId)};
 $('pulse').onpointerdown=e=>{keys.pulse=true;keys.fireTap=true;$('pulse').setPointerCapture(e.pointerId)};
 onpointerup=onpointercancel=e=>{if(e.pointerType==='touch'){if(e.target.id==='mag'||e.target.id==='pulse')keys[e.target.id]=false}else if(e.pointerType!=='mouse')keys[e.button===2?'pulse':'mag']=false};
 function input(dt){
- let p=room.P[0],gp=navigator.getGamepads?.()?.[0],btn=i=>gp?.buttons[i]?.pressed,ax=gp?.axes[0]||0;
- let move=Number(!!(keys.KeyD||keys.ArrowRight||btn(15)))-Number(!!(keys.KeyA||keys.ArrowLeft||btn(14)))+(Math.abs(ax)>.15?ax:0);
- p.fast=!!(keys.ShiftLeft||keys.ShiftRight||btn(6)||btn(7));
+ let p=room.P[0],gp=CTL.pad(),ax=gp?.axes[0]||0;
+ let move=Number(CTL.act('right'))-Number(CTL.act('left'))+(Math.abs(ax)>.15?ax:0);
+ p.fast=CTL.act('boost');
  const lim=Math.max(1,room.c.G-width(p));
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
  if(p.mag&&!p.pulse&&!move)target=p.u/lim; // no drift after letting go while slowed
  p.tu=target;
- const pull=!!(holding()||btn(0)||btn(2)||btn(4)||btn(5)),alt=!!(keys.pulse||keys.KeyE||btn(1));
- if(pull&&!p.pull&&lastPtr&&!gp)aimAt(p,lastPtr.x,lastPtr.y); // magnet on: aim snaps to the cursor
+ const pull=holding(),alt=!!(keys.pulse||CTL.act('fire')),ptr=CTL.pointer();
+ if(pull&&!p.pull&&lastPtr&&ptr)aimAt(p,lastPtr.x,lastPtr.y); // magnet on: aim snaps to the cursor
  if(keys.fireTap||(alt&&!prevAlt))p.fire=true;keys.fireTap=false;prevAlt=alt;
  p.pull=pull;p.alt=alt;
  if(pull&&Math.abs(gp?.axes[2]||0)>.16)p.aim=gp.axes[2];
- if(pull)p.aim=Math.max(-1,Math.min(1,p.aim+dt*(p.fast?.52:1.55)*((keys.KeyX?1:0)-(keys.KeyZ?1:0))));
- if(!pull&&!p.mag&&!lastPtr)p.aim=0
+ if(pull)p.aim=Math.max(-1,Math.min(1,p.aim+dt*(p.fast?.52:1.55)*(Number(CTL.act('aimR'))-Number(CTL.act('aimL')))));
+ if(!pull&&!p.mag&&(!lastPtr||!ptr))p.aim=0
 }
 const WAVES=['BLITZ','SWARM','SPIRAL','RUSH'];let banner=null;
 function events(){
@@ -81,7 +80,7 @@ function events(){
   if(k==='phoenix'){note=names[s]+' REBORN';until=clock+2;sound(300,.6,1200,'triangle',.06)}
   let col=k==='boom'?'#ff253e':k==='wall'?'#ffffff':C[s]||'#b9edff',big=['bl','boom','g'].includes(k);
   if(k!=='clack'&&k!=='ld')effects.push({x,y,col,big,t:clock,burst:k==='boom'});
-  arcadeImpact(k,x,s);
+  arcadeImpact(k,x,s,e);
  }
  room.ev=[];
 }

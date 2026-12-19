@@ -36,7 +36,7 @@ const Engine = (() => {
     o.L = o.A * Math.tan(Math.PI / o.N); o.G = o.L - 14; // goal mouth spans the whole side, corner posts sit on the vertices
     o.SP = Math.sqrt(o.L / 215); o.PW = 55 * o.SP; return o; };
   const BASE = { A: 520, BR: 10, LIVES: 6, MR: 125, drop: 190, rim: 160, botBase: 318, gap: 0.40,
-      base: lv => Math.min(330 + 26 * lv, 640) * cfg.speed, BOWL: 46,
+      base: lv => Math.min(330 + 26 * lv, 640) * cfg.speed, BOWL: 46, BOWLZ: 150,
       // The centre bowl pushes balls out in waves: 1, 3, 6, 12, then the rest of the round in waves of up to 12.
       waves: lv => { const w = [1, 3, 6, 12]; let extra = Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2); while (extra > 0) { const n = Math.min(12, extra); w.push(n); extra -= n; } return w; } };
   const CFGS = {}; for (const n of [4, 6, 8]) CFGS[n] = mk({ ...BASE, N: n });
@@ -52,19 +52,29 @@ const Engine = (() => {
   function mkRoom(code, N) {
     const c = CFGS[N];
     return { code, N, c, clients: new Set(), seats: Array(N).fill(null), P: Array.from({ length: N }, () => newP(c)),
-      ph: 'lobby', lv: 1, balls: [], nid: 1, spawned: 0, total: 0, spT: 0, waves: [], wi: 0, timer: 0, ev: [], tick: 0, win: -1, gate: new Set() };
+      ph: 'lobby', lv: 1, balls: [], nid: 1, spawned: 0, total: 0, spT: 0, waves: [], wi: 0, aim: { seats: [0], ang: 0 }, timer: 0, ev: [], tick: 0, win: -1, gate: new Set() };
   }
   function resetPlayers(r) { r.P.forEach((p, i) => { Object.assign(p, newP(r.c), { name: r.seats[i] ? 'YOU' : 'BOT' }); }); }
-  function setup(r) { r.solo=0; r.fuse=0; r.waves = r.c.waves(r.lv); r.wi = 0; r.total = r.waves.reduce((a, b) => a + b, 0); r.spawned = 0; r.spT = 2.2; r.balls = []; }
-  function startGame(r) { resetPlayers(r);offers=[];r.P.forEach((p,i)=>{if(count===2 && i%2){p.disabled=true;p.lives=0}}); r.lv = 1; r.win = -1; r.gate=new Set(); setup(r); r.ph = 'play'; r.ev.push(['lv',1]); }
+  // Pick who the next wave is aimed at: consecutive living players, rotating every wave.
+  // 1 ball -> one player, 3 -> three neighbours, bigger waves cover everyone. r.aim.ang = direction the bowl tips.
+  function nextAim(r) {
+    const c = r.c, al = r.P.map((p, i) => p.lives > 0 && !p.disabled ? i : -1).filter(i => i >= 0);
+    if (!al.length) { r.aim = { seats: [0], ang: Math.PI / 2 }; return; }
+    r.wrot = ((r.wrot ?? Math.floor(Math.random() * al.length)) + 1 + Math.floor(Math.random() * 2)) % al.length;
+    const n = Math.min(r.waves[r.wi] || 1, al.length), seats = [];
+    for (let k = 0; k < n; k++) seats.push(al[(r.wrot + k) % al.length]);
+    let sx = 0, sy = 0; for (const s of seats) { const [x, y] = toW(c, s, 0, c.A); sx += x; sy += y; }
+    r.aim = { seats, ang: Math.hypot(sx, sy) > 1 ? Math.atan2(sy, sx) : Math.atan2(...toW(c, seats[0], 0, c.A).reverse()) };
+  }
+  function setup(r) { r.solo=0; r.fuse=0; r.waves = r.c.waves(r.lv); r.wi = 0; r.total = r.waves.reduce((a, b) => a + b, 0); r.spawned = 0; r.spT = 2.6; r.pour = null; r.balls = []; nextAim(r); }
+  function startGame(r) { resetPlayers(r);offers=[];r.P.forEach((p,i)=>{if(count===2 && i%2){p.disabled=true;p.lives=0}}); r.lv = 1; r.mt = 0; r.win = -1; r.gate=new Set(); setup(r); r.ph = 'play'; r.ev.push(['lv',1]); }
 
   // mode: 'shot' = aimed power shot (pulse pressed while magnet held), 'minor' = magnet released without pulse, 'radial' = pulse on its own
   function shoot(r, s, mode) {
-    const c = r.c, p = r.P[s], q = Math.min(1, p.ch / charge(p)), radial = mode === 'radial';
-    const f = mode === 'shot' ? Math.max(.45, q) : mode === 'minor' ? 0 : q;
+    const c = r.c, p = r.P[s], radial = mode === 'radial', q = Math.min(1, p.ch / (radial ? pulseCharge(p) : charge(p)));
+    const f = mode === 'shot' ? Math.max(.45, q) : mode === 'minor' ? 0 : Math.max(.35, q); // a quick tap still gives a real pulse
     p.mag = false; p.pulse = false; p.held = 0; p.ch = 0;
-    if (radial && f < .2) { p.cd = .18; return; }
-    p.cd = mode === 'minor' ? .3 : cfg.cool * Math.max(.2, 1 - p.m.cool);
+    p.cd = (mode === 'minor' ? .3 : radial ? cfg.pulseCool : cfg.cool) * (mode === 'minor' ? 1 : Math.max(.2, 1 - p.m.cool));
     const range = radial ? pulseRange(p) : reach(p), theta = p.aim * 1.48;
     const [ox, oy] = toW(c, s, p.u, c.PY), [adx, ady] = toW(c, s, Math.sin(theta), -Math.cos(theta)), hit = rayHit(c, ox, oy, adx, ady);
     for (const b of r.balls) {
@@ -74,7 +84,7 @@ const Engine = (() => {
       let dx, dy;
       if (radial) { dx = lx - p.u + p.vu * .035; dy = ly - (c.A + 30); } else { dx = Math.sin(theta); dy = -Math.cos(theta); }
       const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
-      const sp = mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * 1.55 + 760 * f * cfg.power) * (1 + p.m.shot + (radial ? .1 : .15)));
+      const sp = mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * 1.55 + 760 * f * (radial ? cfg.pulsePow : cfg.power)) * (1 + p.m.shot + (radial ? .1 : .15)));
       const [wx, wy] = toW(c, s, dx, dy);
       b.vx = wx * sp; b.vy = wy * sp; touch(b, s); b.cap = -1;
       if (mode === 'minor') { b.surge = .35; }
@@ -130,8 +140,8 @@ const Engine = (() => {
         if (p.fire) shoot(r, s, 'shot');
         else if (!p.pull || p.held > MAXHOLD) shoot(r, s, 'minor');
       } else if (p.mag && p.pulse) {    // pulse on its own: charge a radial blast
-        p.ch = Math.min(charge(p), p.ch + dt); p.held += dt;
-        if (!p.alt || p.held > charge(p) + .8) shoot(r, s, 'radial');
+        p.ch = Math.min(pulseCharge(p), p.ch + dt); p.held += dt;
+        if (!p.alt || p.held > pulseCharge(p) + .8) shoot(r, s, 'radial');
       } else if (p.cd <= 0) {
         if (p.pull) { p.mag = true; p.pulse = false; p.ch = 0; p.held = 0; if (p.fire) shoot(r, s, 'shot'); }
         else if (p.alt) { p.mag = true; p.pulse = true; p.ch = 0; p.held = 0; }
@@ -142,23 +152,30 @@ const Engine = (() => {
     else if (r.ph === 'over') { if ((r.timer -= dt) <= 0) { r.ph = 'lobby'; r.balls = []; } }
     if (!play) return;
 
-    r.spT -= dt;
+    // Pace: the first minute or so is relaxed, then it ramps up. 'Wave pace' and 'Launch rate' scale it.
+    r.mt = (r.mt || 0) + dt;
+    const warm = Math.min(1, r.mt / 90), pace = (cfg.wave || 1) * (.5 + .5 * warm * warm) * (1 + .06 * Math.min(10, r.lv - 1));
+    if (!r.pour) r.spT -= dt;
     const live = r.balls.length;
-    if (r.wi < r.waves.length && live <= 1 && r.spT > 1.2) r.spT = 1.2; // field nearly empty: next wave comes early
-    if (r.wi < r.waves.length && r.spT <= 0) {
-      const n = r.waves[r.wi], a0 = rnd(0, 6.283), sp = c.base(r.lv) * .8;
-      for (let k = 0; k < n; k++) {
-        const a = a0 + k * 6.283 / n + (n > 1 ? rnd(-.08, .08) : 0), ca = Math.cos(a), sa = Math.sin(a);
-        r.balls.push({ id: r.nid++, x: ca * (c.BOWL - 8), y: sa * (c.BOWL - 8), z: 34, vz: 300 + rnd(-30, 30), vx: ca * sp, vy: sa * sp, hot: 0, last: -1, prev: -1, cap: -1 });
-      }
-      r.spawned += n; r.ev.push(['wave', r.wi, n]); r.wi++;
-      r.spT = r.wi < r.waves.length ? 3.2 + n * .28 - Math.min(1.2, r.lv * .1) : 0;
+    if (!r.pour && r.wi < r.waves.length && live <= 1 && r.spT > 1.6 / pace) r.spT = 1.6 / pace; // field nearly empty: next wave comes early
+    if (!r.pour && r.wi < r.waves.length && r.spT <= 0) {
+      r.pour = { n: r.waves[r.wi], k: 0, t: 0, seats: r.aim.seats };
+      r.ev.push(['wave', r.wi, r.pour.n, +r.aim.ang.toFixed(3)]); r.wi++;
     }
-    const final = r.wi>=r.waves.length && r.balls.length===1 && !r.balls[0].z;
+    if (r.pour && (r.pour.t -= dt) <= 0) {
+      // The floating bowl tips toward the wave's target players and the balls fall out one after another.
+      const P = r.pour, k = P.k, tg = P.seats, sp = c.base(r.lv) * .8 * (.8 + .2 * warm);
+      const s = tg[k % tg.length], [gx, gy] = toW(c, s, rnd(-.55, .55) * c.G, c.A);
+      const a = Math.atan2(gy, gx) + rnd(-.05, .05), ca = Math.cos(a), sa = Math.sin(a);
+      r.balls.push({ id: r.nid++, x: ca * c.BOWL * .55, y: sa * c.BOWL * .55, z: c.BOWLZ, vz: 90 + rnd(-25, 25), vx: ca * sp, vy: sa * sp, hot: 0, last: -1, prev: -1, cap: -1 });
+      r.spawned++; P.k++; P.t = .55 / ((cfg.rate || 1) * (.6 + .4 * warm));
+      if (P.k >= P.n) { r.pour = null; r.spT = r.wi < r.waves.length ? (4.6 + P.n * .45) / pace : 0; if (r.wi < r.waves.length) nextAim(r); }
+    }
+    const final = r.wi>=r.waves.length && !r.pour && r.balls.length===1 && !r.balls[0].z;
     r.solo=final?r.solo+dt:0;
     if(final && r.balls[0].last<0)r.solo=Math.min(r.solo,20.001);
     r.fuse=Math.max(0,r.solo-20);
-    const bs = c.base(r.lv) + r.fuse*64;
+    const bs = c.base(r.lv) * (.8 + .2 * warm) + r.fuse*64;
     if(r.fuse>=10){
       const b=r.balls[0];
       if(b.last>=0 && r.P[b.last].lives>0){
@@ -197,9 +214,6 @@ const Engine = (() => {
           if (-b.x * c.sn[s] + b.y * c.cs[s] > A - 170) { const v = Math.hypot(b.vx, b.vy), lo = bs * .65; if (v > lo) { const q = Math.max(lo / v, 1 - 3 * dt); b.vx *= q; b.vy *= q; } } }
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
-      { const d = Math.hypot(b.x, b.y), R = c.BOWL + BR; // the centre bowl is solid
-        if (d < R && d > 0) { const nx = b.x / d, ny = b.y / d, vn = b.vx * nx + b.vy * ny; b.x = nx * R; b.y = ny * R;
-          if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; r.ev.push(['bump', Math.round(b.x), Math.round(b.y)]); } } }
       for (let s = 0; s < N && !b.dead; s++) {
         const p = r.P[s], alive = p.lives > 0;
         let [lx, ly] = toL(c, s, b.x, b.y), [lvx, lvy] = toL(c, s, b.vx, b.vy), ch = false;
@@ -256,7 +270,7 @@ const Engine = (() => {
     if (alive.length <= 1 || (r.seats.some(Boolean) && !humanAlive)) {
       r.ph = 'over'; r.timer = 7; r.balls = [];
       r.win = alive.sort((a, b) => (r.P[b].lives * 1e4 + r.P[b].score) - (r.P[a].lives * 1e4 + r.P[a].score))[0] ?? -1;
-    } else if(r.wi>=r.waves.length && !r.balls.length){
+    } else if(r.wi>=r.waves.length && !r.pour && !r.balls.length){
       // Round cleared: breather + global animation, then the upgrade draft (humans) / auto-pick (bots)
       r.ph='inter'; r.timer=2.4; r.gate=new Set(r.P.map((p,i)=>i).filter(i=>r.seats[i]&&r.P[i].lives>0)); r.ev.push(['rend',r.lv]);
       r.P.forEach((p,i)=>{if(!r.seats[i]&&p.lives>0){const o=offerFor(p,r.lv);if(o.length)grant(p,o[Math.floor(Math.random()*o.length)])}});

@@ -103,6 +103,21 @@ h2{font:700 18px Space,monospace;letter-spacing:.2em;margin:0}
 #cards span{font-size:clamp(11px,1.5vw,13px);line-height:1.4;color:#b9b6ad;min-height:2.8em}
 #cards i{font-style:normal;margin-top:auto;padding-top:8px;font-size:10px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--rar)}
 #draft .hint{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;font-size:11px;letter-spacing:.06em}
+
+#ctlBtn{align-self:flex-start;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.08em;color:var(--mute);padding:4px 0}#ctlBtn b{color:var(--ink);font-weight:600}#ctlBtn:hover,#ctlBtn:hover b{color:var(--acc)}
+#panel{width:min(560px,96vw)}.ptabs{display:flex;margin:14px 0 4px}.ptabs button{flex:1}
+#ctlPane{max-height:64vh;overflow:auto;padding:12px 4px 4px 0;touch-action:pan-y}
+.ctlScheme{display:grid!important;grid-template-columns:repeat(4,1fr);width:100%}.ctlScheme button{padding:8px 4px;font-size:11px;letter-spacing:.06em;line-height:1.2}
+.ctlTip{font-size:12px;color:var(--mute);margin:10px 0;line-height:1.45}
+.ctlSuggest{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--acc);border:1px dashed #f0b44c66;padding:8px 10px;margin-bottom:10px}
+.ctlSuggest button{border:1px solid var(--acc);padding:5px 10px;font-size:11px;letter-spacing:.1em;color:var(--acc)}
+.ctlGrid{display:flex;flex-direction:column;gap:4px}
+.ctlRow{display:grid;grid-template-columns:1fr 112px 112px;gap:6px;align-items:center;font-size:12px;color:#cfcbc0;padding:2px 0;border-bottom:1px solid var(--line)}
+.bind{height:30px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:2px;background:#151826;font:600 12px Space,monospace;letter-spacing:.04em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
+.bind:hover{border-color:var(--ink)}.bind.empty{color:#5d6072;background:transparent;border-style:dashed}.bind.clash{border-color:var(--warn,#e0614f);color:#f08a7a}
+.bind.cap{border-color:var(--acc);color:var(--acc);animation:capblink 1s steps(2) infinite}@keyframes capblink{50%{color:transparent}}
+.ctlFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:11px;color:var(--mute)}.ctlFoot button{flex:none;border:1px solid var(--line2);padding:7px 10px;font-size:11px;letter-spacing:.1em;color:var(--ink)}
+@media(max-width:520px){.ctlScheme{grid-template-columns:repeat(2,1fr)}.ctlRow{grid-template-columns:1fr 84px 84px}.bind{font-size:11px}.ctlFoot{flex-direction:column;align-items:stretch}#panel{padding:16px}}
 @media(max-width:1000px){nav span{display:none}footer{gap:6px 16px;font-size:11px}}
 @media(max-height:640px){footer{display:none}main{gap:10px;bottom:16px;top:70px}.logo{max-height:24vh}}
 @media(max-height:820px){body:has(main.net) footer{display:none}main.net{bottom:16px}}
@@ -128,13 +143,13 @@ markup=('<canvas id="stage" hidden></canvas><div id="fade" hidden></div><canvas 
  +'\n'.join(L[33:39]).replace('<span>Tuning</span>','<span>Settings</span>').replace('<button id="tune">','<button id="tune" title="Settings" aria-label="Settings">').split('<nav>',1)[-1].join(['<nav>',''])+'\n'
  '<main><div id="mode">SOLO &nbsp;/&nbsp; 8 PLAYERS</div><h1 aria-label="Swarm Arena">'+LOGO+'</h1>'
  '<div class="field"><span class="lab">Mode</span><div id="netBar" class="seg"><button id="soloTab" class="on">SOLO</button><button id="onlineTab">ONLINE</button></div></div>'
- '<div class="field"><span class="lab">Players</span><div id="matchSetup"><div id="seats" class="seg"><button onclick="selectCount(2)" class="">2</button><button onclick="selectCount(4)" class="">4</button><button onclick="selectCount(6)" class="">6</button><button onclick="selectCount(8)" class="active">8</button></div><select id="realm" aria-label="Arena backdrop" title="Arena backdrop"><option value="Caldera">Caldera</option><option value="Glacier">Glacier</option><option value="Cosmos">Cosmos</option></select></div></div>'
+ '<div class="field"><span class="lab">Players</span><div id="matchSetup"><div id="seats" class="seg"><button onclick="selectCount(2)" class="">2</button><button onclick="selectCount(4)" class="">4</button><button onclick="selectCount(6)" class="">6</button><button onclick="selectCount(8)" class="active">8</button></div><select id="realm" aria-label="Arena backdrop" title="Arena backdrop"><option value="Space">Space</option><option value="Jungle">Jungle</option><option value="Desert">Desert</option><option value="Glacier">Glacier</option></select></div></div>'
  '<p id="desc">Octagon · You vs 7 bots</p>'
  '<div id="netPanel" hidden><div id="netForm"><div class="row"><input id="nick" maxlength="8" placeholder="YOUR NAME" autocomplete="off"><button id="hostBtn">HOST</button></div><div class="row"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="joinBtn">JOIN</button></div></div><div id="lobby"></div><button id="netLeave" hidden>LEAVE LOBBY</button><div id="netStatus"></div></div>'
- '<button class="primary" id="go"><span>PLAY SWARM</span>'+pix_arrow+'</button></main>\n'
+ '<button class="primary" id="go"><span>PLAY SWARM</span>'+pix_arrow+'</button><button id="ctlBtn" type="button" onclick="CTL.open()"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="1"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg> Controls · <b>Keyboard + Mouse</b></button></main>\n'
  '<footer><div><kbd>A</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> boost</div><div><kbd>Space</kbd><kbd>LMB</kbd> hold magnet <em>· aim with mouse</em></div><div><kbd>E</kbd><kbd>RMB</kbd> fire / pulse</div><div>more balls held = slower <em>· 5 stops you</em></div><div><kbd>C</kbd> camera</div><div><kbd>M</kbd> sound <kbd>N</kbd> music</div><div><kbd>P</kbd> pause</div></footer>\n'
  '<div id="meter" hidden><span></span><div id="fill"></div></div><div id="mobile" hidden><button id="mag">Magnet</button> <button id="pulse">Fire</button></div>\n'
- '<dialog id="panel"><div class="row"><h2>SETTINGS</h2><button onclick="panel.close()" aria-label="Close">✕</button></div><label id="musicRow"><div class="row">Music volume <span class="k">(N toggles)</span><output id="musOut"></output></div><input id="musVol" type="range" min="0" max="100" step="5"></label><div id="sliders"></div><div class="row"><button id="reset">Reset</button><button id="copy">Copy values</button><button onclick="panel.close()">Done</button></div></dialog>\n')
+ '<dialog id="panel"><div class="row"><h2>SETTINGS</h2><button onclick="panel.close()" aria-label="Close">✕</button></div><div class="seg ptabs"><button id="tabCtl">CONTROLS</button><button id="tabTune" class="on">GAME &amp; AUDIO</button></div><div id="ctlPane" hidden></div><div id="tunePane"><label id="musicRow"><div class="row">Music volume <span class="k">(N toggles)</span><output id="musOut"></output></div><input id="musVol" type="range" min="0" max="100" step="5"></label><div id="sliders"></div></div><div class="row" id="tuneBtns"><button id="reset">Reset</button><button id="copy">Copy values</button><button onclick="panel.close()">Done</button></div></dialog>\n')
 head='\n'.join([L[0].replace('<title>Neon Crash — Swarm Arena</title>','<title>Swarm Arena</title><meta name="description" content="Swarm Arena: a retro 3D arena game. Paddles, magnets and upgrade cards, solo against bots or online with friends.">'),L[1],L[2],L[3],css,'</style>',markup.rstrip('\n'),*L[44:49]])
 assert 'neon' not in (css+markup).lower() and head.count('id="go"')==1 and head.count('</nav>')==1
 three=L[49]
@@ -145,7 +160,7 @@ paint=ln(463,501).replace("line(-170,520,170,520,c,5);neon(-164,558,164,558,c,4)
 hud=ln(503,593)
 theme=ln(594,596).replace("cache=''});","cache='';ensureView()});")
 lic='\n'.join(L[1050:])
-js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),g1,P('audio.js'),P('p3.js'),P('hud.js'),P('p4.js'),P('p6.js'),P('p5.js')])
+js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),g1,P('audio.js'),P('p3.js'),P('controls.js'),P('hud.js'),P('p4.js'),P('p6.js'),P('p5.js')])
 out=head+'\n'+three+'\n'+js+'\n'+lic
 open('Swarm_Arena.html','w',encoding='utf-8').write(out)
 open('check.js','w').write(js.replace('</script><script>','').replace('</script></html>',''))

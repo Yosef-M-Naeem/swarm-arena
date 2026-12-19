@@ -186,4 +186,4 @@ glow(a,b,r*3.9,c,.75);disc(a,b,r,radial(a-r*.35,b-r*.36,r*1.5,'white',red?c:'#f0
 }
 let last=performance.now(),acc=0;
 function themeKey(){return $('realm').value}
-$('realm').addEventListener('change',()=>{$('realm').style.setProperty('--sky',({Caldera:'#ff7734',Glacier:'#4ce9ff',Cosmos:'#c984ff'})[themeKey()]);cache='';ensureView()});
+$('realm').addEventListener('change',()=>{$('realm').style.setProperty('--sky',({Space:'#f2b766',Jungle:'#8fd06a',Desert:'#e8a860',Glacier:'#8fe0f0'})[themeKey()]);cache='';ensureView()});
