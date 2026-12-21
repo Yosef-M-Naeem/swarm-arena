@@ -87,9 +87,37 @@ const VFX=(()=>{
   else if(e.code==='KeyR'){api.replay()}
  },true);
  return api})();
+
+// ---------- shared pixel icon set (VISUALS). ICONS[kind] = {col, px:[8 rows], draw(g,cx,cy,s,a=1), url(size=32)}
+// '#' = kind colour, 'w' = light, 'k' = dark outline, '.' = empty. Used for floor pick-ups, the inventory under
+// each paddle, and free for the HUD / legend / end screen (see plus/features/EVENTS.md).
+const ICONS=(()=>{const D={
+ sh:['#8fc3d9',['.######.','#wwwwww#','#w####w#','#w####w#','#w####w#','.#w##w#.','..#ww#..','...##...']],
+ wd:['#f0b44c',['........','.k....k.','kk....kk','wwwwwwww','########','kk....kk','.k....k.','........']],
+ sl:['#9aa7e8',['########','.#wwww#.','..#ww#..','...##...','...##...','..#..#..','.#.ww.#.','########']],
+ mb:['#7cc6d6',['.##..##.','#ww##ww#','#w####w#','.##..##.','...##...','..#ww#..','..#w##..','...##...']],
+ fz:['#cfe8f0',['...#....','.#.#.#..','..###...','#######.','..###...','.#.#.#..','...#....','........']],
+ hp:['#6fd89e',['..####..','..#ww#..','###ww###','#wwwwww#','#wwwwww#','###ww###','..#ww#..','..####..']],
+ mg:['#e08ab8',['ww....ww','##....##','##....##','##....##','##....##','.##..##.','..####..','........']],
+ bn:['#e8b83c',['..####..','.##ww##.','##w#####','###ww###','#####w##','.##ww##.','..####..','........']],
+ bomb:['#d85a5a',['.....ww.','....w...','..####..','.##w###.','.#w####.','.######.','.######.','..####..']],
+ shield:null,freeze:null,heal:null,wide:null,
+ pulse:['#f4f0e6',['..####..','.#....#.','#..##..#','#.#ww#.#','#.#ww#.#','#..##..#','.#....#.','..####..']],
+ ult:['#f0c050',['...##...','.#.##.#.','..####..','########','..####..','.#.##.#.','...##...','........']],
+ mag:['#e08ab8',['########','##....##','##....##','........','...ww...','..wwww..','...ww...','........']]};
+ const al={bm:'bomb',shield:'sh',freeze:'fz',heal:'hp',wide:'wd',stasis:'sl',multi:'mb',magnet:'mg',bounty:'bn'},LIGHT='#f4f0e6',DARK='#0b0d15',I={};
+ for(const k in D){const d=D[k]||D[al[k]];I[k]={col:d[0],px:d[1],
+  draw(g,cx,cy,s,a=1){s=Math.max(1,Math.round(s));const x0=Math.round(cx-4*s),y0=Math.round(cy-4*s);g.globalAlpha=a;
+   for(let r=0;r<8;r++)for(let c=0;c<8;c++){const ch=d[1][r][c];if(ch==='.')continue;g.fillStyle=ch==='#'?d[0]:ch==='w'?LIGHT:DARK;g.fillRect(x0+c*s,y0+r*s,s,s)}
+   g.globalAlpha=1},
+  url(size=32){const cv=document.createElement('canvas');cv.width=cv.height=size;const x=cv.getContext('2d');this.draw(x,size/2,size/2,size/8);return cv.toDataURL()}}}
+ for(const k in al)if(!I[k])I[k]=I[al[k]];
+ return I})();
+function iconDraw(k,g2,x,y,s,a){const i=ICONS[k];if(i)i.draw(g2,x,y,s,a);return !!i}
 let pixSize=2; // size of one art pixel in CSS px (worldOverlay snaps trails to it)
 function retroView(){
- const stage=$('stage'),c=room.c,N=room.N,TH=tau/N,BR=c.BR,G=c.G,LS=c.L,PY=c.PY,RIM=c.rim,SN=c.sn,CS=c.cs,TAN=Math.tan(TH/2),BOWL=c.BOWL||46,BOWLZ=c.BOWLZ||150,clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
+ let BOWLZ=room.c.BOWLZ||150;
+ const stage=$('stage'),c=room.c,N=room.N,TH=tau/N,BR=c.BR,G=c.G,LS=c.L,PY=c.PY,RIM=c.rim,SN=c.sn,CS=c.cs,TAN=Math.tan(TH/2),BOWL=c.BOWL||46,clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
  const fl=(x,z)=>{let m=-1e9;for(let s=0;s<N;s++){const l=-x*SN[s]+z*CS[s];if(l>m)m=l}return 34*Math.pow(clamp((m-(A-RIM))/RIM,0,1),2)};
  const toW=(s,x,y)=>[x*CS[s]-y*SN[s],x*SN[s]+y*CS[s]];
  const BIOME=PALETTES[themeKey()]?themeKey():'Space',PAL=PALETTES[BIOME],KIND=PAL.kind,col=h=>new THREE.Color(h);
@@ -322,7 +350,8 @@ function retroView(){
   const trimM=new THREE.MeshBasicMaterial({color:0x56617f});const trim=new THREE.Mesh(new THREE.BoxGeometry(2*LS+12,5,5),trimM);trim.position.set(0,24,A+2);wall.add(trim);
   for(let j=-2;j<=2;j++){const st=new THREE.Mesh(new THREE.BoxGeometry(16,30,4),hullDark);st.position.set(j*LS*.38,0,A-1);wall.add(st)}
   const ringM=new THREE.InstancedMesh(new THREE.BoxGeometry(5,3,5),new THREE.MeshBasicMaterial({color:sc}),28);ringM.frustumCulled=false;g.add(ringM);
-  seats.push({g,ship,gate,gateM,field,fieldM,wall,trimM,ringM,segM,order,segs,hit:0,wallY:-80,bump:0,puff:0});
+  const ultM=new THREE.InstancedMesh(new THREE.BoxGeometry(6,6,6),new THREE.MeshBasicMaterial({color:sc}),6);ultM.frustumCulled=false;ultM.visible=false;g.add(ultM);
+  seats.push({g,ship,gate,gateM,field,fieldM,wall,trimM,ringM,ultM,segM,order,segs,hit:0,wallY:-80,bump:0,puff:0});
  }
 
  // ---------- the floating bowl: hovers BOWLZ above the centre, tips toward the next wave's players and pours ----------
@@ -349,6 +378,17 @@ function retroView(){
  const shadowBlob=new THREE.Mesh(new THREE.CircleGeometry(R*1.15,20),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.24,depthWrite:false}));shadowBlob.rotation.x=-Math.PI/2;shadowBlob.position.y=1;world.add(shadowBlob);
  const SPARKS=20,sparks=new THREE.InstancedMesh(new THREE.BoxGeometry(4,4,4),new THREE.MeshBasicMaterial({color:col(PAL.a).lerp(col(0xffffff),.5)}),SPARKS),spk=[];sparks.frustumCulled=false;world.add(sparks);
  for(let j=0;j<SPARKS;j++)spk.push({t:9,x:0,y:0,z:0,vx:0,vy:0,vz:0});
+ // ---------- voxel shockwaves: 'pulse' (small, fast, 3D shell) and 'ult' (wide, slow, calm) ----------
+ const SWN=8,SWC=36,SWL=3,swM=new THREE.InstancedMesh(new THREE.BoxGeometry(7,6,7),new THREE.MeshBasicMaterial(),SWN*SWC*SWL);swM.frustumCulled=false;world.add(swM);
+ const sws=[];let swI=0;for(let j=0;j<SWN*SWC*SWL;j++)swM.setColorAt(j,tc.set(0xffffff));
+ function shock(x,y,r,colr,dur,big){sws[swI]={x,y,r,t:0,dur,big,c:col(colr)};swI=(swI+1)%SWN}
+ function updShock(dtv){for(let k=0;k<SWN;k++){const o=sws[k];if(o&&o.t<o.dur)o.t+=dtv;const live=o&&o.t<o.dur,f=live?o.t/o.dur:1,e=1-Math.pow(1-f,3);
+   for(let L=0;L<SWL;L++){const el=L*(o?.big?.22:.45),rad=live?o.r*e*Math.cos(el):0,hy=live?o.r*e*Math.sin(el)*(o.big?.35:.6):0;
+    for(let j=0;j<SWC;j++){const idx=(k*SWL+L)*SWC+j;if(!live||L&&j%2){dm.scale.setScalar(.001);dm.position.set(0,-999,0)}
+     else{const a=j/SWC*tau+L*.09+k;dm.position.set(o.x+Math.cos(a)*rad,fl(o.x,o.y)+9+hy,o.y+Math.sin(a)*rad);dm.scale.setScalar(Math.max(.01,(1-f)*(o.big?1.6:1)*(1-L*.25)));
+      swM.setColorAt(idx,tc.copy(o.c).lerp(Kf4f0e6,f*.5+L*.2))}
+     dm.rotation.set(0,0,0);dm.updateMatrix();swM.setMatrixAt(idx,dm.matrix)}}}
+  swM.instanceMatrix.needsUpdate=true;if(swM.instanceColor)swM.instanceColor.needsUpdate=true}
  const accC=col(PAL.a),lampOff=hc.clone().multiplyScalar(.35);
 
  // ---------- balls: crisp faceted pixel balls, contact shadow under airborne ones ----------
@@ -752,6 +792,9 @@ function retroView(){
   else if(k==='ls'&&seats[s]){const [gx,gz]=toW(s,0,A);ripple(gx,gz,'#d85a5a',480)}
   else if(k==='rsp'&&seats[s]){const [sx,sy,sz]=shipW(s);ripple(sx,sz,PCs[s],360);debris(sx,sy,sz,14,[PCs[s],0xf4f0e6],60,260,3.5,1.4,-.2)}
   else if(k==='crown'&&seats[s]){const [sx,sy,sz]=shipW(s);debris(sx,sy+10,sz,14,[0xf0c050,0xf8e0a0],50,340,4,1.6,.5)}
+  else if(k==='pulse'){const r=e[4]||140;shock(x,y,r,PCs[s]||0xf4f0e6,.28,false);debris(x,fh(x,y)+8,y,6,[PCs[s]||0xffffff,0xf4f0e6],r*1.4,60,2.5,.35,.4)}
+  else if(k==='ult'){const r=e[4]||300;shock(x,y,r,PCs[s]||0xf4f0e6,1.1,true);shock(x,y,r*.6,0xf4f0e6,.8,false);ripple(x,y,PCs[s]||'#ffffff',r*1.2);debris(x,fh(x,y)+10,y,30,[PCs[s]||0xffffff,0xf4f0e6],r*1.1,160,4,1.3,.4)}
+  else if(k==='use'&&seats[x]){const [sx,sy,sz]=shipW(x);debris(sx,sy+6,sz,10,[PCs[x],0xf4f0e6],90,200,3,.8,.4)}
   else if(k==='rend'){for(let i=0;i<N;i++){const p=room.P[i];if(p.lives>0&&!p.disabled){const [sx,sy,sz]=shipW(i);debris(sx,sy,sz,10,[PCs[i],0xf4f0e6],90,380,3.5,2.2,.35)}}}
  }
  function fx(e){
@@ -772,6 +815,8 @@ function retroView(){
    if(alive.length===1&&N>1&&(!podium||podium.t>2)){podiumStart(alive[0]);if(playing&&VFX.opt.replay&&!VFX.reduced())autoAt=T+.75}}
   else if(k==='rend'){rendT=T;flash=.05;if(playing&&VFX.opt.replay&&!VFX.reduced()&&!autoAt)autoAt=T+.65}
   else if(k==='ko'){shake=Math.max(shake,.4)}
+  else if(k==='ult'){shake=Math.max(shake,.3)}
+  else if(k==='pulse'&&s===0){shake=Math.max(shake,.06)}
   else if(k==='sw'){flash=.04;shake=Math.max(shake,.2)}
   else if(k==='mend'&&s>=0&&seats[s]&&!podium){podiumStart(s);if(playing&&VFX.opt.replay&&!VFX.reduced()&&!autoAt)autoAt=T+.75}
  }
@@ -782,7 +827,7 @@ function retroView(){
  const axis=new THREE.Vector3();
 
  const Kffffff=col(0xffffff),Kf4f0e6=col(0xf4f0e6),K2a2e40=col(0x2a2e40),Kc03030=col(0xc03030),K802020=col(0x802020),Kf09040=col(0xf09040),Kd83a3a=col(0xd83a3a),Ke04a3a=col(0xe04a3a),K2a2c38=col(0x2a2c38),tc2=new THREE.Color();
- const LIVES0=room.c.LIVES||6;
+ const LIVES0=room.c.LIVES||6;let ultWas=false;
  function draw(dtv,red){
   const nowS=performance.now()/1000,rdt=Math.min(.1,lastNow?nowS-lastNow:0);lastNow=nowS;
   const photo=VFX.photoOn,redM=VFX.reduced();
@@ -790,6 +835,7 @@ function retroView(){
   T+=dtv;
   let key=[W,H,d,cfg.angle,deep,playing,cfg.pix].join();if(size!==key){fit();size=key}
   const ph=room.ph;
+  BOWLZ=(playing&&ph!=='lobby'?room.c.BOWLZ:cfg.bowlH)||room.c.BOWLZ||150;updShock(dtv);
   // ---- which state to show: live, a frozen hit-stop frame, the photo freeze, or a replay frame
   const simLive=!(typeof paused!=='undefined'&&paused)&&!panel.open;
   if(VFX.replayReq){VFX.replayReq=false;if(playing&&ph==='play'&&!paused)VFX.toast('Replays play between rounds or while paused');else startReplay(false)}
@@ -848,6 +894,10 @@ function retroView(){
    v.ringM.visible=m;
    if(m){const n=28;for(let j=0;j<n;j++){const a=j/n*tau+T*(p.pulse?-.9:.5),rad=rr;const lit=j<q*n;dm.position.set(p.u+Math.cos(a)*rad,fl(p.u,PY)+3+(lit?2:0),PY+Math.sin(a)*rad);dm.rotation.set(0,-a,0);const sz=lit?1:.6;dm.scale.set(sz,sz,sz);dm.updateMatrix();v.ringM.setMatrixAt(j,dm.matrix)}
     v.ringM.instanceMatrix.needsUpdate=true;v.ringM.material.color.copy(p.pulse?Kf4f0e6:PC[i])}
+   const ur=on&&p.ult>=1;v.ultM.visible=ur;
+   if(ur){for(let j=0;j<6;j++){const a=j/6*tau+T*1.6;dm.position.set(p.u+Math.cos(a)*(width(p)*.5+16),fl(p.u,PY)+16+Math.sin(T*3+j)*3,PY+Math.sin(a)*26);dm.rotation.set(0,a,0);dm.scale.setScalar(.8+.2*Math.sin(T*4+j));dm.updateMatrix();v.ultM.setMatrixAt(j,dm.matrix)}
+    v.ultM.instanceMatrix.needsUpdate=true;v.ultM.material.color.copy(PC[i]).lerp(Kf4f0e6,.6+.2*Math.sin(T*2))}
+   if(i===0&&!F){if(ur&&!ultWas&&typeof EV_SFX!=='undefined')EV_SFX.ultReady?.();ultWas=ur}
    for(let j=0;j<PIPS;j++){const k=i*PIPS+j;pips.setColorAt(k,tc.set(p.disabled||j>=Math.max(6,p.lives)?0x000000:0x1c2033));if(!p.disabled&&j<p.lives)pips.setColorAt(k,PC[i]);if(j<p.guard&&j<p.lives)pips.setColorAt(k,Kf4f0e6)}
   }
   pips.instanceColor.needsUpdate=true;
@@ -938,6 +988,7 @@ function retroView(){
  }
  const span=()=>{const p=room.P[0],lim=Math.max(1,G-width(p));return project(lim,PY,fl(lim,PY)+10)[0]-project(0,PY,10)[0]};
  return {dbg:{weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
+  ship:s=>{const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseU:x=>(x-project(0,PY,10)[0])/span(),
   label:s=>{const [x,z]=toW(s,0,A+92);return project(x,z,40)},
   effect(e){let [x,y]=project(e.x,e.y,fl(e.x,e.y)+12);let k=project(e.x+1,e.y,0)[0]-project(e.x,e.y,0)[0];g.save();g.translate(x,y);g.scale(k,k*squash);g.translate(-e.x,-e.y)}}
@@ -961,5 +1012,17 @@ function worldOverlay(){
      g.globalAlpha=k*.28;g.fillStyle=col;g.fillRect(Math.round((px-s/2)/P)*P,Math.round((py-s/2)/P)*P,s,s)}
     g.globalAlpha=1
    }
+
+   // floor pick-ups: replace RULES' letter with the picture of what it does (same plate, drawn on top)
+   const S=v=>Math.max(P,Math.round(v/P)*P);
+   if(typeof PICKUPS!=='undefined')for(const q of room.pu||[]){if(!PICKUPS[q.k]||!ICONS[q.k])continue;if(q.t<3&&(clock*6|0)%2)continue;
+    const [x,y]=view.project(q.x,q.y,view.height(q.x,q.y)+14+Math.sin(clock*3+q.id)*4),w=S(scale*26),iw=w-2*P;
+    g.globalAlpha=1;g.fillStyle='#0b0d15';g.fillRect(Math.round(x-w/2)+P,Math.round(y-w/2)+P,iw,iw);ICONS[q.k].draw(g,x,y,Math.max(1,Math.floor(iw/8.5)))}
+   // inventory: small icons under each paddle (p.inv, max 3)
+   if(view.ship&&room.ph!=='lobby')for(let i=0;i<room.N;i++){const p=room.P[i],inv=p?.inv;if(!inv||!inv.length||p.lives<=0||p.disabled)continue;
+    const [sx,sy]=view.ship(i),s=Math.max(2,Math.round(scale*2.2)),cw=s*10;
+    for(let j=0;j<inv.length;j++){const cx=sx+(j-(inv.length-1)/2)*cw,cy=sy+Math.max(26,scale*34);
+     g.globalAlpha=.8;g.fillStyle='#0b0d15';g.fillRect(Math.round(cx-cw/2+1),Math.round(cy-cw/2+1),cw-2,cw-2);iconDraw(inv[j],g,cx,cy,s)}}
+   g.globalAlpha=1;
    for(let b of room.balls)if(b.bomb){let [x,y]=view.project(b.x,b.y,42);text(Math.ceil(b.bomb),x,y,18,'#f0a0a0','Turbo')}
 }

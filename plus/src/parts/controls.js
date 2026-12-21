@@ -2,25 +2,27 @@
 // ===== Controls (UI agent): control schemes, rebindable actions, capture UI, gamepad polling, help text =====
 // Binding codes: 'k:<KeyboardEvent.code>', 'm:<mouse button>', 'g:<gamepad button index>'.
 const CTL=(()=>{
- const ACTIONS=[['left','Move left'],['right','Move right'],['boost','Boost'],['mag','Magnet (hold)'],['fire','Fire / Pulse'],['bomb','Bomb'],
-  ['aimL','Aim left'],['aimR','Aim right'],['cam','Camera'],['pause','Pause'],['sound','Sound'],['music','Music']];
+ const ACTIONS=[['left','Move left'],['right','Move right'],['boost','Boost'],['mag','Magnet (hold)'],['fire','Fire / Pulse'],['bomb','Bomb'],['ult','Ultimate'],
+  ['aimL','Aim left'],['aimR','Aim right'],['cam','Camera angle'],['camMode','Camera mode'],['photo','Photo mode'],['replay','Replay'],['pause','Pause'],['sound','Sound'],['music','Music']];
  const SCHEMES={
   kbm:{name:'Keyboard + Mouse',ptr:true,tip:'Mouse or A/D moves, middle button boosts. Hold Space or left button for the magnet and aim with the mouse. E or right button fires or pulses.',
-   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['m:1',''],mag:['k:Space','m:0'],fire:['k:KeyE','m:2'],bomb:['k:KeyF',''],aimL:['k:KeyZ',''],aimR:['k:KeyX',''],cam:['k:KeyC',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
+   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['m:1',''],mag:['k:Space','m:0'],fire:['k:KeyE','m:2'],bomb:['k:KeyF','m:3'],ult:['k:KeyQ',''],aimL:['k:KeyZ',''],aimR:['k:KeyX',''],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
   mouse:{name:'Mouse only',ptr:true,tip:'The paddle follows the pointer. Hold left button for the magnet and aim with the pointer; the wheel fine-tunes the aim. Right button fires or pulses, middle button boosts, a side button drops a bomb.',
-   b:{left:['',''],right:['',''],boost:['m:1',''],mag:['m:0',''],fire:['m:2',''],bomb:['m:3','m:4'],aimL:['',''],aimR:['',''],cam:['k:KeyC',''],pause:['k:Escape','k:KeyP'],sound:['k:KeyM',''],music:['k:KeyN','']}},
+   b:{left:['',''],right:['',''],boost:['m:1',''],mag:['m:0',''],fire:['m:2',''],bomb:['m:3','m:4'],ult:['',''],aimL:['',''],aimR:['',''],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:Escape','k:KeyP'],sound:['k:KeyM',''],music:['k:KeyN','']}},
   kb:{name:'Keyboard only',ptr:false,tip:'The mouse is ignored. A/D or arrows move, Space or J holds the magnet, Z/X aim, E or K fires.',
-   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['k:ShiftLeft','k:ShiftRight'],mag:['k:Space','k:KeyJ'],fire:['k:KeyE','k:KeyK'],bomb:['k:KeyF','k:KeyL'],aimL:['k:KeyZ','k:ArrowUp'],aimR:['k:KeyX','k:ArrowDown'],cam:['k:KeyC',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
+   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['k:ShiftLeft','k:ShiftRight'],mag:['k:Space','k:KeyJ'],fire:['k:KeyE','k:KeyK'],bomb:['k:KeyF','k:KeyL'],ult:['k:KeyQ','k:KeyI'],aimL:['k:KeyZ','k:ArrowUp'],aimR:['k:KeyX','k:ArrowDown'],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
   pad:{name:'Controller',ptr:false,tip:'Left stick or d-pad moves, right stick aims while the magnet is held. In the upgrade draft, d-pad left / up / right picks card 1 / 2 / 3.',
-   b:{left:['g:14',''],right:['g:15',''],boost:['g:6','g:7'],mag:['g:0','g:4'],fire:['g:1','g:5'],bomb:['g:3',''],aimL:['',''],aimR:['',''],cam:['g:2','k:KeyC'],pause:['g:9','k:Escape'],sound:['k:KeyM',''],music:['g:8','k:KeyN']}}};
+   b:{left:['g:14',''],right:['g:15',''],boost:['g:6','g:7'],mag:['g:0','g:4'],fire:['g:1',''],bomb:['g:3',''],ult:['g:5','g:11'],aimL:['',''],aimR:['',''],cam:['g:2','k:KeyC'],camMode:['',''],photo:['',''],replay:['',''],pause:['g:9','k:Escape'],sound:['k:KeyM',''],music:['g:8','k:KeyN']}}};
  const PADN=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Guide'];
  const KEYN={Space:'Space',Escape:'Esc',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',
   ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'Enter',Tab:'Tab',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',
   Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',CapsLock:'Caps',MetaLeft:'Meta',MetaRight:'Meta'};
  const label=c=>{if(!c)return '';const [t,v]=[c[0],c.slice(2)];if(t==='m')return ['LMB','MMB','RMB','Mouse 4','Mouse 5'][+v]||'Mouse '+(+v+1);
   if(t==='g')return PADN[+v]||'Btn '+v;return KEYN[v]||v.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ')};
- const EDGE=['fire','bomb','cam','pause','sound','music'];
- let st={scheme:'kbm',chosen:false,b:{}};try{Object.assign(st,JSON.parse(localStorage.swarmControls||'{}'))}catch{}
+ const EDGE=['fire','bomb','ult','camMode','photo','replay','cam','pause','sound','music'];
+ // v:3 (PLUS fix round): Bomb on F/Mouse 4/Y, Ultimate Q/RB, V/O/R rebindable. Older saves keep the scheme but get the new default binds.
+ const CTL_V=3;let st={scheme:'kbm',chosen:false,b:{},v:CTL_V};try{Object.assign(st,JSON.parse(localStorage.swarmControls||'{}'))}catch{}
+ if(st.v!==CTL_V){st.b={};st.v=CTL_V}
  if(!SCHEMES[st.scheme])st.scheme='kbm';
  const binds=()=>{const d=SCHEMES[st.scheme].b,o=st.b[st.scheme]||{},r={};for(const [a] of ACTIONS)r[a]=(o[a]||d[a]).slice(0,2);return r};
  let B=binds();
@@ -34,8 +36,10 @@ const CTL=(()=>{
  const bound=c=>Object.values(B).some(v=>v.includes(c));
  function musicToggle(){if(typeof musicVolume==='function'){const v=musicVolume();musicVolume(v>0?0:(typeof AUD!=='undefined'&&AUD.musicVol)||1)}}
  function edge(a){
-  if(a==='cam')return $('cam').click();if(a==='sound')return $('audio').click();if(a==='music')return musicToggle();if(a==='pause')return pause();
-  if(!playing||paused)return;if(a==='fire')keys.fireTap=true;if(a==='bomb')fire()}
+  if(a==='cam')return $('cam').click();if(a==='sound')return $('audio').click();if(a==='music')return musicToggle();if(a==='pause'){if(typeof LOCK!=='undefined'&&LOCK.byEsc&&performance.now()-LOCK.lost<350){LOCK.byEsc=false;return}return pause()}
+  if(typeof VFX!=='undefined'){if(a==='camMode'){const m=['fixed','follow','orbit'],n=m[(m.indexOf(VFX.opt.cam)+1)%3];VFX.set('cam',n);VFX.toast?.('Camera: '+{fixed:'Fixed',follow:'Follow action',orbit:'Cinematic'}[n]);return}
+   if(a==='photo')return VFX.photo(true);if(a==='replay')return VFX.replay()}
+  if(!playing||paused)return;if(a==='fire')keys.fireTap=true;if(a==='bomb')useBomb();if(a==='ult')useUlt()}
  function press(c,e){
   keys[c]=true;let used=false;
   if(tog()&&playing&&!paused&&B.mag.includes(c)){magT=!magT;used=true}
@@ -100,7 +104,7 @@ const CTL=(()=>{
   items.push(k('mag')+' hold magnet <em>· '+(ptr?'aim with mouse':padS?'aim with R-stick':'aim '+(k('aimL')+k('aimR')))+'</em>');
   if(k('fire'))items.push(k('fire')+' fire / pulse');if(k('bomb'))items.push(k('bomb')+' bomb');
   items.push('more balls held = slower <em>· 5 stops you</em>');
-  if(k('cam'))items.push(k('cam')+' camera');items.push((k('sound')?k('sound')+' sound ':'')+(k('music')?k('music')+' music':''));if(k('pause'))items.push(k('pause')+' pause');items.push('<kbd>V</kbd> view <kbd>O</kbd> photo <kbd>R</kbd> replay');
+  if(k('cam'))items.push(k('cam')+' camera');items.push((k('sound')?k('sound')+' sound ':'')+(k('music')?k('music')+' music':''));if(k('pause'))items.push(k('pause')+' pause');if(k('ult'))items.splice(4,0,k('ult')+' ultimate');items.push([k('camMode')&&k('camMode')+' view',k('photo')&&k('photo')+' photo',k('replay')&&k('replay')+' replay'].filter(Boolean).join(' '));
   const f=document.querySelector('footer');if(f)f.innerHTML=items.filter(x=>x.trim()).map(x=>'<div>'+x+'</div>').join('');
   const dh=document.querySelector('#draft .hint span');if(dh)dh.innerHTML=padS?'<kbd>D-pad ←</kbd><kbd>↑</kbd><kbd>→</kbd> or <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>':'<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or tap a card';
   const cb=$('ctlBtn');if(cb)cb.lastChild.textContent=s.name}

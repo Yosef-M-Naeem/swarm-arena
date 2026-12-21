@@ -1,10 +1,10 @@
 // ===== Input (INPUT+SOCIAL agent): pause/menu buttons, keyboard/mouse/touch/gamepad -> paddle, input feel options, couch 2P, events dispatch =====
 // Input-feel options, saved in localStorage.swarmPlusInput (UI lives in social.js, section "Input feel" under Settings > Controls)
-const INP=(()=>{const d={assist:1,toggle:false,rumble:2,dz:.15,dash:true,buffer:true,touch:'stick',left:false,couch:false,muteEmo:false};
+const INP=(()=>{const d={lock:true,smooth:.6,sens:1,assist:1,toggle:false,rumble:2,dz:.15,dash:true,buffer:true,touch:'stick',left:false,couch:false,muteEmo:false};
  let s={};try{s=JSON.parse(localStorage.swarmPlusInput||'{}')}catch{}return Object.assign(d,s)})();
 const saveINP=()=>{try{localStorage.swarmPlusInput=JSON.stringify(INP)}catch{}};
-function clearInput(){keys={};target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));magLatch=false;stick.on=false;stick.x=0;stick.y=0}
-const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
+function clearInput(){keys={};ptrT=null;target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
+const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;if(paused)LOCK.release();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
 $('pause').onclick=pause;$('tune').onclick=()=>{clearInput();panel.showModal()};
 $('cam').onclick=()=>change('angle',[54,72,90,35].find(v=>v>cfg.angle)||35);
 $('audio').onclick=()=>{muted=!muted;updateMute();$('waves').style.display=muted?'none':''};
@@ -14,6 +14,7 @@ function mode(on){
  $('exitRun').hidden=true;
  playing=on;$('exitRun').hidden=!(on&&Net.role);$('loadout').hidden=!on;for(let el of document.querySelectorAll('header,main,footer,#fade'))el.hidden=on;
  $('meter').hidden=$('pause').hidden=!on;$('mobile').hidden=!on||!isTouch();touchLayout();cache='';clearInput();
+ if(!on)LOCK.release();
  if(!on&&couchSeat!=null){names[couchSeat]=N0[couchSeat];couchSeat=null;cache=''}
 }
 // Couch 2P: the second human sits on the opposite side and plays on the arrow keys (or a second controller)
@@ -34,6 +35,25 @@ onkeydown=e=>{if(CTL.capturing)return;if($('draft').open){e.preventDefault();if(
 onkeyup=e=>{keys['k:'+e.code]=false};
 onblur=()=>{clearInput();if(playing&&!paused&&!panel.open&&!$('draft').open)pause()};
 cv.oncontextmenu=e=>e.preventDefault();
+// No right-click menu anywhere while a match runs (menus/settings outside a match keep it)
+addEventListener('contextmenu',e=>{if(playing&&!e.target.closest?.('input,textarea,dialog'))e.preventDefault()},true);
+// ---- Pointer lock (FIXES item 1): during a match the mouse is captured and relative motion drives the paddle.
+// Esc (browser) releases it; in solo that pauses. Clicking the canvas re-locks. Falls back to absolute pointer when unsupported/denied (headless).
+var LOCK={lost:0,byEsc:false,
+ ok:()=>!!(INP.lock&&cv.requestPointerLock&&CTL.pointer()&&!isTouch()),
+ on:()=>document.pointerLockElement===cv,
+ want(){if(playing&&!paused&&this.ok()&&!this.on()&&!panel.open&&!$('draft').open){try{const r=cv.requestPointerLock({unadjustedMovement:true});r?.catch?.(()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}})}catch{}}},
+ release(){if(this.on())try{document.exitPointerLock()}catch{}}};
+document.addEventListener('pointerlockchange',()=>{if(LOCK.on()){LOCK.byEsc=false;sm.x=target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));return}
+ LOCK.lost=performance.now();clearInput();
+ if(playing&&!paused&&!panel.open&&!$('draft').open){if(!Net.role)pause();else{note='CLICK TO RECAPTURE MOUSE';until=clock+2}LOCK.byEsc=true}});
+document.addEventListener("pointerlockerror",()=>{LOCK.failed=performance.now()});
+// Critically damped spring on the pointer target: no overshoot, no jitter (INP.smooth 0 = raw … 1 = very soft)
+var sm={x:0,v:0};
+function smoothTarget(dt){const w=lerpW(INP.smooth);if(!w){sm.x=target;sm.v=0;return target}
+ const n=Math.max(1,Math.ceil(dt/.004)),h=dt/n;for(let i=0;i<n;i++){const a=w*w*(target-sm.x)-2*w*sm.v;sm.v+=a*h;sm.x+=sm.v*h}
+ if(Math.abs(target-sm.x)<1e-4&&Math.abs(sm.v)<1e-3){sm.x=target;sm.v=0}return sm.x=Math.max(-1,Math.min(1,sm.x))}
+function lerpW(k){k=Math.max(0,Math.min(1,+k||0));return k<.02?0:60-k*45} // ω: 60/s (snappy) … 15/s (soft)
 function fieldPoint(x,y,h=12){
  return view?view.project(x,y,view.height(x,y)+h):screen(x,y,h)
 }
@@ -64,14 +84,24 @@ function assistAim(s,dt,lvl){
  if(best!=null)p.aim+=(best-p.aim)*Math.min(1,k*dt)
 }
 const holding=()=>INP.toggle?magLatch:!!(keys.mag||CTL.act('mag'));
-cv.onpointermove=e=>{
+function ptrMove(e){
+ if(LOCK.on()){if(!playing||paused||!CTL.pointer())return;
+  const mx=e.movementX||0;if(Math.abs(mx)>250)return; // drop warp spikes some browsers emit on lock/re-centre
+  const dx=mx*INP.sens,sp=Math.max(40,view?.span?.()||scale*230);
+  if(holding()){const p=room.P[0];p.aim=Math.max(-1,Math.min(1,p.aim+dx/(sp*.9)));return}
+  target=Math.max(-1,Math.min(1,target+dx*2/sp));return}
  lastPtr={x:e.clientX,y:e.clientY};
  if(!playing||paused||(e.pointerType==='mouse'&&!CTL.pointer()))return;
+ if(e.pointerType==='mouse'&&e.target!==cv&&e.target.closest?.('dialog,button,input,select,#mobile'))return;
  if(e.pointerType==='touch'&&INP.touch==='stick')return;
+ const u=Math.max(-1,Math.min(1,view?view.mouseU(e.clientX):(e.clientX-cx)/(scale*115)));ptrT=u;
  if(holding()){aimAt(room.P[0],e.clientX,e.clientY);return}
- target=Math.max(-1,Math.min(1,view?view.mouseU(e.clientX):(e.clientX-cx)/(scale*115)))};
+ target=u}
+var ptrT=null; // last absolute pointer position (paddle units): the paddle returns to it once the magnet lets go, so it never 'sticks' where the catch happened
+cv.onpointermove=e=>{if(e.pointerType!=='mouse')ptrMove(e)};
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse')ptrMove(e)});
 // Mouse buttons are bindable too (m:0 LMB, m:1 middle, m:2 RMB, m:3/m:4 side buttons). Chords only fire pointerdown once, so use mousedown.
-cv.addEventListener('mousedown',e=>{if(CTL.capturing||!playing||paused)return;if(e.button===1)e.preventDefault();CTL.press('m:'+e.button,e)});
+cv.addEventListener('mousedown',e=>{if(CTL.capturing||!playing||paused)return;if(!LOCK.on()&&LOCK.ok()){LOCK.want();if(e.button===0&&performance.now()-LOCK.lost<4000&&LOCK.lost)return}if(e.button===1)e.preventDefault();CTL.press('m:'+e.button,e)});
 addEventListener('mouseup',e=>{keys['m:'+e.button]=false;if(e.button>2&&CTL.bound('m:'+e.button))e.preventDefault()});
 // Wheel nudges the aim while the magnet is held (mouse schemes)
 cv.addEventListener('wheel',e=>{if(!playing||paused||!CTL.pointer())return;e.preventDefault();const p=room.P[0];if(holding())p.aim=Math.max(-1,Math.min(1,p.aim+Math.sign(e.deltaY)*.05))},{passive:false});
@@ -139,9 +169,10 @@ function input(dt){
  const lim=Math.max(1,room.c.G-width(p));
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
  if(p.mag&&!p.pulse&&!move)target=p.u/lim; // no drift after letting go while slowed
- p.tu=target;
+ else if(!move&&!pull&&ptrT!=null&&CTL.pointer()&&!LOCK.on()&&!stick.on)target=ptrT;
+ p.tu=(stick.on||move||!CTL.pointer())?(sm.x=target,sm.v=0,target):smoothTarget(dt);
  const alt=!!(keys.pulse||P1('fire')),ptr=CTL.pointer();
- if(pull&&!p.pull&&lastPtr&&ptr&&!stick.on)aimAt(p,lastPtr.x,lastPtr.y); // magnet on: aim snaps to the cursor
+ if(pull&&!p.pull&&lastPtr&&ptr&&!stick.on&&!LOCK.on())aimAt(p,lastPtr.x,lastPtr.y); // magnet on: aim snaps to the cursor
  let fireNow=keys.fireTap||(alt&&!prevAlt);keys.fireTap=false;prevAlt=alt;
  // input buffer: a Fire pressed just before the magnet engages still fires
  // input buffer: Fire pressed while the magnet is still cooling down fires as soon as it engages
@@ -153,7 +184,7 @@ function input(dt){
  if(pull&&stick.on&&Math.abs(stick.x)>.12)p.aim=Math.max(-1,Math.min(1,stick.x));
  if(pull)p.aim=Math.max(-1,Math.min(1,p.aim+dt*(p.fast?.52:1.55)*(Number(P1('aimR'))-Number(P1('aimL')))));
  if(pull&&p.mag&&!p.pulse)assistAim(0,dt,INP.assist);
- if(!pull&&!p.mag&&(!lastPtr||!ptr))p.aim=0;
+ if(!pull&&!p.mag&&((!lastPtr&&!LOCK.on())||!ptr))p.aim=0;
  if(couchSeat!=null)input2(dt);
  if(typeof SOC!=='undefined')SOC.tick(dt);
 }
@@ -191,3 +222,9 @@ function events(){
  }
  room.ev=[];
 }
+
+// Bomb / Ultimate actions (CTL 'bomb','ult'). Engine hooks are used when present: useItem(seat,'bomb'), useUlt(seat) or p.ultReq.
+function useBomb(){const p=room.P[0];if(Net.role!=='client'&&typeof useItem==='function'&&p.inv?.includes('bomb'))return useItem(0,'bomb');fire()}
+function useUlt(){return ultimate()}
+// dialogs (draft, settings, results) need a free cursor; online matches re-lock on the next canvas click
+setInterval(()=>{if(LOCK.on()&&(!playing||$('draft').open||panel.open||document.querySelector('dialog[open]')))LOCK.release()},150);

@@ -314,6 +314,17 @@ const auPK=i=>typeof PU_KEYS!=='undefined'?PU_KEYS[i]:'',auBT=i=>typeof BT_KEYS!
 const auNote=(m,at,d,v,o={})=>auVoice(Object.assign({w:'p25',f:auMtof(m),at,d,v,lp:4200,ch:5,must:1,rv:.2},o));
 const AU_PG_SAY={sh:'SHIELD',fz:'FREEZE',mb:'MULTI BALL',bn:'BONUS',hp:'POWER UP'};
 const EV_SFX={
+ // PLUS fixes: 3D pulse (short dry whump that thins with its radius), ultimate blast (deep, wide, calm), item use, ultimate ready
+ pulse(x,s,e){if(!auRate('rp',.08))return;const me=s===0,k=me?1:.45,pan=auPanX(x),r=e?.[4]||140,f=auClamp(e?.[5]??.7,.3,1);
+  auVoice({w:'sine',f:150,f2:52,gl:.12,d:.16,v:.11*k*f,must:me});auVoice({w:'noise',a:.004,d:.18,v:.03*k,bp:1800,bp2:400+r,gl:.16,pan,rv:.2});
+  auVoice({w:'tri',f:auMtof(69),f2:auMtof(81),gl:.06,d:.09,v:.03*k,pan,lp:3500})},
+ ult(x,s,e){const me=s===0,pan=auPanX(x);auDuck(.3,.5,1.2);SFX.thump(1);
+  auVoice({w:'sine',f:70,f2:30,gl:.9,a:.01,d:1.1,v:.17,must:1});auVoice({w:'noise',a:.05,d:1,v:.05,lp:2600,lp2:180,gl:.9,pan,must:1,rv:.5});
+  [57,64,69,76].forEach((m,j)=>auNote(m,.05+j*.05,.9,me?.026:.014,{w:'tri',rv:.5,ec:.2,pan}));if(me)auSay('ULTIMATE',{at:.4,pitch:96,force:1})},
+ use(x,s,e){const me=e?.[1]===0,v=me?1:.4,k=e?.[2];
+  if(k==='bomb'){auVoice({w:'p25',f:auMtof(52),f2:auMtof(40),gl:.15,d:.18,v:.05*v,lp:1800,must:me});auVoice({w:'noise',d:.12,v:.02*v,bp:2500,must:me})}
+  else{auNote(76,0,.08,.025*v,{w:'p12'});auNote(83,.06,.16,.022*v,{w:'p12',rv:.3})}},
+ ultReady(){if(!ac||muted||!auRate('ultR',2))return;[69,76,81,88].forEach((m,j)=>auNote(m,j*.06,j===3?.5:.12,.028,{w:'tri',rv:.4,ec:.2}));auSay('ULTIMATE READY',{at:.35,up:1})},
  sw(x,s,e){const k=auBT(e?.[4]); // special wave announcement
   if(k==='gi'){auDuck(.3,.6,1);auVoice({w:'sine',f:55,f2:41,gl:1.2,a:.02,d:1.6,v:.12,must:1});auVoice({w:'metal',a:.01,d:1.4,v:.012,bp:420,q:4,rate:.3,must:1,rv:.5});auSay('BOSS WAVE',{at:.35,pitch:104,force:1})}
   else if(k==='au'){[81,85,88,93].forEach((m,j)=>auNote(m,j*.07,.25,.03,{rv:.35,ec:.2}));auSay('GOLD RUSH',{at:.35,up:1,force:1})}
@@ -377,7 +388,8 @@ function arcadeImpact(k,x,s,e){
  else if(k==='g')SFX.goal(x,s,e?.[5]);
  else if(k==='boom')SFX.boom(x);
  else if(k==='phoenix')SFX.phoenix(x);
- else if(k==='bl'){const f=e?.[4]??.5;if(s===0&&!auLastHeld&&room.P[0]?.pulse)SFX.radial(x,s,f);else SFX.shot(x,s,f,s===0?auLastHeld:1)}
+ else if(k==='bl'&&e?.[5]==='r'){} // radial: sound comes from the 'pulse' event
+ else if(k==='bl'){const f=e?.[4]??.5;if(s===0&&!auLastHeld&&room.P[0]?.pulse){if(auRate('rp',.08))SFX.radial(x,s,f)}else SFX.shot(x,s,f,s===0?auLastHeld:1)}
  else if(k==='mp')SFX.pulse(x,s);
  else if(EV_SFX[k])EV_SFX[k](x,s,e);
  else if(!AU_SKIP.has(k))SFX.generic(k,x);
@@ -794,7 +806,7 @@ function auJukebox(id){ // id from AUDIO_JUKEBOX, or null to stop and return to 
  if(auMus.force)auMus.kit=auMus.force.kit;else auMus.kit=auBiomeAu().kit;
  return auMus.force
 }
-const AUDIO_SFX_TEST=[['Boss wave',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('gi'):-1])],['Gold rush',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('au'):-1])],
+const AUDIO_SFX_TEST=[['Pulse',()=>EV_SFX.pulse(0,0,['pulse',0,0,0,140,1])],['Ultimate',()=>EV_SFX.ult(0,0,['ult',0,0,0,300])],['Ultimate ready',()=>{hits.delete('ultR');EV_SFX.ultReady()}],['Bomb launch',()=>EV_SFX.use(0,0,['use',0,'bomb'])],['Boss wave',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('gi'):-1])],['Gold rush',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('au'):-1])],
  ['Pick-up appears',()=>EV_SFX.pu(100)],['Shield pick-up',()=>EV_SFX.pg(0,0,[0,0,0,0,typeof PU_KEYS!=='undefined'?PU_KEYS.indexOf('sh'):0])],['Freeze pick-up',()=>EV_SFX.pg(0,0,[0,0,0,0,typeof PU_KEYS!=='undefined'?PU_KEYS.indexOf('fz'):0])],
  ['Trick shot',()=>EV_SFX.tr(0,0,[0,0,0,0,1])],['Combo x3',()=>EV_SFX.cb(0,0,[0,0,0,0,3])],['Knockout',()=>EV_SFX.ko(0,0)],['Crown',()=>EV_SFX.crown(0,0)],['Coins',()=>EV_SFX.coin(0,0,[0,0,0,0,3])],
  ['Card evolution',()=>EV_SFX.cfx(0,0,[0,0,0,0,'evo'])],['Ice pillar',()=>arcadeImpact('wall',100,-1,['wall',100,0,-1,2])],['Paddle hit',()=>SFX.hit(0,0)],['Wall clunk',()=>SFX.wall(-200,false,1)],['Corner post',()=>SFX.wall(250,true,1.3)],

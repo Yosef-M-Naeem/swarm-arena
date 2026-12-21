@@ -135,6 +135,22 @@ const UIP=(()=>{
   fresh=[];checkAll();lvCheck();const after=lvInfo();save();chip();
   const R={win,place,N,order,acc,xp,gain,before,after,mvp,spot,pb,ach:fresh.slice(),M,round:room.lv,score:me.score,lives:me.lives};
   setTimeout(()=>results(R),650)}
+ // end screen: every player's per-match stats from p.st (engine, synced to guests)
+ function charName(i){const p=room.P[i];let c='';try{if(typeof PERSONAS!=='undefined'&&p.pers!=null&&PERSONAS[p.pers])c=PERSONAS[p.pers].name||PERSONAS[p.pers][0]||''}catch{}return c}
+ function statTable(order){const st=i=>room.P[i].st||{},v=(o,...k)=>{for(const x of k)if(o[x]!=null)return o[x];return 0};
+  const win=room.win??-1,ord=[...order].sort((a,b)=>room.P[b].score-room.P[a].score);
+  return '<h3>Match stats</h3><div class="tblWrap"><table class="ptab stab"><thead><tr><th>Player</th><th title="Knockouts">Kills</th><th title="Goals scored on others">Goals</th><th title="Goals conceded">Conceded</th><th>Power-ups</th><th>Hits</th><th>Saves</th><th>Score</th></tr></thead><tbody>'+
+   ord.map(i=>{const o=st(i),cn=charName(i);return '<tr'+(i===0?' class="me"':'')+'><td><i style="background:'+C[i]+'"></i>'+(i===win?pix('crown','win')+' ':'')+ue(names[i])+(cn?'<small> · '+ue(cn)+'</small>':'')+'</td><td>'+v(o,'ko')+'</td><td>'+v(o,'gf','g')+'</td><td>'+v(o,'ga')+'</td><td>'+v(o,'pu')+'</td><td>'+v(o,'hits','h')+'</td><td>'+v(o,'saves','sv')+'</td><td><b>'+room.P[i].score+'</b></td></tr>'}).join('')+'</tbody></table></div>'+
+   (win>=0?'<p class="pb">'+pix('trophy')+' Winner: <b style="color:'+C[win]+'">'+ue(names[win])+'</b> · '+room.P[win].score+' points'+((room.rounds||cfg.rounds)?' after '+Math.min(room.lv,room.rounds||cfg.rounds)+' rounds':'')+'</p>':'')}
+ // power-up legend (help + pause): VISUALS' ICONS[kind] when present, else a coloured letter tile
+ function puIcon(k,d){try{if(typeof iconDraw==='function'){const c=document.createElement('canvas');c.width=c.height=32;if(iconDraw(k,c.getContext('2d'),16,16,4,1)!==false)return '<img alt="" src="'+c.toDataURL()+'">'}}catch{}try{const I=window.ICONS||(typeof ICONS_PU!=='undefined'?ICONS_PU:null),ic=I&&I[k];
+   if(ic){if(typeof ic.url==='function')return '<img alt="" src="'+ic.url(32)+'">';if(typeof ic==='string'&&ic.startsWith('<svg'))return ic;if(ic.toDataURL)return '<img alt="" src="'+ic.toDataURL()+'">';
+    const rows=Array.isArray(ic)?ic:typeof ic==='string'?ic.split(/[ \n|]/):null;
+    if(rows){let r='';rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!=='.'&&ch!==' '&&ch!=='0')r+='<rect x="'+x+'" y="'+y+'" width="1" height="1"/>'}));return '<svg viewBox="0 0 '+rows[0].length+' '+rows.length+'" shape-rendering="crispEdges" style="fill:'+(d.col||'#ece7da')+'" aria-hidden="true">'+r+'</svg>'}}}catch{}
+  return '<span class="puG" style="background:'+(d.col||'#8a8ea1')+'">'+ue(d.g||k[0])+'</span>'}
+ const PU_TXT={sh:'Blocks the next goal against you',wd:'Wider paddle for a while',sl:'Slows every ball near you',mb:'Splits a ball into three',fz:'Freezes rivals for a moment',hp:'Gives back one life',mg:'Stronger, longer magnet',bn:'Bonus points for your next goal',bomb:'Hold it, then launch with the Bomb button',bm:'Hold it, then launch with the Bomb button'};
+ function puLegend(){let L=[];try{if(typeof PICKUPS!=='undefined')L=Object.entries(PICKUPS)}catch{}if(!L.find(e=>e[0]==='bomb'||e[0]==='bm'||/bomb/i.test(e[1].name||'')))L.push(['bomb',{name:'Bomb',g:'B',col:'#e0614f'}]);
+  return '<h3>Power-ups</h3><ul class="puLeg">'+L.map(([k,d])=>'<li>'+puIcon(k,d)+'<div><b>'+ue(d.name||k)+'</b><span>'+ue(d.desc||PU_TXT[k]||'')+'</span></div></li>').join('')+'</ul>'}
  function graph(series,order){
   const w=560,h=150,pad=[8,8,18,34],n=series.length,max=Math.max(10,...series.flat());const X=i=>pad[3]+(w-pad[1]-pad[3])*(n>1?i/(n-1):0),Y=v=>h-pad[2]-(h-pad[0]-pad[2])*v/max;
   let s='<svg class="graph" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Score over time for every player">';
@@ -154,6 +170,7 @@ const UIP=(()=>{
   const mv=R.mvp,sp=R.spot.filter(s=>s[0]===mv).map(s=>s[1]).join(' · ');
   h+='<div class="mvp" style="--pc:'+C[mv]+'">'+pix(mv===0?P.av:'crown')+'<div><small>MVP</small><b>'+ue(names[mv])+(mv===0&&P.name?' ('+ue(P.name)+')':'')+'</b><span>'+(sp||'Best all-round match')+'</span></div></div>';
   h+='<div class="tiles">'+tiles.map(([a,b])=>'<div><small>'+a+'</small><b>'+ue(b)+'</b></div>').join('')+'</div>';
+  h+=statTable(R.order);
   h+='<h3>Score over time</h3>'+graph(me.series,R.order);
   h+='<h3>Players</h3><table class="ptab"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Dealt</th><th>Returns</th><th>KO</th><th>Award</th></tr></thead><tbody>'+
    R.order.map((i,k)=>'<tr'+(i===0?' class="me"':'')+'><td>'+(k+1)+'</td><td><i style="background:'+C[i]+'"></i>'+ue(names[i])+'</td><td>'+room.P[i].score+'</td><td>'+me.dealt[i]+'</td><td>'+me.saves[i]+'</td><td>'+me.kos[i]+'</td><td>'+(R.spot.filter(s=>s[0]===i).map(s=>s[1]).join(', ')||'')+'</td></tr>').join('')+'</tbody></table>';
@@ -246,7 +263,7 @@ const UIP=(()=>{
   '<li>'+pix('fire')+'<div><b>Fire</b><span>'+k('fire')+' while holding fires the balls where you aim. Without the magnet it fires a radial pulse that pushes nearby balls away.</span></div></li>'+
   '<li>'+pix('book')+'<div><b>Upgrade between rounds</b><span>Clear a round, then pick 1 of 3 cards. Rarer cards show up in later rounds.</span></div></li>'+
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
-  '<li>'+pix('star')+'<div><b>Combos</b><span>Chain returns and hits without being scored on to build your combo. A goal against you resets it.</span></div></li></ol>'}
+  '<li>'+pix('star')+'<div><b>Combos</b><span>Chain returns and hits without being scored on to build your combo. A goal against you resets it.</span></div></li>'+'<li>'+pix('bolt')+'<div><b>Ultimate</b><span>Hits, saves and goals fill the bar over your meter. When it glows press '+k('ult')+' to blast every ball away from you. It is kept between rounds.</span></div></li>'+'<li>'+pix('fire')+'<div><b>Bomb</b><span>Pick up a bomb, then launch it with '+k('bomb')+'.</span></div></li></ol>'+puLegend()}
  // ---------- what's new (built from plus/features/*.md at build time) ----------
  function newHTML(){const log=typeof PLUS_LOG!=='undefined'?PLUS_LOG:{};let tot=0;const parts=Object.entries(log).map(([a,l])=>{tot+=l.length;return [a,l]});
   return '<p class="hint">Swarm Arena PLUS · '+tot+' new features</p>'+parts.map(([a,l])=>'<details open><summary>'+ue(a)+' <small>'+l.length+'</small></summary><ul class="log">'+l.map(t=>'<li>'+ue(t)+'</li>').join('')+'</ul></details>').join('')}
@@ -321,6 +338,7 @@ const UIP=(()=>{
  // ---------- per-frame ----------
  function tick(){
   const now=performance.now(),dt=Math.min(.1,(now-tPrev)/1000);tPrev=now;
+  if(Net.role==='client'&&M&&!M.ended&&room.ph==='over')over();
   if(playing&&!wasPlaying){newMatch();if(typeof CTL!=='undefined')CTL.resetToggle?.()}
   if(!playing&&wasPlaying){if(M&&!M.ended){S.quits++;if(tut)finishTut(true)}else if(prevCount!=null&&!tut){selectCount(prevCount);prevCount=null}M=null;drawFeed();checkAll();pm.hidden=true}
   if(!playing&&prevCount!=null&&!tut&&!sheet.open){try{selectCount(prevCount)}catch{}prevCount=null}
@@ -360,5 +378,85 @@ const UIP=(()=>{
  new MutationObserver(()=>{if(typeof offers==='undefined')return;let ch=0;for(const i of offers){const c=CARDS[i];if(c&&!P.seen[c[0]]){P.seen[c[0]]=1;ch=1}}if(ch)save()}).observe($('cards'),{childList:true});
  addEventListener('beforeunload',save);setInterval(save,15000);
  chip();a11yRender();applyA11y();if(A.cb||P.col!==ORIG[0])applyColours();checkAll();
- return {get M(){return M},ev,over,tick,draw,show,time:()=>M&&playing?M.t:null,toast,get tut(){return tut},get A(){return A},pix,profile:P}
+ return {get M(){return M},ev,over,tick,draw,show,puLegend,time:()=>M&&playing?M.t:null,toast,get tut(){return tut},get A(){return A},pix,profile:P}
+})();
+// ===== UI fix round: rounds selector, bowl-height slider placement, pre-game lobby (solo + online colours), pause legend =====
+const LOBBY=(()=>{
+ const ue=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ const CN=new Proxy({},{get:(_,i)=>cName((typeof C0!=='undefined'?C0:C)[+i])});
+ function cName(h){if(!h)return '';const n=parseInt(h.slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(d<.15)return mx>.7?'White':'Grey';
+  let H=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;H=(H*60+360)%360;return H<15?'Red':H<40?'Orange':H<65?'Yellow':H<95?'Lime':H<150?'Green':H<185?'Cyan':H<215?'Sky':H<250?'Blue':H<290?'Violet':H<335?'Pink':'Red'}
+ const st=document.createElement('style');st.textContent=`
+#lobbyDlg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#05060bd9;padding:12px}#lobbyDlg[hidden]{display:none}
+#lobbyDlg>div{background:#0d0e16;border:1px solid #ffffff2e;padding:18px;width:min(520px,96vw);max-height:94vh;overflow:auto;color:#ece7da}
+#lobbyDlg h2{margin:0 0 4px;font-size:18px;letter-spacing:.2em}#lobbyDlg p{margin:0 0 12px;color:#a9acba;font-size:13px}
+.lSlots{display:grid;gap:6px;margin-bottom:14px}.lSlot{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #ffffff1c;font-size:13px;letter-spacing:.1em}
+.lSlot i{width:18px;height:18px;flex:none;border:1px solid #0008}.lSlot small{margin-left:auto;color:#a9acba}.lSlot.me{border-color:#f0b44c}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}.swatches button{width:48px;height:48px;min-width:44px;padding:0;border:2px solid #ffffff2e;position:relative}
+.swatches button.on{outline:3px solid #ece7da;outline-offset:2px}.swatches button:disabled{opacity:.28;cursor:not-allowed}
+.swatches button:disabled::after{content:'';position:absolute;left:6px;right:6px;top:50%;height:3px;background:#05060b;transform:rotate(-45deg)}
+.swatches button:focus-visible{outline:3px solid #f0b44c;outline-offset:2px}
+.lBtns{display:flex;gap:8px;justify-content:flex-end}.lBtns button{min-height:44px;padding:0 18px}
+#lobby .swatches{display:flex;flex-wrap:wrap;gap:8px}#lobby .swatches button{flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px;padding:0!important}#lobby .lobPick .lab{display:block;width:auto}
+#roundsField .seg button{min-width:44px;min-height:40px}
+.stab td small{color:#a9acba;font-size:10px}.stab svg.win{width:12px;height:12px;fill:#f0b44c;vertical-align:-1px}.tblWrap{overflow-x:auto}
+.puLeg{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.puLeg li{display:flex;gap:10px;align-items:center}
+.puLeg svg,.puLeg img,.puG{width:28px;height:28px;flex:none;image-rendering:pixelated}.puG{display:grid;place-items:center;color:#05060b;font-weight:700;font-size:14px}
+.puLeg b{display:block;font-size:12px;letter-spacing:.1em}.puLeg span{font-size:12px;color:#a9acba}
+#pauseMenu .puLeg{grid-template-columns:1fr 1fr;margin:8px 0;text-align:left}#pauseMenu .puLeg span{display:none}#pauseMenu h3{font-size:11px;letter-spacing:.18em;color:#a9acba;margin:10px 0 4px}
+@media (prefers-reduced-motion: reduce){#lobbyDlg *{transition:none!important}}`;document.head.append(st);
+ const pal=()=>typeof C0!=='undefined'?C0:C;
+ // ---------- rounds selector (match options) ----------
+ const RV=[1,3,5,7,10,15];
+ const getR=()=>+(cfg.rounds||5);
+ function setR(v){v=Math.max(1,Math.min(15,+v));if(typeof defs!=='undefined'&&defs.rounds&&$('rounds'))change('rounds',v);else{cfg.rounds=v;try{const o=JSON.parse(localStorage.swarmRetro2||'{}');o.rounds=v;localStorage.swarmRetro2=JSON.stringify(o)}catch{}}rRender()}
+ if(cfg.rounds==null){try{cfg.rounds=+JSON.parse(localStorage.swarmRetro2||'{}').rounds||5}catch{cfg.rounds=5}}
+ const rf=document.createElement('div');rf.className='field';rf.id='roundsField';
+ rf.innerHTML='<span class="lab" id="rLab">Rounds</span><div class="seg" role="group" aria-labelledby="rLab">'+RV.map(v=>'<button type="button" data-r="'+v+'">'+v+'</button>').join('')+'</div>';
+ function rRender(){const r=getR(),dis=Net.role==='client';rf.querySelectorAll('button').forEach(b=>{const on=+b.dataset.r===r;b.classList.toggle('on',on);b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);b.disabled=dis})}
+ rf.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b)setR(b.dataset.r)});
+ (document.querySelector('#moreOpts .moBody')||$('desc'))[document.querySelector('#moreOpts .moBody')?'prepend':'before'](rf);rRender();
+ $('rounds')?.addEventListener('input',rRender);
+ // ---------- bowl height slider: first in the tuning list with a hint ----------
+ function placeBowl(){const el=$('bowlH');if(!el)return false;const lab=el.closest('label');if(lab&&!lab.dataset.ui){lab.dataset.ui=1;lab.title='Height of the centre bowl launcher above the arena (higher = longer, slower drops)';$('sliders').prepend(lab)}return true}
+ if(!placeBowl())setTimeout(placeBowl,500);
+ // ---------- solo lobby overlay ----------
+ const dlg=document.createElement('div');dlg.id='lobbyDlg';dlg.hidden=true;document.body.append(dlg);
+ let pass=false,my=(typeof colPick!=='undefined'&&colPick.mine!=null)?colPick.mine:0,opener=null;
+ function botCols(N,taken){const free=[...Array(8).keys()].filter(c=>!taken.includes(c));return free}
+ function soloCols(){const N=count,f=botCols(N,[my]),c=[my];for(let i=1;i<N;i++)c.push(f[i-1]);return c}
+ function soloRender(){const P=pal(),cols=soloCols();
+  dlg.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="lbT"><h2 id="lbT">LOBBY</h2><p>'+count+' seats · '+ue($('realm').value)+(cfg.rounds?' · '+cfg.rounds+' rounds':'')+'. Pick your colour; bots take the rest.</p>'+
+   '<div class="swatches" role="radiogroup" aria-label="Your colour">'+P.slice(0,8).map((c,i)=>'<button type="button" role="radio" aria-checked="'+(i===my)+'" aria-label="'+CN[i]+'" data-c="'+i+'" class="'+(i===my?'on':'')+'" style="background:'+c+'"></button>').join('')+'</div>'+
+   '<div class="lSlots">'+cols.map((c,i)=>'<div class="lSlot'+(i?'':' me')+'"><i style="background:'+P[c]+'"></i>'+(i?ue(N0?.[i]||names[i])+' <small>BOT · '+CN[c]+'</small>':'YOU <small>'+CN[c]+' · READY</small>')+'</div>').join('')+'</div>'+
+   '<div class="lBtns"><button type="button" data-l="back">Back</button><button type="button" class="primary" data-l="go">START MATCH</button></div></div>';
+  dlg.querySelector('.on')?.focus({preventScroll:true})}
+ dlg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.c!=null){my=+b.dataset.c;soloRender();return}
+  if(b.dataset.l==='back')close();
+  if(b.dataset.l==='go'){close();if(typeof pickColour==='function'){colPick.want={0:my};pickColour(0,my)}else room.col=soloCols();pass=true;try{$('go').click()}finally{pass=false}}});
+ dlg.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close()}
+  if(/^Arrow/.test(e.key)&&e.target.dataset?.c!=null){e.preventDefault();const d=/Right|Down/.test(e.key)?1:7;my=(my+d)%8;soloRender()}
+  if(e.key==='Tab'){const f=[...dlg.querySelectorAll('button:not(:disabled)')],i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}});
+ function close(){dlg.hidden=true;opener?.focus?.({preventScroll:true})}
+ $('go').addEventListener('click',e=>{
+  if(pass||playing||Net.role||onlineMode)return;if(UIP.tut)return;
+  e.stopImmediatePropagation();opener=$('go');ac??=new AudioContext();ac.resume();dlg.hidden=false;soloRender()},true);
+ // ---------- online lobby: first-come colour picks (engine API: pickColour / colourTaken / colPick in p6) ----------
+ const curMap=()=>{const m={};try{for(const [s,c] of Object.entries(colPick.want))m[s]=c}catch{}return m};
+ if(typeof renderLobby==='function'){const _r=renderLobby;renderLobby=function(){const r=_r.apply(this,arguments);try{onlineUI()}catch(e){console.warn(e)}return r}}
+ function onlineUI(){const box=$('lobby');if(!box||!onlineMode||!Net.role||playing)return;const P=pal(),map=curMap(),mySeat=Net.role==='client'?Net.seat:0,mine=Net.role==='client'?(map[mySeat]??colPick.mine):map[0];
+  const taken=i=>typeof colourTaken==='function'?colourTaken(i,mySeat):Object.entries(map).some(([s,c])=>c===i&&+s!==mySeat);
+  const seats=Object.keys(Net.humans||{}).map(Number).sort((a,b)=>a-b);
+  let h='<div class="lSlots" style="margin-top:8px">'+seats.map(s=>{const c=map[s];return '<div class="lSlot'+(s===mySeat?' me':'')+'"><i style="background:'+(c!=null?P[c]:'#ffffff1c')+'"></i>'+ue(Net.humans[s])+'<small>'+(c!=null?CN[c]:'picking…')+(s===0?' · HOST':'')+'</small></div>'}).join('')+
+   (count>seats.length?'<div class="lSlot"><i style="background:#ffffff1c"></i>'+(count-seats.length)+' BOTS<small>remaining colours</small></div>':'')+'</div>'+
+   '<div class="lab" style="font-size:11px;letter-spacing:.16em;color:#a9acba">YOUR COLOUR · FIRST COME</div><div class="swatches" role="radiogroup" aria-label="Your colour">'+P.slice(0,8).map((c,i)=>{const t=taken(i);return '<button type="button" role="radio" data-oc="'+i+'" aria-checked="'+(i===mine)+'" aria-label="'+CN[i]+(t?' (taken)':'')+'" class="'+(i===mine?'on':'')+'" style="background:'+c+'" '+(t?'disabled':'')+'></button>'}).join('')+'</div>';
+  box.querySelector('.lobPick')?.remove();const d=document.createElement('div');d.className='lobPick';d.innerHTML=h;box.append(d);
+  box.querySelectorAll('.pl').forEach(el=>el.hidden=true)}
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-oc]');if(!b||b.disabled)return;const c=+b.dataset.oc,seat=Net.role==='client'?Net.seat:0;
+  if(typeof pickColour==='function')pickColour(seat,c);my=c;renderLobby()});
+ // ---------- pause menu: compact power-up legend ----------
+ const pm=$('pauseMenu');if(pm){const box=document.createElement('div');box.className='pmLeg';pm.querySelector('small')?.before(box);
+  new MutationObserver(()=>{if(!pm.hidden)box.innerHTML=UIP.puLegend()}).observe(pm,{attributes:true,attributeFilter:['hidden']})}
+ return {open:()=>{dlg.hidden=false;soloRender()},get col(){return curMap()},rounds:setR}
 })();

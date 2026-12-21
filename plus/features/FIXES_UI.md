@@ -1,0 +1,11 @@
+# FIXES — UI agent (hud.js, ui_plus.js)
+- DONE Rounds selector (1/3/5/7/10/15) at top of Match options; writes cfg.rounds via p1 `change('rounds')`; locked for guests.
+- DONE HUD round shows X/Y (room.rounds || cfg.rounds).
+- DONE Bowl height slider (p1 def `bowlH`) moved to the top of the tuning list with a tooltip.
+- DONE Solo pre-game lobby after PLAY: pick your colour (8 swatches, arrows/Tab/Esc, 48px targets), bots shown with remaining colours, Back / Start. Uses ENGINE `pickColour(0,i)`.
+- DONE Online lobby colour picker under the lobby list: player slots, first-come swatches (taken = disabled with slash), bots count. Uses `pickColour/colourTaken/colPick`.
+- DONE End screen "Match stats" table for every player (name · persona, kills ko, goals gf, conceded ga, power-ups pu, hits, saves, score) + winner line. Guests now also get the results sheet when the host ends the match.
+- DONE Ultimate meter: bar over your meter (p.ult), glows + "ULTIMATE READY · <key>" at 1 (steady with reduced motion); thin ult bar under each seat label.
+- DONE Pulse (p.pc) and magnet (p.cd) cooldowns shown as two separate bars.
+- DONE Power-up legend (VISUAL iconDraw icons) in How to play and in the pause menu; Ultimate + Bomb rows in How to play.
+- KEPT between-round cards untouched.

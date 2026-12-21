@@ -101,7 +101,8 @@ function hopper(){
  if(room.wi!==hud.wi){hud.wi=room.wi;hud.spMax=Math.max(.6,room.spT)}
  const left=room.total-room.spawned,inPlay=room.balls.length,nw=room.waves.length||1;
  const cols=[],pad=s>1.5?16:11;
- cols.push({c:'ROUND',v:String(room.lv).padStart(2,'0'),w:Math.max(capW('ROUND'),pxWidth('00',s*1.5))});
+ const rT=room.rounds||cfg.rounds||0,rV=rT?Math.min(room.lv,rT)+'/'+rT:String(room.lv).padStart(2,'0'); // round X/Y (UI fix)
+ cols.push({c:'ROUND',v:rV,w:Math.max(capW('ROUND'),pxWidth(rV,s*1.5))});
  if(hot){
   const f=room.balls[0],who=f&&f.last>=0?names[f.last]:'',tl=Math.max(0,10-room.fuse);
   cols.push({c:'SUDDEN DEATH',v:tl.toFixed(1),col:UI.warn,w:Math.max(capW('SUDDEN DEATH'),pxWidth('0.0',s*1.5))});
@@ -141,7 +142,7 @@ function seatLabel(i,x,y){
  const nm=names[i]+(alive?'':' OUT'),tw=pxWidth(nm,s),max=Math.max(room.c.LIVES||6,p.lives),pw=alive?max*6-2:0,w=Math.max(tw,pw)+14,h=alive?(s>1?28:22):(s>1?20:16);
  hplate(x-w/2,y-h/2,w,h,'#ffffff14','#07080ecc');g.fillStyle=col;g.fillRect(Math.round(x-w/2),Math.round(y-h/2),2,Math.round(h));
  ptext(nm,x+1,alive?y-(s>1?5:4):y,s,col,'center',false);
- if(alive){hpips(x+1-pw/2,y+(s>1?5:3),p.lives,max,C[i],4,2,'#ffffff1c');if(p.guard)ptext('+'+p.guard,x+w/2+4,y,s,UI.ink,'left')}
+ if(alive){hpips(x+1-pw/2,y+(s>1?5:3),p.lives,max,C[i],4,2,'#ffffff1c');if(p.guard)ptext('+'+p.guard,x+w/2+4,y,s,UI.ink,'left');const u=Math.min(1,p.ult||0);if(u>0){const bx=Math.round(x-w/2+2),by=Math.round(y+h/2-2),bw=Math.round(w-2);g.fillStyle='#ffffff1c';g.fillRect(bx,by,bw,2);g.fillStyle=u>=1?UI.acc:UI.ink;g.fillRect(bx,by,Math.round(bw*u),2)}}
 }
 // Your own meter: lives, held balls (x/5, more = slower), shot charge / cooldown
 function youMeter(){
@@ -159,14 +160,19 @@ function youMeter(){
  const mid=x+w*.44;hcap('HELD '+held+'/'+MAGMAX,mid,y+13*Z,held>=MAGMAX?UI.acc:UI.mute);
  const sz=small?7:9,gp=3,bw=MAGMAX*(sz+gp)-gp;let hx=Math.round(mid-bw/2);
  for(let k=0;k<MAGMAX;k++){g.fillStyle=k<held?(held>=MAGMAX?UI.acc:UI.ink):'#ffffff1c';g.fillRect(hx+k*(sz+gp),Math.round(y+h-12-sz/2),sz,sz)}
- // charge / cooldown
- const rx=x+w*.68,rw=x+w-12-rx;let lab,f,c=UI.ink;
- if(p.cd>0){lab='RECHARGE '+p.cd.toFixed(1);f=Math.max(0,1-p.cd/(cfg.cool||1));c=UI.mute}
- else if(p.mag){f=Math.min(1,p.ch/charge(p));lab=(p.pulse?'PULSE ':'AIM ')+Math.round(f*100)+'%';c=f>=1?UI.acc:UI.ink}
- else{lab=held?'RELEASE = PUSH':'READY';f=1;c=UI.dim}
- hcap(lab,rx,y+13*Z,p.cd>0?UI.mute:UI.mute,'left');
- g.fillStyle='#ffffff1c';g.fillRect(Math.round(rx),Math.round(y+h-15),Math.round(rw),5);g.fillStyle=c;g.fillRect(Math.round(rx),Math.round(y+h-15),Math.round(rw*f),5);
-
+ // charge, then separate magnet (p.cd) and pulse (p.pc) cooldowns, ultimate meter (p.ult) on top
+ const rx=x+w*.68,rw=x+w-12-rx;
+ if(p.mag&&!(p.cd>0)){const f=Math.min(1,p.ch/charge(p));hcap((p.pulse?'PULSE ':'AIM ')+Math.round(f*100)+'%',rx,y+13*Z,UI.mute,'left');
+  g.fillStyle='#ffffff1c';g.fillRect(Math.round(rx),Math.round(y+h-15),Math.round(rw),5);g.fillStyle=f>=1?UI.acc:UI.ink;g.fillRect(Math.round(rx),Math.round(y+h-15),Math.round(rw*f),5)}
+ else{const hw=Math.floor((rw-6)/2);
+  [['MAG',p.cd||0,cfg.cool||1,rx],['PULSE',p.pc||0,cfg.pulseCool||1,rx+hw+6]].forEach(([n,cd,mx,bx])=>{
+   hcap(cd>0?n+' '+cd.toFixed(1):n,bx,y+13*Z,cd>0?UI.mute:UI.ink,'left',small?8:9);const f=cd>0?Math.max(0,1-cd/mx):1;
+   g.fillStyle='#ffffff1c';g.fillRect(Math.round(bx),Math.round(y+h-15),hw,5);g.fillStyle=cd>0?UI.mute:UI.ink;g.fillRect(Math.round(bx),Math.round(y+h-15),Math.round(hw*f),5)})}
+ const u=Math.min(1,p.ult||0),ready=u>=1,uy=Math.round(y-7);
+ g.fillStyle='#090a12d9';g.fillRect(Math.round(x),uy,Math.round(w),5);g.fillStyle=ready?UI.acc:'#b9a6ea';g.fillRect(Math.round(x),uy+1,Math.round(w*u),3);
+ if(ready){const a=window.PLUS_A11Y?.rm?1:.65+.35*Math.sin(clock*6);g.globalAlpha=a;g.strokeStyle=UI.acc;g.lineWidth=1;g.strokeRect(Math.round(x)-1.5,uy-1.5,Math.round(w)+3,8);g.globalAlpha=1;
+  const kb=(typeof CTL!=='undefined'&&CTL.binds().ult||[]).filter(Boolean)[0];hcap('ULTIMATE READY'+(kb?' · '+CTL.label(kb):''),W/2,uy-10,UI.acc,'center',small?9:10)}
+ else if(u>0)hcap('ULT '+Math.floor(u*100)+'%',x+w-2,uy-8,UI.mute,'right',8)
 }
 function bowl2d(){plane();disc(0,0,room.c?.BOWL||46,'#141724','#5a5e70',3);disc(0,0,(room.c?.BOWL||46)*.6,'#0b0c14','#2a2d3a',2);g.restore()}
 function sphere(now){bowl2d()} // 2D fallback: the centre bowl

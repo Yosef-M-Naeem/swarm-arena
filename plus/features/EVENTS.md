@@ -39,3 +39,21 @@
 - API: audioVolume(bus,v) bus master|music|sfx|ui|voice|amb; audioOption(key,v) voice|amb|stems|uiSfx|thump|mono; auBuildSettings(el) (auto-mounted in #audioOpts after #musicRow if absent); AUDIO_JUKEBOX/auJukebox(id|null); AUDIO_SFX_TEST/auSoundTest(i); auSay(text); EV_SFX[k]=fn(x,s,e) to add sounds. PALETTES[k].audio='Desert' etc. picks a biome sound set.
 - INPUT+SOCIAL: p4 fixed keys V/O/R now skip when the key is bound in CTL (hook line in p4 keydown). Request to UI (controls.js): add CTL actions 'camMode','photo','replay' calling VFX.set('cam',next)/VFX.photo()/VFX.replay(); then p4's listener can be gated on typeof CTL==='undefined'.
 - INPUT+SOCIAL: globals INP (input-feel options), SOC (emote(i), say(i), qr(text)), couchSeat (seat of couch P2 or null). Host shared state key `soc` (see parts/social.js header). p6 hook: netOpen(asHost, forcedCode).
+## ENGINE fix round
+- `pulse` · [k,x,y,seat,radius,f] · radial pulse fired (world coords; radius in world units). `bl` is still emitted for the same pulse with e[5]='r' — skip bl when e[5]==='r' if you draw/play `pulse` · ENGINE
+- `ult` · [k,x,y,seat,radius] · ultimate blast at paddle, radius ≈ .58·A · ENGINE
+- `use` · [k,seat,kind] · held item used (kind 'bomb') · ENGINE
+- `rsp` now also fires at round start for every player brought back by the Rounds rule · ENGINE
+- `bm` new PICKUPS key (Bomb, goes to inventory); PU_KEYS index 8.
+### ENGINE API/state
+- `padLim(p)` max |p.u|; `p.pc` pulse cooldown s; `p.ult` 0..1; `p.inv` ['bomb',…] (max 3); `p.st.{gf,ga,hits,saves,ko,pu}`
+- `room.rounds` (0 = mode without rounds), `room.lv` current round, `room.col[seat]` → C0 index; `room.c.BOWLZ` from cfg.bowlH
+- `ultimate()` local player ult (guests send `i.U` counter); `useItem(seat,kind)` (local/host; guests route bomb through fire()); `Engine.useItem(r,s,k)`, `Engine.ultimate(r,s)`
+- Colours: `pickColour(seat,idx)` (solo/host direct, guest sends `cp`), `colourTaken(idx,seat)`, `colPick.want` {seat:idx}, `colPick.col`, `fillColours()`; C[] refreshed via applyIdentity.
+- INPUT (fix round): Ultimate action → `Engine.ult(room,seat)` if defined, else `window.useUlt0()`, else `room.P[0].ultReq=true` (guest also bumps `Net.ultN` — ENGINE/p6 please send it like `bombN`). Bomb → `useItem(0,'bomb')` when defined and `p.inv` has 'bomb', else `fire()`. Globals: `LOCK` {on(),want(),release()} pointer lock, `INP.lock/smooth/sens`.
+## VISUAL+AUDIO (fix round, p4.js / audio.js)
+- `ICONS[kind]` global (p4.js, top): kinds sh wd sl mb fz hp mg bn bomb(=bm) pulse ult mag (+aliases shield freeze heal wide stasis multi magnet bounty). Each `{col, px:[8 strings of 8], draw(ctx,cx,cy,pixelSize,alpha=1), url(size=32)→PNG data URL}`. `iconDraw(kind,ctx,x,y,s,a)` → false if unknown. Use for HUD/legend/end screen.
+- `view.ship(seat)` → screen [x,y] of that paddle.
+- Consumed: `pulse` (3D voxel shell + sound), `ult` (wide calm shell, ripple, low boom, "ULTIMATE"), `use` ([k,seat,kind]; small burst + sound), `bl` with e[5]==='r' is silent (pulse sound plays). Ult-ready: orbiting cubes on any ship with p.ult>=1; chime + "ULTIMATE READY" for you (`EV_SFX.ultReady`).
+- Bowl hover height read every frame from `room.c.BOWLZ` (in menus: `cfg.bowlH` for a live preview).
+- UI: `UIP.puLegend()` → HTML legend of PICKUPS with VISUAL icons; `LOBBY.open()` solo lobby, `LOBBY.rounds(n)` sets cfg.rounds. Solo PLAY is intercepted (capture listener on #go) to show the lobby first.
