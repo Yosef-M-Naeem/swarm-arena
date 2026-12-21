@@ -248,8 +248,8 @@ body.rm *,body.rm *::before,body.rm *::after{animation:none!important;transition
 // Holding the magnet slows you; every captured ball slows you more, and 5 balls pin you in place.
 const MAGMAX=5,magSlow=(p,n)=>(p.mag&&!p.pulse?.55*Math.max(0,1-n*cardHeavy(p)/MAGMAX):1)*cardSpd(p); // card effects: held-ball weight and move speed
 const $=id=>document.getElementById(id),panel=$('panel'),cfg={},defs={
-angle:['Camera elevation',32,90,1,35,'°'],move:['Paddle speed',120,1100,10,460,''],boost:['Boost speed',300,1700,10,1040,''],speed:['Ball speed',.5,2,.05,.85,'×'],wave:['Wave pace',.3,2,.05,1,'×'],rate:['Launch rate',.2,3,.1,1,'×'],power:['Blast power',.25,2,.05,1.5,'×'],hold:['Full charge',.3,4,.1,1.5,' s'],cool:['Power cooldown',0,10,.5,2,' s'],pulseHold:['Pulse charge',.1,2,.05,.4,' s'],pulsePow:['Pulse power',.25,2.5,.05,1,'×'],pulseRad:['Pulse radius',.5,2,.05,1,'×'],pulseCool:['Pulse cooldown',0,6,.25,1,' s'],kick:['Wall bounce kick',1,1.6,.01,1.33,'×'],rounds:['Rounds',1,15,1,5,''],bowlH:['Bowl height',60,320,5,150,''],ultDur:['Ultimate shield time',2,15,.5,6,' s'],evDur:['Map event length',30,60,5,40,' s'],evRate:['Map event charge speed (0 = off)',0,5,.25,1,'×'],pix:['Pixel size',1,6,1,1,' px']};
-let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}')}catch{}
+angle:['Camera elevation',32,90,1,35,'°'],move:['Paddle speed',120,1100,10,460,''],boost:['Boost speed',300,1700,10,1040,''],speed:['Ball speed',.5,2,.05,.85,'×'],wave:['Wave pace',.3,2,.05,1,'×'],rate:['Launch rate',.2,3,.1,1,'×'],power:['Blast power',.25,2,.05,1.5,'×'],hold:['Full charge',.3,4,.1,1.5,' s'],cool:['Power cooldown',0,10,.5,2,' s'],pulseHold:['Pulse charge',.1,2,.05,.4,' s'],pulsePow:['Pulse power',.25,2.5,.05,1,'×'],pulseRad:['Pulse radius',.5,2,.05,1,'×'],pulseCool:['Pulse cooldown',0,6,.25,1,' s'],kick:['Wall bounce kick',1,1.6,.01,1.33,'×'],rounds:['Rounds',1,15,1,5,''],bowlH:['Bowl height',60,320,5,150,''],ultDur:['Ultimate shield time',2,15,.5,5,' s'],draftT:['Card timer (0 = off)',0,60,5,20,' s'],evDur:['Map event length',30,60,5,40,' s'],evRate:['Map event charge speed (0 = off)',0,5,.25,1,'×'],pix:['Pixel size',1,6,1,1,' px']};
+let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}');if(localStorage.swarmTune!=='2'){delete saved.ultDur;localStorage.swarmTune='2'}}catch{} // new defaults replace the old saved value once
 function change(k,v){let a=defs[k];$(k).value=v;cfg[k]=+$(k).value;$(k+'Out').value=cfg[k]+a[5];try{localStorage.swarmRetro2=JSON.stringify(cfg)}catch{}}
 for(let [k,[name,min,max,step,v]] of Object.entries(defs)){
 $('sliders').insertAdjacentHTML('beforeend','<label><div class="row">'+name+'<output id="'+k+'Out"></output></div><input id="'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"></label>');
@@ -466,11 +466,11 @@ function selectCount(n,force){
  if(Net.role==='host')netReseat();else if(Net.role)applyIdentity()}
 $('depth').onclick=()=>{deep=!deep;$('depth').textContent=deep?'3D':'2.5D'};
 function fire(){const p=room.P[0];if(Net.role==='client'){if(p.inv?.includes('bomb')||(p.m.bomb&&!(p.reload>0)))Net.bombN++;return}fireFor(0)}
-function useItem(s,kind){if(Net.role==='client'){if(kind==='bomb')fire();return false}return kind==='bomb'?fireFor(s):Engine.useItem(room,s,kind)}
-function ultimate(){const p=room.P[0];if(!(p.ult>=1))return;if(Net.role==='client'){Net.ultN=(Net.ultN||0)+1;return}p.ultQ=true}
+function useItem(s,kind){if(Net.role==='client'){if(kind==='bomb')fire();else if(room.P[0].inv?.includes(kind))Net.itemQ=[(Net.itemQ?.[0]||0)+1,kind];return false}return kind==='bomb'?fireFor(s):Engine.useItem(room,s,kind)}
+function ultimate(){const p=room.P[0];if(!(p.ult>=1))return;if(MEV.isGun(room,0)){note='NO ULTIMATE FOR THE MAFIA';until=clock+1.6;return}if(Net.role==='client'){Net.ultN=(Net.ultN||0)+1;return}p.ultQ=true}
 function fireFor(s){
  const p=room.P[s],c=room.c;if(p.inv?.includes('bomb')&&Engine.useItem(room,s,'bomb')){if(s===0)sound(160,.22,820);return true}
- if(!p.m.bomb||p.reload>0||room.fuse||room.ph!=='play')return false;
+ if(!p.m.bomb||p.reload>0||MEV.isGun(room,s)||room.fuse||room.ph!=='play')return false;
  p.reload=20;const th=p.aim*1.48,[x,y]=Engine.toW(c,s,p.u,450),[dx,dy]=Engine.toW(c,s,Math.sin(th),-Math.cos(th));
  room.balls.push({id:room.nid++,x,y,z:0,vx:dx*610,vy:dy*610,last:s,prev:-1,cap:-1,hot:0,bomb:6});if(s===0)sound(160,.22,820)
 }
@@ -504,11 +504,11 @@ const BALL_TYPES={
  au:{name:'Golden',col:0xe8b83c,em:.4,dmg:0},
  sl:{name:'Slick',col:0x9bd88a,em:.15,nomag:1},
  zz:{name:'Zigzag',col:0xd08ac8,em:.18},
- mi:{name:'Mini',r:6,spd:1.22,col:0xf2efe6,em:.25},
+ mi:{name:'Mini',r:6,spd:1.22,dmg:1/3,col:0xf2efe6,em:.25},
  md:{name:'Medic',col:0x6fd89e,em:.3},
  gi:{name:'Giant',r:28,spd:.62,dmg:3,grip:.12,mass:6,col:0xa84a3c,em:.12},
  // map-event balls (mapev.js)
- fb:{name:'Fireball',r:12,spd:1.05,col:0xf07a30,em:.6},fr:{name:'Frozen',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Bullet',r:7,spd:1.3,col:0xe8c45a,em:.5},mr:{name:'Moon rock',r:14,spd:.62,dmg:2,grip:.6,mass:2,col:0x9a9aa0,em:.06}};
+ fb:{name:'Fireball',r:12,spd:1.05,col:0xf07a30,em:.6},fr:{name:'Frozen',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Bullet',r:7,spd:1.3,col:0xe8c45a,em:.5},mr:{name:'Moon rock',r:17,spd:.7,dmg:1.5,grip:.6,mass:2.4,col:0x9a9aa0,em:.06}};
 const BT_KEYS=Object.keys(BALL_TYPES);
 const PICKUPS={
  sh:{name:'Shield',g:'S',col:'#8fc3d9'},wd:{name:'Wide',g:'W',col:'#f0b44c'},sl:{name:'Stasis',g:'T',col:'#9aa7e8'},mb:{name:'Multiball',g:'M',col:'#7cc6d6'},
@@ -549,12 +549,12 @@ const Engine = (() => {
   const DT = 1 / 240, PT = 8, MAXHOLD = 4, tau = 2 * Math.PI;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const mk = o => { o.PY = o.A - 24; o.cs = []; o.sn = []; for (let s = 0; s < o.N; s++) { const a = s * 2 * Math.PI / o.N; o.cs.push(Math.cos(a)); o.sn.push(Math.sin(a)); }
-    o.L = o.A * Math.tan(Math.PI / o.N); o.G = o.L - 14; // goal mouth spans the whole side, corner posts sit on the vertices
+    o.L = o.A * Math.tan(Math.PI / o.N); o.T = Math.max(38, o.L * .1); o.RF = o.T / Math.tan(Math.PI / o.N); o.G = o.L - o.T; // every corner is a smooth arc (radius RF) that starts where the goal mouth ends
     o.SP = Math.sqrt(o.L / 215); o.PW = 55 * o.SP; return o; };
   const BASE = { A: 520, BR: 10, LIVES: 6, MR: 125, drop: 190, rim: 160, botBase: 318, gap: 0.40,
       base: lv => Math.min(330 + 26 * lv, 640) * cfg.speed, BOWL: 46, BOWLZ: 150,
-      // The centre bowl pushes balls out in waves: 1, 3, 5, 9, then the rest of the round in waves of up to 10.
-      waves: lv => { const w = [1, 3, 5, 9]; let extra = Math.round(.82 * Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2)); while (extra > 0) { const n = Math.min(10, extra); // ~18% fewer balls than before
+      // The centre bowl pushes balls out in waves: 1, 2, 4, 6, then the rest of the round in waves of up to 7.
+      waves: lv => { const w = [1, 2, 4, 6]; let extra = Math.round(.57 * Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2)); while (extra > 0) { const n = Math.min(7, extra);
         w.push(n); extra -= n; } return w; } };
   const CFGS = {}; for (const n of [4, 6, 8]) CFGS[n] = mk({ ...BASE, N: n });
   const toL = (c, s, x, y) => [x * c.cs[s] + y * c.sn[s], -x * c.sn[s] + y * c.cs[s]];
@@ -566,7 +566,7 @@ const Engine = (() => {
     return best;
   }
   const newP = c => ({ m:newMods(),taken:new Set(),picks:0,guard:0,reload:0,aim:0,disabled:false,u: 0, tu: 0, vu: 0, lives: c.LIVES, score: 0, pulse:false, mag: false, pull:false, alt:false, fire:false, fast: false, ch: 0, cd: 0, held:0, name: 'BOT', bt: 0,
-    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, inv:[], st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
+    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, inv:[], chip:0, st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
   function mkRoom(code, N) {
     const c = CFGS[N];
     return { code, N, c, clients: new Set(), seats: Array(N).fill(null), P: Array.from({ length: N }, () => newP(c)),
@@ -607,15 +607,15 @@ const Engine = (() => {
   const hzPos = (r, h) => h.o ? [Math.cos(h.a + h.w * r.gt) * h.o, Math.sin(h.a + h.w * r.gt) * h.o] : [h.x, h.y];
   function setup(r) {
     r.solo=0; r.fuse=0; r.waves = r.c.waves(r.lv); r.wk = r.waves.map(() => 0);
-    if (r.mode === 'potato') { r.waves = Array(Math.round(.82 * (3 + Math.min(r.lv, 5)))).fill(1); r.wk = r.waves.map(() => 'pot'); }
+    if (r.mode === 'potato') { r.waves = Array(Math.round(.57 * (3 + Math.min(r.lv, 5)))).fill(1); r.wk = r.waves.map(() => 'pot'); }
     else if (r.lv >= 2) {
       const ins = (at, n, k) => { at = Math.min(at, r.waves.length); r.waves.splice(at, 0, n); r.wk.splice(at, 0, k); };
-      if (r.lv % 4 === 2) ins(3, 13, 'mi');           // swarm wave
-      if (r.lv % 4 === 3) ins(2, 4, 'au');            // gold rush
+      if (r.lv % 4 === 2) ins(3, 9, 'mi');           // swarm wave
+      if (r.lv % 4 === 3) ins(2, 3, 'au');            // gold rush
       if (r.lv % 4 === 0 || twist(r, 'giants')) ins(99, 1, 'gi'); // boss
     }
     c0BowlZ(r);
-    if (r.lv > 1 && r.rounds) r.P.forEach((p, i) => { if (p.disabled) return; const ml = p.ml || r.c.LIVES; if (p.lives < ml) { const was = p.lives; p.lives = ml; p.rs = 0; p.cb = 0; if (was <= 0) { const [x, y] = toW(r.c, i, 0, r.c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), i]); } } });
+    if (r.lv > 1 && r.rounds) r.P.forEach((p, i) => { if (p.disabled) return; const ml = p.ml || r.c.LIVES; if (p.lives < ml) { const was = p.lives; p.lives = ml; p.chip = 0; p.rs = 0; p.cb = 0; if (was <= 0) { const [x, y] = toW(r.c, i, 0, r.c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), i]); } } });
     r.wi = 0; r.total = r.waves.reduce((a, b) => a + b, 0); r.spawned = 0; r.spT = 2.6; r.pour = null; r.balls = []; r.pu = []; r.puT = 10;
     mkHazards(r); nextAim(r); MEV.reset(r);
     if (r.opt.assist) r.P.forEach((p, i) => { if (r.seats[i] && p.lives > 0) p.guard = Math.max(p.guard, 1); });
@@ -701,6 +701,7 @@ const Engine = (() => {
     if (best === null && per.id === 'keeper') best = 0;
     if (p.ult >= 1 && r.ph === 'play') { const [ox, oy] = toW(c, s, p.u, c.PY); let k = 0; for (const b of r.balls) if (Math.hypot(b.x - ox, b.y - oy) < .5 * c.A) k++; if (k >= 3 || (k >= 1 && p.lives <= 1)) p.ultQ = true; }
     if (p.inv.length && p.inv[0] === 'bomb' && r.ph === 'play' && Math.random() < .004) { const tg = pickTarget(r, s); if (tg >= 0) { const [gx, gy] = toW(c, tg, 0, c.A), [lx, ly] = toL(c, s, gx, gy); p.aim = Math.max(-1, Math.min(1, Math.atan2(lx - p.u, -(ly - c.PY)) / 1.48)); useItem(r, s, 'bomb'); } }
+    else if (p.inv.length && near && Math.random() < .004) useItem(r, s, p.inv[0]);
     p.tu = (best === null ? 0 : best) / (c.G - width(p));
     if (p.mag && p.pulse) { p.alt = p.held < pulseCharge(p); return; } // trickster: release the radial pulse once charged
     if (p.mag && !p.pulse) {
@@ -737,14 +738,12 @@ const Engine = (() => {
   function grab(r, q, b, add) {
     const s = b.last, p = r.P[s], k = q.k; if (!p || p.lives <= 0) return false; p.st.pu++;
     if (k === 'sh') p.guard++;
-    else if (k === 'wd') tmp(p, 'wd', 10, () => p.m.width += .4);
+    else if (k === 'wd' || k === 'fz' || k === 'bm') { if (p.inv.length < 3) p.inv.push({ wd: 'wide', fz: 'freeze', bm: 'bomb' }[k]); else p.score += 50; } // stored: the player decides when
     else if (k === 'sl') tmp(p, 'sl', 8, () => { p.fx.sl0 = p.m.slow; p.m.slow = 1; });
     else if (k === 'mb') split(r, b, add);
-    else if (k === 'fz') r.P.forEach((o, i) => { if (i !== s && !mates(r, i, s) && o.lives > 0) o.fx.fz = 4; });
     else if (k === 'hp') { if (r.mode === 'king') p.score += 100; else p.lives = Math.min(9, p.lives + 1); }
     else if (k === 'mg') tmp(p, 'mg', 10, () => p.m.reach += 60);
     else if (k === 'bn') p.score += 150;
-    else if (k === 'bm') { if (p.inv.length < 3) p.inv.push('bomb'); else p.score += 50; }
     r.ev.push(['pg', Math.round(q.x), Math.round(q.y), s, PU_KEYS.indexOf(k)]); return true;
   }
   function tickFx(p, dt) {
@@ -761,12 +760,14 @@ const Engine = (() => {
     r.ev.push(['ult', Math.round(ox), Math.round(oy), s, Math.round(shieldR(p))]);
   }
   function useItem(r, s, kind) {
-    const p = r.P[s]; if (!p || p.lives <= 0 || r.ph !== 'play' || r.fuse) return false;
+    const p = r.P[s]; if (!p || p.lives <= 0 || r.ph !== 'play' || r.fuse || MEV.isGun(r, s)) return false;
     const i = p.inv.indexOf(kind); if (i < 0) return false;
     if (kind === 'bomb') {
       const th = p.aim * 1.48, [x, y] = toW(r.c, s, p.u, r.c.PY - 70), [dx, dy] = toW(r.c, s, Math.sin(th), -Math.cos(th));
       r.balls.push({ id: r.nid++, x, y, z: 0, vx: dx * 640, vy: dy * 640, last: s, prev: -1, cap: -1, hot: 0, bomb: 5, t: 0, bk: 0 });
     }
+    else if (kind === 'freeze') r.P.forEach((o, i) => { if (i !== s && !mates(r, i, s) && o.lives > 0) o.fx.fz = 4; });
+    else if (kind === 'wide') tmp(p, 'wd', 10, () => p.m.width += .4);
     p.inv.splice(i, 1); r.ev.push(['use', s, kind]); return true;
   }
   function lastStand(r) {
@@ -790,10 +791,10 @@ const Engine = (() => {
         continue; }
       if (!r.seats[s]) botThink(r, s);
       p.reload=Math.max(0,p.reload-dt);const lim = Math.max(1, G - width(p) - 10), tg = Math.max(-1, Math.min(1, p.tu)) * lim;
-      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * dt * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
+      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * dt * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
       const m = MEV.move(r, s, Math.max(-mx, Math.min(mx, tg - p.u)), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt;
       if (!play) { p.mag = p.pulse = p.fire = p.ultQ = false; p.ch = 0; continue; }
-      if (p.ultQ) { p.ultQ = false; if (p.ult >= 1) ultimate(r, s); }
+      if (p.ultQ) { p.ultQ = false; if (p.ult >= 1 && !MEV.isGun(r, s)) ultimate(r, s); }
       if (p.shd > 0) p.shd = Math.max(0, p.shd - dt);
       if (MEV.gun(r, s, dt)) { p.fire = false; continue; }
       if (p.mag && !p.pulse) {          // magnet held: pull balls in, charge the shot, aim
@@ -873,6 +874,7 @@ const Engine = (() => {
       if(b.bolt>0)b.bolt-=dt;
       if(b.surge>0)b.surge-=dt;
       if (b.hot > 0) b.hot -= dt;
+      if (b.cz > 0) b.cz -= dt;
       if (b.seek > 0) { b.seek -= dt; const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx); const want = Math.atan2(b.ty - b.y, b.tx - b.x), da = ((want - ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; }
       b.cap = -1;
       if (!ty.nomag) for (let s = 0; s < N; s++) { // magnets
@@ -922,12 +924,12 @@ const Engine = (() => {
       for (let s = 0; s < N && !b.dead; s++) {
         const p = r.P[s], alive = p.lives > 0;
         let [lx, ly] = toL(c, s, b.x, b.y), [lvx, lvy] = toL(c, s, b.vx, b.vy), ch = false;
-        // Solid corner posts on every vertex
-        if(ly>A-60){
-          const post=Math.sign(lx)*c.L, dx=lx-post,dy=ly-A,dist=Math.hypot(dx,dy);
-          if(dist<br+14 && dist>0){
-            const nx=dx/dist,ny=dy/dist,vn=lvx*nx+lvy*ny;
-            lx+=nx*(br+14-dist);ly+=ny*(br+14-dist);
+        if(ly>A-c.RF && Math.abs(lx)>G){
+          // rounded corner: an arc of radius RF, tangent to both sides; this seat handles the half next to it
+          const sg=Math.sign(lx)||1, dx=lx-sg*G, dy=ly-(A-c.RF), dist=Math.hypot(dx,dy), phi=Math.atan2(dx*sg,dy);
+          if(phi>0 && phi<=Math.PI/N+1e-6 && dist>c.RF-br){
+            const nx=-dx/dist,ny=-dy/dist,vn=lvx*nx+lvy*ny,push=dist-(c.RF-br);
+            lx+=nx*push;ly+=ny*push;
             if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
             ch=true;
           }
@@ -939,13 +941,15 @@ const Engine = (() => {
               let dmg = b.hot > 0 ? (ty.dmg ?? 1) + 1 + (b.xd || 0) : (ty.dmg ?? 1);
               if (b.t === 'au') { if (K) trick(r, sc, 5, 200, wx, wy); dmg = 0; }
               dmg = MEV.goal(r, s, b, dmg, wx, wy);
+              let chip = dmg % 1; if (chip > .01) { dmg = Math.floor(dmg); p.chip = (p.chip || 0) + chip; if (p.chip > .99) { p.chip = Math.max(0, p.chip - 1); if (p.chip < .02) p.chip = 0; dmg++; } } else chip = 0; // parts of a life add up: three mini balls = one life
               let blocked=Math.min(p.guard,dmg);p.guard-=blocked;dmg-=blocked;
-              if (r.mode === 'practice' && r.seats[s]) { if (dmg) r.miss++; dmg = 0; }
+              if (r.mode === 'practice' && r.seats[s]) { if (dmg || chip) r.miss++; dmg = 0; p.chip = 0; }
               if (r.mode === 'king' && dmg) {
                 p.score = Math.max(0, p.score - 100 * dmg); p.cb = 0;
                 if (K) { K.score += 100 * dmg * (sc === r.crown ? 2 : 1) * mult(K); K.st.g++; K.st.gf++; ultGain(K, .08); } p.st.ga++;
                 r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]); b.dead = true; break;
               }
+              if (chip && !dmg && K) K.score += 15;
               if (dmg) { p.lives = Math.max(0, p.lives - dmg); p.cb = 0; p.st.ga++;
                 if (K) { K.score += 50 * dmg * mult(K); K.st.g++; K.st.gf++; ultGain(K, .08);
                   if (b.bk >= 2) trick(r, sc, 1, 100, wx, wy); else if (b.bk >= 1) trick(r, sc, 0, 40, wx, wy);
@@ -953,7 +957,7 @@ const Engine = (() => {
                   if (r.gt - K.lg < 2) trick(r, sc, 3, 75, wx, wy); K.lg = r.gt;
                   p.nem = sc; }
                 if (b.prev >= 0 && b.prev !== s && b.prev !== b.last && r.P[b.prev]) r.P[b.prev].score += 20; }
-              r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]);
+              r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last, +chip.toFixed(2)]);
               if (p.lives <= 0) { if (p.m.phoenix) { p.m.phoenix = 0; p.lives = 2; r.ev.push(['phoenix', wx, wy, s]); } else { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
               b.dead = true; break;
             }
@@ -1036,7 +1040,7 @@ const RULES_COL={};
 function RULES_LOOK(b){const t=BALL_TYPES[b.t];if(!t)return null;const c=RULES_COL[b.t]??=new THREE.Color(t.col);return [c,t.em??.15,b.t!=='gh'||Engine.ghostVis(room,b),(t.r||10)/10]}
 const RP=[];// floating popups {x,y,t,txt,col,big}
 function rulesPop(x,y,txt,col,big){if(!isFinite(x)||!isFinite(y))return;const k=RP.filter(o=>clock-o.t<.5&&Math.hypot(o.x-x,o.y-y)<160).length;RP.push({x,y,t:clock,txt,col:col||'#ece7da',big,k});if(RP.length>14)RP.shift()}
-const BANNER_SW={mi:['SWARM WAVE','THIRTEEN MINI BALLS','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','A GIANT BALL · 3 DAMAGE','#e0614f']};
+const BANNER_SW={mi:['SWARM WAVE','NINE MINI BALLS · 1/3 DAMAGE EACH','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','A GIANT BALL · 3 DAMAGE','#e0614f']};
 let rulesResult=null;
 function rulesEvents(){
  for(const e of room.ev){const [k,x,y,s]=e;
@@ -1154,7 +1158,7 @@ function rulesResultText(){
 // ---------- online: compact extra state on top of the snapshot ----------
 function rulesSnap(r){
  return {gt:r1(r.gt||0),kt:r1(r.kt||0),cr:r.crown,wt:r.wt,mi:r.miss,
-  E:MEV.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?r1(p.fx.ice):0]),
+  E:MEV.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?r1(p.fx.ice):0,p.chip?r3(p.chip):0,p.fx.wd>0?r1(p.fx.wd):0]),
   U:r.pu.map(q=>[q.id,PU_KEYS.indexOf(q.k),Math.round(q.x),Math.round(q.y),r1(q.t)]),
   H:r.hz.map(h=>[HZ_KEYS.indexOf(h.k),Math.round(h.x),Math.round(h.y),h.r,h.o||0,r3(h.a||0),h.w||0])}
 }
@@ -1162,7 +1166,7 @@ function rulesApply(m,my,R){
  const r=room,c=r.c,rot=my*2*Math.PI/r.N;
  r.gt=+m.gt||0;r.kt=+m.kt||0;r.crown=R(m.cr??-1);r.wt=m.wt??-1;r.miss=m.mi||0;
  MEV.unpack(r,m.E,my,R);
- (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=a[15]||0;p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
+ (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=a[15]||0;p.chip=a[16]||0;p.fx.wd=a[17]||0;p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
  r.pu=(m.U||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[2],a[3]);return {id:a[0],k:PU_KEYS[a[1]],x,y,t:a[4]}}).filter(q=>q.k);
  r.hz=(m.H||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]);return {k:HZ_KEYS[a[0]],x,y,r:a[3],o:a[4],a:a[5]-rot,w:a[6]}}).filter(h=>h.k);
 }
@@ -1183,16 +1187,19 @@ function rulesInstall(){
 // State: room.me = {st:'idle'|'warn'|'spin'|'on', bar 0..1, t seconds left, dur, ...event data}
 const MAPEV={
  Volcano:{name:'ERUPTION',col:'#f07a3a',lines:['A VOLCANO RISES IN THE MIDDLE','KNOCK ITS FIREBALLS BACK INTO IT TO DESTROY IT'],goal:'HIT THE VOLCANO WITH FIREBALLS',tick:'THE GROUND IS SHAKING'},
- Glacier:{name:'DEEP FREEZE',col:'#9fdcf4',lines:['FROZEN BALLS ARE COMING','LET ONE IN AND YOUR PADDLE FREEZES FOR 3 SECONDS'],goal:'SCORE FROZEN BALLS TO FREEZE RIVALS',tick:'IT IS GETTING COLDER'},
- Space:{name:'COMET SHOWER',col:'#cfe8ff',lines:['COMETS FLY IN FROM OUTSIDE THE ARENA','VERY FAST · WATCH THE LONG TRAILS'],goal:'RETURN THE COMETS',tick:'COMETS ON THE RADAR'},
- Desert:{name:'SANDSTORM',col:'#e0b070',lines:['A STORM CIRCLES THE ARENA','IT HIDES HALF THE MAP, BALLS AND PLAYERS'],goal:'PLAY THROUGH THE STORM',tick:'THE WIND PICKS UP'},
+ Glacier:{name:'DEEP FREEZE',col:'#9fdcf4',lines:['FROZEN BALLS ARE COMING','LET ONE IN AND YOUR PADDLE FREEZES FOR 2 SECONDS'],goal:'SCORE FROZEN BALLS TO FREEZE RIVALS',tick:'IT IS GETTING COLDER'},
+ Space:{name:'BLACK HOLE',col:'#f2c48a',lines:['A BLACK HOLE CROSSES THE ARENA','IT BENDS EVERY BALL AND SLINGS THEM OUT 3X FASTER'],goal:'WATCH THE EVENT HORIZON',tick:'SPACE IS BENDING'},
+ Desert:{name:'SANDSTORM',col:'#e0b070',lines:['A STORM CIRCLES THE ARENA','SAND BLOWS OVER PART OF THE MAP'],goal:'PLAY THROUGH THE STORM',tick:'THE WIND PICKS UP'},
  City:{name:'MAFIA',col:'#e8c45a',lines:['THE ROULETTE PICKS ONE PLAYER AS THE MAFIA','EVERYONE ELSE IS A COP · SHOOT HIS BULLETS BACK'],goal:'',tick:'SIRENS IN THE DISTANCE'},
  Reef:{name:'HURRICANE',col:'#5ec8d8',lines:['THE BOWL IS NOW A SHIP IN A STORM','EVERY BALL DRIFTS THE WAY IT SWAYS'],goal:'READ THE SWAY',tick:'THE SEA IS RISING'},
  Jungle:{name:'SPIDER NEST',col:'#b8d890',lines:['WEBS CATCH BALLS · A FULL WEB BURSTS','HIT THE SPIDER TO END IT, OR THEY ALL LET GO AT ONCE'],goal:'HIT THE SPIDER',tick:'SOMETHING IS CRAWLING'},
- Moon:{name:'LOW GRAVITY',col:'#c8ccd8',lines:['BALLS TURN INTO SLOW, HEAVY MOON ROCK','EVERY GOAL COSTS 2 LIVES · PADDLES FLOAT'],goal:'MOON ROCKS DEAL 2 DAMAGE',tick:'GRAVITY IS FADING'}};
+ Moon:{name:'METEOR SHOWER',col:'#cfe8ff',lines:['FAST COMETS AND BIG MOON ROCKS FLY IN FROM SPACE','ROCKS DEAL 1.5 DAMAGE'],goal:'ROCKS DEAL 1.5 DAMAGE',tick:'COMETS ON THE RADAR'}};
 const MEV_ST=['idle','warn','spin','on'];
 const MEV=(()=>{
  const tau2=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),W=(r,s,x,y)=>Engine.toW(r.c,s,x,y),VR=74;
+ const HR=44,sup=n=>1+Math.round(n*.23); // black hole radius; balls kept in play during an event
+ // the black hole wanders over the whole floor (t = seconds since it opened)
+ const hole=(m,t)=>{const k=Math.min(1,t/2),a=(m.ang||0)+(m.dir||1)*t*.31,q=250*Math.sin(t*.47+.6);return {x:Math.cos(a)*q,y:Math.sin(a)*q*.9,a:0,st:0,k}};
  const alive=r=>r.P.map((p,i)=>i).filter(i=>r.P[i].lives>0&&!r.P[i].disabled);
  const fresh=()=>({st:'idle',bar:0,t:0,dur:0,xp:null,sp:0,boss:-1,lit:-1,webs:[]});
  const info=r=>MAPEV[r.biome]||MAPEV.Space;
@@ -1206,7 +1213,7 @@ const MEV=(()=>{
  // a ball from the bowl (or the volcano's mouth) toward a living player
  function lob(r,t,z,vz,k=1){const c=r.c,s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy,gx),sp=c.base(r.lv)*.85*k;put(r,{x:Math.cos(a)*20,y:Math.sin(a)*20,z,vz,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t})}
  // keep the arena busy even when the round's own waves are used up
- function supply(r,dt,min,t=0){const m=r.me;if(free(r)<min&&!r.pour&&(m.sp-=dt)<=0){m.sp=1.1;lob(r,t,r.c.BOWLZ,90)}}
+ function supply(r,dt,min,t=0){const m=r.me;if(free(r)<min&&!r.pour&&(m.sp-=dt)<=0){m.sp=1.4;lob(r,t,r.c.BOWLZ,90)}}
  function wide(r,s,on){const p=r.P[s];if(p&&!!p.bw!==on){p.bw=on;p.m.width+=on?.5:-.5}}
  function reset(r){if(!r.me)r.me=fresh();const m=r.me;r.P.forEach((p,i)=>{wide(r,i,false);p.fx.ice=0;p.mv=0});for(const b of r.balls)b.web=0;
   Object.assign(m,{st:'idle',t:0,sp:0,boss:-1,lit:-1,webs:[],spd:null,hp:0});}
@@ -1217,13 +1224,14 @@ const MEV=(()=>{
   const m=r.me,c=r.c,al=alive(r),n=al.length,b=r.biome;
   if(b==='City'&&(m.st!=='spin'||n<2)){if(n<2){finish(r,0,-1);return}m.st='spin';m.t=m.dur=5;m.list=al;m.win=Math.floor(Math.random()*n);m.lit=al[0];return}
   m.st='on';m.t=m.dur=Math.max(30,Math.min(60,+cfg.evDur||40));m.sp=0;m.by={};const L=m.dur/40;
-  if(b==='Volcano'){m.hp=m.hpm=Math.round((6+n*2.6)*L)}
+  if(b==='Volcano'){m.hp=m.hpm=Math.round((5+n*1.9)*L)}
   else if(b==='Glacier'){for(const q of r.balls)if(!q.bomb&&Math.random()<.5)q.t='fr'}
   else if(b==='Desert'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1}
-  else if(b==='City'){m.boss=r.P[m.list[m.win]].lives>0?m.list[m.win]:al[Math.floor(Math.random()*n)];m.lit=m.boss;m.hp=m.hpm=Math.max(3,Math.round((7-n*.4)*L));wide(r,m.boss,true);m.gt=1.2}
+  else if(b==='City'){m.boss=r.P[m.list[m.win]].lives>0?m.list[m.win]:al[Math.floor(Math.random()*n)];m.lit=m.boss;m.hp=m.hpm=Math.max(3,Math.round((7-n*.4)*L));wide(r,m.boss,true);r.P[m.boss].shd=0;m.gt=1.2}
   else if(b==='Reef'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1;m.sw=0}
   else if(b==='Jungle'){const k=r.N<=4?3:4,a0=Math.random()*tau2;m.webs=Array.from({length:k},(_,i)=>({x:Math.cos(a0+i/k*tau2)*225,y:Math.sin(a0+i/k*tau2)*225,r:46,n:0,off:0}));m.hp=m.hpm=Math.round((3.5+n*.5)*L);m.spd={x:0,y:0,to:0,st:0}}
-  else if(b==='Moon')for(const q of r.balls)if(!q.bomb)q.t='mr';
+  else if(b==='Space'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1;m.spd=hole(m,0)}
+  else if(b==='Moon')for(const q of r.balls)if(!q.bomb&&Math.random()<.5)q.t='mr';
   ev(r,'mevs',0,0,m.boss)}
  function letGo(r,w,i){let k=0;const bs=r.balls.filter(b=>b.web===i+1),a0=Math.random()*tau2;for(const b of bs){const a=a0+k++/bs.length*tau2,sp=r.c.base(r.lv)*1.25;b.web=0;b.wcd=.8;b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;b.surge=.5}w.n=0;if(bs.length)ev(r,'mevb',R(w.x),R(w.y),-1)}
  // code 1: the players beat it (or the cops won), 0: it ran out (or the mafia got away)
@@ -1252,22 +1260,23 @@ const MEV=(()=>{
    if(i!==m.lit){m.lit=i;ev(r,'mevt',0,0,i)}if(m.t<=0)start(r);return}
   if(m.t<=0){finish(r,0,-1);return}
   if(b==='Volcano'){m.up=Math.min(1,(m.dur-m.t)/1.6);
-   if(m.up>=1&&(m.sp-=dt)<=0&&count(r,'fb')<3+Math.ceil(n*.6)){m.sp=Math.max(.75,2.1-.14*n);lob(r,'fb',150,430,1.05);ev(r,'mevv',0,0,-1)}}
-  else if(b==='Glacier')supply(r,dt,1+Math.ceil(n/3),'fr');
-  else if(b==='Space'){if((m.sp-=dt)<=0&&count(r,'co')<1+R(n/4)){m.sp=rnd(1.4,2.5);const a=Math.random()*tau2,o=a+Math.PI+rnd(-.3,.3),D=c.A*1.95;
-    put(r,{x:Math.cos(a)*D,y:Math.sin(a)*D,z:300,vz:450,vx:Math.cos(o)*800,vy:Math.sin(o)*800,t:'co',surge:1.4});ev(r,'mevc',R(Math.cos(a)*D),R(Math.sin(a)*D),-1)}}
-  else if(b==='Desert'){m.ang+=m.dir*dt*tau2/14;supply(r,dt,1+Math.ceil(n/3))}
+   if(m.up>=1&&(m.sp-=dt)<=0&&count(r,'fb')<2+Math.ceil(n*.42)){m.sp=Math.max(.75,2.1-.14*n);lob(r,'fb',150,430,1.05);ev(r,'mevv',0,0,-1)}}
+  else if(b==='Glacier')supply(r,dt,sup(n),'fr');
+  else if(b==='Space'){const S=m.spd=hole(m,m.dur-m.t);if(m.t>1.5&&free(r)<sup(n)&&(m.sp-=dt)<=0){m.sp=1.3;const s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy-S.y,gx-S.x),sp=c.base(r.lv)*1.1;put(r,{x:S.x+Math.cos(a)*(HR+12),y:S.y+Math.sin(a)*(HR+12),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,cz:1.5,hcd:.8});ev(r,'mevx',R(S.x),R(S.y),-1)}}
+  else if(b==='Moon'){if((m.sp-=dt)<=0&&count(r,'co')+count(r,'mr')<sup(n)+1){m.sp=rnd(1.4,2.4);const rock=Math.random()<.5,a=Math.random()*tau2,o=a+Math.PI+rnd(-.3,.3),D=c.A*1.95;
+    put(r,{x:Math.cos(a)*D,y:Math.sin(a)*D,z:300,vz:rock?0:450,vx:Math.cos(o)*(rock?640:800),vy:Math.sin(o)*(rock?640:800),t:rock?'mr':'co',surge:rock?0:1.4});ev(r,'mevc',R(Math.cos(a)*D),R(Math.sin(a)*D),-1)}}
+  else if(b==='Desert'){m.ang+=m.dir*dt*tau2/16;supply(r,dt,sup(n))}
   else if(b==='City'){if(r.P[m.boss].lives<=0)finish(r,1,-1)}
-  else if(b==='Reef'){m.ang+=m.dir*dt*.33;m.sw=Math.sin((m.dur-m.t)*1.05)*Math.min(1,(m.dur-m.t)/3);supply(r,dt,1+Math.ceil(n/3))}
-  else if(b==='Moon')supply(r,dt,1+Math.ceil(n/3),'mr');
+  else if(b==='Reef'){m.ang+=m.dir*dt*.33;m.sw=Math.sin((m.dur-m.t)*1.05)*Math.min(1,(m.dur-m.t)/3);supply(r,dt,sup(n))}
   else if(b==='Jungle'){
    m.webs.forEach((w,i)=>{if(w.off>0){w.off-=dt;return}if(w.n>=3&&(w.pop=(w.pop??.7)-dt)<=0){w.pop=null;letGo(r,w,i);w.off=7}});
    const S=m.spd;if(S.st>0)S.st-=dt;else{const w=m.webs[S.to],dx=w.x-S.x,dy=w.y-S.y,d=Math.hypot(dx,dy);if(d<8)S.to=(S.to+1+Math.floor(Math.random()*(m.webs.length-1)))%m.webs.length;else{S.x+=dx/d*95*dt;S.y+=dy/d*95*dt;S.a=Math.atan2(dy,dx)}}
-   supply(r,dt,1+Math.ceil(n/3))}
+   supply(r,dt,sup(n))}
  }
+ const c0=r=>r.c.base(r.lv)*.9;
  // the bowl stops pouring while something else is the source of balls
  const hold=r=>live(r)&&(r.me.st!=='warn'||r.biome==='Volcano');
- const type=r=>is(r,'Glacier')?(Math.random()<.65?'fr':0):is(r,'Moon')?'mr':0;
+ const type=r=>is(r,'Glacier')?(Math.random()<.65?'fr':0):is(r,'Moon')&&Math.random()<.5?'mr':0;
  // bouncing off a round thing in the arena; true when the ball was moving into it
  function round(b,x,y,rad,k=1.1){const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy)||1;if(d>=rad)return 0;const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;b.x=x+nx*rad;b.y=y+ny*rad;if(vn>=0)return 1;b.vx-=2*vn*nx;b.vy-=2*vn*ny;b.vx*=k;b.vy*=k;return 2}
  // per grounded ball, before magnets. true = the ball is held or gone, skip the rest of its step
@@ -1277,6 +1286,10 @@ const MEV=(()=>{
    if(m.up>.3&&Math.hypot(b.x,b.y)<VR*m.up+br){const mine=b.last;
     if(b.t==='fb'&&mine>=0){b.dead=true;m.hp--;m.by[mine]=(m.by[mine]||0)+1;const p=r.P[mine];p.score+=40;Engine.ultGain(p,.05);ev(r,'mevh',R(b.x),R(b.y),mine,m.hp);if(m.hp<=0)finish(r,1,mine);return true}
     if(round(b,0,0,VR*m.up+br)===2&&!b.bomb)b.t='fb'}} // an ordinary ball that touches the lava catches fire
+  else if(k==='Space'){ // gravity bends every path; whatever reaches the horizon is slung out 3x faster in a new direction
+   const S=m.spd;if(!S||b.bomb)return false;if(b.hcd>0)b.hcd-=dt;const dx=S.x-b.x,dy=S.y-b.y,d=Math.hypot(dx,dy)||1;
+   if(d<HR+br&&!(b.hcd>0)){const a=Math.atan2(b.vy,b.vx)+(Math.random()<.5?-1:1)*rnd(.6,1.9),sp=Math.min(1250,c0(r)*3);b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;b.x=S.x+Math.cos(a)*(HR+br+2);b.y=S.y+Math.sin(a)*(HR+br+2);b.surge=1.1;b.cz=2.6;b.hcd=1;b.hot=0;b.cap=-1;ev(r,'mevx',R(b.x),R(b.y),b.last)}
+   else if(d<230&&!(b.hcd>0)){const f=Math.min(1500,1.3e7/(d*d))*dt;b.vx+=dx/d*f;b.vy+=dy/d*f}}
   else if(k==='Desert'){const d=Math.hypot(b.x,b.y)||1;if(hidden(r,b.x,b.y)){b.vx+=-b.y/d*m.dir*110*dt;b.vy+=b.x/d*m.dir*110*dt}}
   else if(k==='Reef'){b.vx+=Math.cos(m.ang)*m.sw*300*dt;b.vy+=Math.sin(m.ang)*m.sw*300*dt}
   else if(k==='Jungle'){
@@ -1287,7 +1300,7 @@ const MEV=(()=>{
  // a ball crosses seat s's goal line: returns the damage it does
  function goal(r,s,b,dmg,x,y){
   const m=r.me;if(!m||m.st!=='on')return dmg;const p=r.P[s];
-  if(r.biome==='Glacier'&&b.t==='fr'&&dmg>p.guard&&!(p.fx.icd>0)){p.fx.ice=3;p.fx.icd=6;ev(r,'mevf',R(x),R(y),s)}
+  if(r.biome==='Glacier'&&b.t==='fr'&&dmg>p.guard&&!(p.fx.icd>0)){p.fx.ice=2;p.fx.icd=5;ev(r,'mevf',R(x),R(y),s)}
   if(r.biome==='City'){const K=b.last;
    if(s===m.boss){if(dmg>0){m.hp--;if(K>=0&&K!==s){r.P[K].score+=60;Engine.ultGain(r.P[K],.06)}ev(r,'mevh',R(x),R(y),K,m.hp);if(m.hp<=0)finish(r,1,K===s?-1:K)}return 0}
    if(K>=0&&K!==m.boss&&K!==s)return 0} // cops do not hurt cops
@@ -1297,16 +1310,18 @@ const MEV=(()=>{
  function gun(r,s,dt){
   if(!isGun(r,s))return false;const m=r.me,p=r.P[s],c=r.c,cops=alive(r).length-1;
   if(!r.seats[s]){m.bt=(m.bt??0)-dt;if(m.bt<=0){m.bt=m.bf?rnd(.6,1.1):rnd(.9,1.6);m.bf=!m.bf;const t=alive(r).filter(i=>i!==s),v=t[Math.floor(Math.random()*t.length)];if(v!=null){const [gx,gy]=W(r,v,rnd(-.75,.75)*c.G,c.A),[lx,ly]=Engine.toL(c,s,gx,gy);p.aim=Math.max(-1,Math.min(1,Math.atan2(lx-p.u,-(ly-c.PY))/1.48))}}p.pull=!!m.bf}
-  p.mag=p.pulse=false;p.ch=0;p.cd=p.pc=0;m.gt=(m.gt||0)-dt;
-  if((p.pull||p.alt||p.fire)&&m.gt<=0&&count(r,'bu')<2+cops*.9){m.gt=.3+.6/cops;const th=p.aim*1.4+rnd(-.05,.05),[x,y]=W(r,s,p.u+Math.sin(th)*20,c.PY-34),[dx,dy]=W(r,s,Math.sin(th),-Math.cos(th)),sp=c.base(r.lv)*1.75;
+  m.gt=(m.gt||0)-dt;
+  if(r.seats[s]&&(p.mag&&p.pulse||p.alt&&!p.pull&&!(p.pc>0)))return false; // the normal pulse still works, magnet = tommy gun
+  p.mag=p.pulse=false;p.ch=0;p.cd=0;
+  if(p.pull&&m.gt<=0&&count(r,'bu')<1.4+cops*.63){m.gt=.3+.6/cops;const th=p.aim*1.4+rnd(-.05,.05),[x,y]=W(r,s,p.u+Math.sin(th)*20,c.PY-34),[dx,dy]=W(r,s,Math.sin(th),-Math.cos(th)),sp=c.base(r.lv)*1.75;
    put(r,{x,y,vx:dx*sp,vy:dy*sp,last:s,t:'bu',bolt:.35});ev(r,'mevg',R(x),R(y),s)}
   return true}
  // how far a paddle really moves this step
  function move(r,s,d,dt){const p=r.P[s];if(p.fx?.ice>0){p.mv=0;return 0}
   if(isGun(r,s))return d*1.2;
-  if(is(r,'Moon')){p.mv=(p.mv||0)+(d*.7/dt-(p.mv||0))*Math.min(1,dt*6);return p.mv*dt}return d}
- const hidden=(r,x,y)=>is(r,'Desert')&&Math.hypot(x,y)>40&&Math.cos(Math.atan2(y,x)-r.me.ang)>.03;
- const blind=(r,s,b)=>{if(!hidden(r,b.x,b.y))return false;const [x,y]=W(r,s,r.P[s].u,r.c.PY);return Math.hypot(b.x-x,b.y-y)>210}; // bots cannot see through sand either
+  return d}
+ const hidden=(r,x,y)=>is(r,'Desert')&&Math.hypot(x,y)>40&&Math.cos(Math.atan2(y,x)-r.me.ang)>.34;
+ const blind=(r,s,b)=>{if(!hidden(r,b.x,b.y))return false;const [x,y]=W(r,s,r.P[s].u,r.c.PY);return Math.hypot(b.x-x,b.y-y)>280}; // bots cannot see through sand either
  const target=(r,s)=>is(r,'Volcano')?[0,0]:is(r,'City')&&r.me.boss!==s?W(r,r.me.boss,rnd(-.6,.6)*r.c.G,r.c.A):is(r,'Jungle')&&Math.random()<.4?[r.me.spd.x,r.me.spd.y]:null;
  // ---- online: compact, world positions and seats are turned into the guest's view ----
  function pack(r){const m=r.me;if(!m)return 0;return [MEV_ST.indexOf(m.st),r3(m.bar),r1(m.t),r1(m.dur),r3(m.ang||0),r3(m.sw||0),m.hp|0,m.hpm|0,m.boss,m.lit,m.spd?[R(m.spd.x),R(m.spd.y),r3(m.spd.a||0),m.spd.st>0?1:0]:0,m.webs.map(w=>[R(w.x),R(w.y),w.off>0?1:0,w.n]),m.dir||1]}
@@ -1314,7 +1329,7 @@ const MEV=(()=>{
   m.st=MEV_ST[a[0]]||'idle';m.bar=a[1];m.t=a[2];m.dur=a[3];m.ang=a[4]-rot;m.sw=a[5];m.hp=a[6];m.hpm=a[7];m.boss=Rr(a[8]);m.lit=Rr(a[9]);m.dir=a[12];
   if(a[10]){const [x,y]=L(a[10][0],a[10][1]);m.spd={x,y,a:a[10][2]-rot,st:a[10][3]}}else m.spd=null;m.webs=(a[11]||[]).map(w=>{const [x,y]=L(w[0],w[1]);return {x,y,r:46,off:w[2],n:w[3]}});m.up=Math.min(1,(m.dur-m.t)/1.6)}
  return {tick,ball,goal,gun,isGun,move,hold,type,live,is,hidden,blind,target,reset,force,info,pack,unpack,alive,VR,
-  trail:b=>b.t==='co'?70:16,life:b=>b.t==='co'?.7:.11}
+  HR,trail:b=>b.t==='co'?70:b.cz>0?56:b.t==='mr'?30:16,life:b=>b.t==='co'?.7:b.cz>0?.55:b.t==='mr'?.28:.11}
 })();
 
 // ---------- screen side: shared XP bar, warning banner, live status, roulette result ----------
@@ -1323,12 +1338,12 @@ function mevKeyHint(){const b=(CTL.binds().mag||[]).filter(Boolean).pop();return
 function mevUiEvent(e){
  const k=e[0],i=MEV.info(room),s=e[3];
  if(k==='mevw')mevBan={t:clock,d:4.4,small:'WARNING · MAP EVENT',name:i.name,lines:i.lines,col:i.col,foot:Math.round(cfg.evDur)+' SECONDS'};
- else if(k==='mevs'&&room.biome==='City'){const me=s===0;mevBan={t:clock,d:3,small:me?'THE ROULETTE CHOSE YOU':names[s]+' IS THE MAFIA',name:me?'YOU ARE THE MAFIA':'YOU ARE A COP',lines:me?['HOLD '+mevKeyHint()+' TO FIRE · AIM WITH THE MOUSE · ENDLESS BALLS','SURVIVE FOR +1 LIFE']:['SEND HIS BULLETS INTO HIS GOAL TO BUST HIM','COPS CANNOT HURT EACH OTHER'],col:me?i.col:'#7fa8e8'}}
+ else if(k==='mevs'&&room.biome==='City'){const me=s===0;mevBan={t:clock,d:3,small:me?'THE ROULETTE CHOSE YOU':names[s]+' IS THE MAFIA',name:me?'YOU ARE THE MAFIA':'YOU ARE A COP',lines:me?['HOLD '+mevKeyHint()+' TO FIRE · ENDLESS BALLS · PULSE STILL WORKS','NO ULTIMATE, NO ITEMS · SURVIVE FOR +1 LIFE']:['SEND HIS BULLETS INTO HIS GOAL TO BUST HIM','COPS CANNOT HURT EACH OTHER'],col:me?i.col:'#7fa8e8'}}
  else if(k==='mevp'){note=i.tick;until=clock+2}
  else if(k==='meve'){const b=room.biome,c=e[4];mevBan=null;
   mevRes={t:clock,col:i.col,txt:b==='City'?(c?'MAFIA BUSTED':'THE MAFIA GOT AWAY'):b==='Volcano'?(c?'VOLCANO DESTROYED':'THE VOLCANO SINKS AWAY'):b==='Jungle'?(c?'SPIDER BEATEN':'THE WEBS LET GO'):i.name+' OVER',
    sub:s>=0?(b==='City'?(c?'LAST SHOT: '+names[s]:names[s]+' +1 LIFE'):b==='Volcano'?names[s]+' +1 LIFE':b==='Jungle'?names[s]+' +1 SHIELD':''):''}}
- else if(k==='mevf'&&s===0){note='FROZEN FOR 3 SECONDS';until=clock+2.4}
+ else if(k==='mevf'&&s===0){note='FROZEN FOR 2 SECONDS';until=clock+2}
 }
 function mevHud(){
  const m=room.me;if(!m||!playing)return;const i=MEV.info(room),small=W<760,rm=window.PLUS_A11Y?.rm;
@@ -1348,7 +1363,7 @@ function mevHud(){
  const q=mevRes;if(q){const t=clock-q.t;if(t>2.6)mevRes=null;else{g.globalAlpha=Math.min(1,t*5)*Math.min(1,(2.6-t)*3);const s=W<520?2:4,w=Math.max(pxWidth(q.txt,s),capW(q.sub,11))+44;hplate(W/2-w/2,H*.3-24,w,q.sub?70:48,q.col);ptext(q.txt,W/2,H*.3,s,q.col);if(q.sub)hcap(q.sub,W/2,H*.3+30,UI.ink,'center',11);g.globalAlpha=1}}
  if(view&&room.P[0].fx?.ice>0){const [x,y]=view.ship(0);ptext(room.P[0].fx.ice.toFixed(1),x,y-34,2.5,'#cfe8f0')}
  if(view&&m.st==='on'&&room.biome==='City')for(let k=1;k<room.N;k++){if(room.P[k].lives<=0)continue;const [x,y]=view.label(k);hcap(k===m.boss?'MAFIA':'COP',x,y-32<(hud.btm||0)?y+26:y-24,k===m.boss?i.col:'#7fa8e8','center',10)}
- if(view&&MEV.is(room,'Desert')){const [ox,oy]=Engine.toW(room.c,0,room.P[0].u,room.c.PY);for(const q2 of room.balls)if(!q2.z&&MEV.hidden(room,q2.x,q2.y)&&Math.hypot(q2.x-ox,q2.y-oy)<150){const [x,y]=fieldPoint(q2.x,q2.y);g.globalAlpha=.8;g.fillStyle=C[q2.last]||'#ece7da';g.fillRect(Math.round(x-4),Math.round(y-4),8,8);g.globalAlpha=1}}
+ if(view&&MEV.is(room,'Desert')){const [ox,oy]=Engine.toW(room.c,0,room.P[0].u,room.c.PY);for(const q2 of room.balls)if(!q2.z&&MEV.hidden(room,q2.x,q2.y)&&Math.hypot(q2.x-ox,q2.y-oy)<300){const [x,y]=fieldPoint(q2.x,q2.y);g.globalAlpha=.8;g.fillStyle=C[q2.last]||'#ece7da';g.fillRect(Math.round(x-4),Math.round(y-4),8,8);g.globalAlpha=1}}
 }
 
 let room=Engine.mkRoom('solo',8);const cv=$('arena'),tau=2*Math.PI,A=520;let T=tau/8,L=A*Math.tan(T/2);const C=['#bcff32','#12f4de','#29aaff','#975bff','#ff3caa','#ff4746','#ffab26','#ffeb5d'],names=['YOU','ION','AXIS','ECHO','NOVA','VEX','FLUX','ZED'];
@@ -1674,11 +1689,20 @@ const AU_PG_SAY={sh:'SHIELD',fz:'FREEZE',mb:'MULTI BALL',bn:'BONUS',hp:'POWER UP
 const EV_SFX={
  // PLUS fixes: 3D pulse (short dry whump that thins with its radius), ultimate blast (deep, wide, calm), item use, ultimate ready
  pulse(x,s,e){if(!auRate('rp',.08))return;const me=s===0,k=me?1:.45,pan=auPanX(x),r=e?.[4]||140,f=auClamp(e?.[5]??.7,.3,1);
-  auVoice({w:'sine',f:150,f2:52,gl:.12,d:.16,v:.11*k*f,must:me});auVoice({w:'noise',a:.004,d:.18,v:.03*k,bp:1800,bp2:400+r,gl:.16,pan,rv:.2});
-  auVoice({w:'tri',f:auMtof(69),f2:auMtof(81),gl:.06,d:.09,v:.03*k,pan,lp:3500})},
+  // snap, deep drop, body, then an airy ring that rolls off
+  auVoice({w:'noise',a:.001,d:.03,v:.075*k,bp:2300,q:.8,pan,must:me});
+  auVoice({w:'sine',f:240,f2:44,gl:.17,a:.002,d:.42,v:.2*k*(.6+.4*f),must:me});auVoice({w:'tri',f:330,f2:82,gl:.13,a:.002,d:.2,v:.085*k,lp:1500,pan,must:me});
+  auVoice({w:'noise',a:.012,d:.4,v:.04*k,bp:900+r*3,bp2:240,gl:.36,q:.9,pan,rv:.4});
+  if(me)[69,76,81].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:.05+j*.035,a:.006,d:.34-j*.05,v:.017*f,pan,rv:.6,ec:.18}))},
  ult(x,s,e){const me=s===0,pan=auPanX(x);auDuck(.3,.5,1.2);SFX.thump(1);
-  auVoice({w:'sine',f:70,f2:30,gl:.9,a:.01,d:1.1,v:.17,must:1});auVoice({w:'noise',a:.05,d:1,v:.05,lp:2600,lp2:180,gl:.9,pan,must:1,rv:.5});
-  [57,64,69,76].forEach((m,j)=>auNote(m,.05+j*.05,.9,me?.026:.014,{w:'tri',rv:.5,ec:.2,pan}));if(me)auSay('ULTIMATE',{at:.4,pitch:96,force:1})},
+  // rise and slam, a warm shield chord that holds for as long as the shield does, then a soft power-down
+  const L=Math.max(1.5,+cfg.ultDur||5),k=me?1:.35;
+  auVoice({w:'noise',a:.16,d:.05,v:.05*k,bp:500,bp2:3800,gl:.2,pan,must:1});auVoice({w:'sine',f:160,f2:34,gl:.5,at:.17,a:.003,d:1,v:.22*k,must:1});auVoice({w:'noise',at:.17,a:.002,d:.7,v:.06*k,lp:3200,lp2:200,gl:.6,pan,must:1,rv:.6});
+  [57,64,69,76,81].forEach((m,j)=>auNote(m,.17+j*.04,.8,.024*k,{w:'tri',rv:.5,ec:.2,pan}));
+  [45,52,57,61].forEach((m,j)=>auVoice({w:j?'tri':'sine',f:auMtof(m),at:.3+j*.05,a:.5,hold:Math.max(.1,L-1.7),d:.8,v:(j?.017:.05)*k,ch:j?6:0,lp:1500,pan,rv:.35,must:1}));
+  for(let t=1,j=0;t<L-.6;t+=.5,j++)auVoice({w:'sine',f:auMtof([81,88,85,93][j%4]),at:t,a:.01,d:.35,v:.011*k,pan,rv:.6,ec:.25,must:1});
+  [76,69,64,57].forEach((m,j)=>auNote(m,L-.4+j*.09,.3,.02*k,{w:'tri',rv:.5,pan}));auVoice({w:'sine',f:190,f2:48,gl:.5,at:L-.4,d:.6,v:.07*k,must:1});
+  if(me)auSay('ULTIMATE',{at:.45,pitch:96,force:1})},
  shb(x,s){if(!auRate('shb',.05))return;const v=s===0?1:.4,pan=auPanX(x);auVoice({w:'metal',d:.12,v:.012*v,hp:4200,pan,rv:.25});auVoice({w:'tri',f:auMtof(76),f2:auMtof(88),gl:.05,d:.08,v:.03*v,pan})},
  // map events: near, warning, start, end, roulette tick, tommy gun, volcano shot, hit, freeze, web
  mevp(){auVoice({w:'sine',f:46,f2:38,gl:1.2,a:.3,d:1.4,v:.1,must:1});auNote(57,.2,.5,.018,{w:'tri',rv:.5})},
@@ -1692,6 +1716,7 @@ const EV_SFX={
  mevf(x,s){const v=s===0?1:.4,pan=auPanX(x);[93,88,84,79,76].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:j*.045,d:.4,v:.03*v,must:1,rv:.5,pan}));if(s===0)auSay('FROZEN',{at:.2,force:1})},
  mevn(x){auVoice({w:'tri',f:auMtof(57),f2:auMtof(45),gl:.12,d:.14,v:.035,lp:1500,pan:auPanX(x)})},
  mevb(x){const pan=auPanX(x);[64,69,74].forEach((m,j)=>auVoice({w:'p12',f:auMtof(m),at:j*.03,d:.08,v:.02,lp:4000,pan}))},
+ mevx(x,s){if(!auRate('mevx',.06))return;const pan=auPanX(x);auVoice({w:'sine',f:52,f2:240,gl:.16,a:.01,d:.3,v:.13,pan,must:1});auVoice({w:'noise',a:.04,d:.45,v:.035,bp:400,bp2:3600,gl:.3,pan,rv:.5});[81,88].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),f2:auMtof(m+7),gl:.3,at:.06+j*.05,d:.4,v:.014,pan,rv:.6,ec:.3}))},
  mevc(x){auVoice({w:'noise',a:.25,d:.6,v:.022,bp:900,bp2:4200,gl:.7,pan:auPanX(x),rv:.4})},
  use(x,s,e){const me=e?.[1]===0,v=me?1:.4,k=e?.[2];
   if(k==='bomb'){auVoice({w:'p25',f:auMtof(52),f2:auMtof(40),gl:.15,d:.18,v:.05*v,lp:1800,must:me});auVoice({w:'noise',d:.12,v:.02*v,bp:2500,must:me})}
@@ -2286,7 +2311,7 @@ const P2KEYS=new Set(['k:ArrowLeft','k:ArrowRight','k:ArrowUp','k:ArrowDown','k:
 function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();
  if(!Net.role&&INP.couch){couchSeat=room.N/2;room.seats[couchSeat]={couch:1};room.P[couchSeat].name='P2';names[couchSeat]='P2';t2=0;sceneKey='';ensureView();note='P2: ← → MOVE · ↑ MAGNET · ↓ FIRE';until=clock+4}}
 function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch()}
-$('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'||(onlineMode&&!Net.role))return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
+$('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'){if(!Net.spec&&Net.seat!=null){netSet({rdy:Net.mine.rdy?0:1});sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);renderLobby()}return}if(onlineMode&&!Net.role)return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
 let lastPtr=null,prevAlt=false,magLatch=false,magPrev=false,fireBuf=0,dashT=0,lastTap={l:0,r:0};
 // Keyboard: every key goes through the rebindable action map in controls.js (CTL)
 onkeydown=e=>{if(CTL.capturing)return;if($('draft').open){e.preventDefault();if(!e.repeat&&['1','2','3'].includes(e.key))pick(+e.key-1);return}if(panel.open||e.repeat||e.target.closest?.('input,select'))return;
@@ -2379,7 +2404,7 @@ const TICON={mag:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d=
  bomb:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M4 4h4v1h1v4H8v1H4V9H3V5h1zM7 2h1v1h1v1H8V3H7z" fill="currentColor" stroke="none"/></svg>',
  emo:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M2 2h8v6H6L4 10V8H2z" fill="currentColor" stroke="none"/><path d="M4 4h1v1H4zM7 4h1v1H7zM4 6h4v1H4z" fill="#0d0f18" stroke="none"/></svg>'};
 (()=>{const m=$('mobile');m.innerHTML='';
- for(const [id,lab] of [['emoT','Emote'],['bomb2','Bomb'],['boost2','Boost'],['pulse','Fire'],['mag','Magnet']]){const b=document.createElement('button');b.id=id;b.type='button';b.setAttribute('aria-label',lab);b.innerHTML=TICON[{emoT:'emo',bomb2:'bomb',boost2:'boost'}[id]||id]+'<span>'+lab+'</span>';m.appendChild(b)}
+ for(const [id,lab] of [['emoT','Emote'],['boost2','Boost'],['pulse','Fire'],['mag','Magnet']]){const b=document.createElement('button');b.id=id;b.type='button';b.setAttribute('aria-label',lab);b.innerHTML=TICON[{emoT:'emo',bomb2:'bomb',boost2:'boost'}[id]||id]+'<span>'+lab+'</span>';m.appendChild(b)}
  const z=document.createElement('div');z.id='tStick';z.hidden=true;z.innerHTML='<i></i><b></b>';document.body.appendChild(z);
  const st=document.createElement('style');st.textContent=`
 #mobile{gap:10px;align-items:flex-end;z-index:4}#mobile button{flex-direction:column;gap:3px;height:68px;min-width:68px;font-size:10px;letter-spacing:.14em;border-width:1px;border-bottom-width:3px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -2400,7 +2425,6 @@ const TICON={mag:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d=
  const hold=(id,k)=>{const b=$(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true;if(k==='pulse')keys.fireTap=true;if(k==='mag'&&INP.toggle)magLatch=!magLatch;b.classList.add('held');try{b.setPointerCapture(e.pointerId)}catch{}haptic(8)};
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{keys[k]=false;b.classList.remove('held')}};
  hold('mag','mag');hold('pulse','pulse');hold('boost2','boostT');
- $('bomb2').onpointerdown=e=>{e.preventDefault();if(playing&&!paused)fire();haptic(15)};
  $('emoT').onpointerdown=e=>{e.preventDefault();if(typeof SOC!=='undefined')SOC.toggleBar()};
 })();
 function touchLayout(){const on=playing&&isTouch(),m=$('mobile'),z=$('tStick');m.classList.toggle('lefty',!!INP.left);z.classList.toggle('lefty',!!INP.left);
@@ -2477,7 +2501,7 @@ function events(){
   if(Net.role==='host'&&playing)netEvent(e);
   view?.fx?.(e);
   if(!playing)continue;
-  if(k.startsWith('mev')){mevUiEvent(e);if(k!=='mevb'&&k!=='mevh')x=null}
+  if(k.startsWith('mev')){mevUiEvent(e);if(k!=='mevb'&&k!=='mevh'&&k!=='mevx')x=null}
   feel(k,x,y,s,e);if(typeof SOC!=='undefined')SOC.ev(e);
   if(k==='out'){note=names[x]+' OUT';until=clock+2;sound(120,.4,35);continue}
   if(k==='lv'){note=WAVES[x%4];until=clock+2;banner={t:clock,title:'ROUND '+String(x).padStart(2,'0'),sub:WAVES[x%4]+' WAVE',col:'#71f6ff'};sound(400,.4,880);continue}
@@ -2500,24 +2524,24 @@ setInterval(()=>{if(LOCK.on()&&(!playing||$('draft').open||panel.open||document.
 // ===== Controls (UI agent): control schemes, rebindable actions, capture UI, gamepad polling, help text =====
 // Binding codes: 'k:<KeyboardEvent.code>', 'm:<mouse button>', 'g:<gamepad button index>'.
 const CTL=(()=>{
- const ACTIONS=[['left','Move left'],['right','Move right'],['boost','Boost'],['mag','Magnet (hold)'],['fire','Fire / Pulse'],['bomb','Bomb'],['ult','Ultimate'],
+ const ACTIONS=[['left','Move left'],['right','Move right'],['boost','Boost'],['mag','Magnet (hold)'],['fire','Fire / Pulse'],['bomb','Bomb'],['ult','Ultimate'],['item','Use item'],['emote','Emotes'],
   ['aimL','Aim left'],['aimR','Aim right'],['cam','Camera angle'],['camMode','Camera mode'],['photo','Photo mode'],['replay','Replay'],['pause','Pause'],['sound','Sound'],['music','Music']];
  const SCHEMES={
   kbm:{name:'Keyboard + Mouse',ptr:true,tip:'Mouse or A/D moves, middle button boosts. Hold Space or left button for the magnet and aim with the mouse. E or right button fires or pulses.',
-   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['m:1',''],mag:['k:Space','m:0'],fire:['k:KeyE','m:2'],bomb:['k:KeyF','m:3'],ult:['k:KeyQ',''],aimL:['k:KeyZ',''],aimR:['k:KeyX',''],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
-  mouse:{name:'Mouse only',ptr:true,tip:'The paddle follows the pointer. Hold left button for the magnet and aim with the pointer; the wheel fine-tunes the aim. Right button fires or pulses, middle button boosts, a side button drops a bomb.',
-   b:{left:['',''],right:['',''],boost:['m:1',''],mag:['m:0',''],fire:['m:2',''],bomb:['m:3','m:4'],ult:['',''],aimL:['',''],aimR:['',''],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:Escape','k:KeyP'],sound:['k:KeyM',''],music:['k:KeyN','']}},
+   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['m:1',''],mag:['k:Space','m:0'],fire:['k:KeyE','m:2'],bomb:['k:KeyF','m:3'],ult:['k:KeyQ',''],item:['k:KeyG','m:4'],emote:['k:KeyT',''],aimL:['k:KeyZ',''],aimR:['k:KeyX',''],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
+  mouse:{name:'Mouse only',ptr:true,tip:'The paddle follows the pointer. Hold left button for the magnet and aim with the pointer; the wheel fine-tunes the aim. Right button fires or pulses, middle button boosts, the side buttons drop a bomb and fire the ultimate.',
+   b:{left:['',''],right:['',''],boost:['m:1',''],mag:['m:0',''],fire:['m:2',''],bomb:['m:3','k:KeyF'],ult:['m:4','k:KeyQ'],item:['k:KeyG',''],emote:['k:KeyT',''],aimL:['',''],aimR:['',''],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:Escape','k:KeyP'],sound:['k:KeyM',''],music:['k:KeyN','']}},
   kb:{name:'Keyboard only',ptr:false,tip:'The mouse is ignored. A/D or arrows move, Space or J holds the magnet, Z/X aim, E or K fires.',
-   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['k:ShiftLeft','k:ShiftRight'],mag:['k:Space','k:KeyJ'],fire:['k:KeyE','k:KeyK'],bomb:['k:KeyF','k:KeyL'],ult:['k:KeyQ','k:KeyI'],aimL:['k:KeyZ','k:ArrowUp'],aimR:['k:KeyX','k:ArrowDown'],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
+   b:{left:['k:KeyA','k:ArrowLeft'],right:['k:KeyD','k:ArrowRight'],boost:['k:ShiftLeft','k:ShiftRight'],mag:['k:Space','k:KeyJ'],fire:['k:KeyE','k:KeyK'],bomb:['k:KeyF','k:KeyL'],ult:['k:KeyQ','k:KeyI'],item:['k:KeyG','k:KeyU'],emote:['k:KeyT',''],aimL:['k:KeyZ','k:ArrowUp'],aimR:['k:KeyX','k:ArrowDown'],cam:['k:KeyC',''],camMode:['k:KeyV',''],photo:['k:KeyO',''],replay:['k:KeyR',''],pause:['k:KeyP','k:Escape'],sound:['k:KeyM',''],music:['k:KeyN','']}},
   pad:{name:'Controller',ptr:false,tip:'Left stick or d-pad moves, right stick aims while the magnet is held. In the upgrade draft, d-pad left / up / right picks card 1 / 2 / 3.',
-   b:{left:['g:14',''],right:['g:15',''],boost:['g:6','g:7'],mag:['g:0','g:4'],fire:['g:1',''],bomb:['g:3',''],ult:['g:5','g:11'],aimL:['',''],aimR:['',''],cam:['g:2','k:KeyC'],camMode:['',''],photo:['',''],replay:['',''],pause:['g:9','k:Escape'],sound:['k:KeyM',''],music:['g:8','k:KeyN']}}};
+   b:{left:['g:14',''],right:['g:15',''],boost:['g:6','g:7'],mag:['g:0','g:4'],fire:['g:1',''],bomb:['g:3',''],ult:['g:5','g:11'],item:['g:10',''],emote:['',''],aimL:['',''],aimR:['',''],cam:['g:2','k:KeyC'],camMode:['',''],photo:['',''],replay:['',''],pause:['g:9','k:Escape'],sound:['k:KeyM',''],music:['g:8','k:KeyN']}}};
  const PADN=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Guide'];
  const KEYN={Space:'Space',Escape:'Esc',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',
   ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'Enter',Tab:'Tab',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',
   Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',CapsLock:'Caps',MetaLeft:'Meta',MetaRight:'Meta'};
  const label=c=>{if(!c)return '';const [t,v]=[c[0],c.slice(2)];if(t==='m')return ['LMB','MMB','RMB','Mouse 4','Mouse 5'][+v]||'Mouse '+(+v+1);
   if(t==='g')return PADN[+v]||'Btn '+v;return KEYN[v]||v.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ')};
- const EDGE=['fire','bomb','ult','camMode','photo','replay','cam','pause','sound','music'];
+ const EDGE=['fire','bomb','ult','item','emote','camMode','photo','replay','cam','pause','sound','music'];
  // v:3 (PLUS fix round): Bomb on F/Mouse 4/Y, Ultimate Q/RB, V/O/R rebindable. Older saves keep the scheme but get the new default binds.
  const CTL_V=3;let st={scheme:'kbm',chosen:false,b:{},v:CTL_V};try{Object.assign(st,JSON.parse(localStorage.swarmControls||'{}'))}catch{}
  if(st.v!==CTL_V){st.b={};st.v=CTL_V}
@@ -2537,7 +2561,7 @@ const CTL=(()=>{
   if(a==='cam')return $('cam').click();if(a==='sound')return $('audio').click();if(a==='music')return musicToggle();if(a==='pause'){if(typeof LOCK!=='undefined'&&LOCK.byEsc&&performance.now()-LOCK.lost<350){LOCK.byEsc=false;return}return pause()}
   if(typeof VFX!=='undefined'){if(a==='camMode'){const m=['fixed','follow','orbit'],n=m[(m.indexOf(VFX.opt.cam)+1)%3];VFX.set('cam',n);VFX.toast?.('Camera: '+{fixed:'Fixed',follow:'Follow action',orbit:'Cinematic'}[n]);return}
    if(a==='photo')return VFX.photo(true);if(a==='replay')return VFX.replay()}
-  if(!playing||paused)return;if(a==='fire')keys.fireTap=true;if(a==='bomb')useBomb();if(a==='ult')useUlt()}
+  if(!playing||paused)return;if(a==='fire')keys.fireTap=true;if(a==='bomb')useBomb();if(a==='ult')useUlt();if(a==='item')ITEMS.next();if(a==='emote'&&typeof SOC!=='undefined')SOC.toggleBar()}
  function press(c,e){
   keys[c]=true;let used=false;
   if(tog()&&playing&&!paused&&B.mag.includes(c)){magT=!magT;used=true}
@@ -2707,7 +2731,7 @@ function hcap(t,x,y,col=UI.mute,align='center',size=10){size*=HUDZ;g.font='600 '
  if(g.letterSpacing!==undefined)g.letterSpacing='1.6px';g.fillText(String(t).toUpperCase(),x,y);if(g.letterSpacing!==undefined)g.letterSpacing='0px'}
 function capW(t,size=10){size*=HUDZ;g.font='600 '+size+'px Space,monospace';return g.measureText(String(t).toUpperCase()).width+String(t).length*1.6}
 function hplate(x,y,w,h,edge=UI.edge,fill=UI.plate){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);g.fillStyle=fill;g.fillRect(x,y,w,h);g.fillStyle=edge;g.fillRect(x,y,w,1);g.fillRect(x,y+h-1,w,1);g.fillRect(x,y,1,h);g.fillRect(x+w-1,y,1,h)}
-function hpips(x,y,n,max,col,sz=5,gap=2,emptyCol=UI.dim){x=Math.round(x);y=Math.round(y);for(let i=0;i<max;i++){g.fillStyle=i<n?col:emptyCol;g.fillRect(x+i*(sz+gap),y,sz,sz)}return max*(sz+gap)-gap}
+function hpips(x,y,n,max,col,sz=5,gap=2,emptyCol=UI.dim){x=Math.round(x);y=Math.round(y);for(let i=0;i<max;i++){const f=Math.max(0,Math.min(1,n-i));if(f<1){g.fillStyle=emptyCol;g.fillRect(x+i*(sz+gap),y,sz,sz)}if(f>0){const hh=Math.max(1,Math.round(sz*f));g.fillStyle=col;g.fillRect(x+i*(sz+gap),y+sz-hh,sz,hh)}}return max*(sz+gap)-gap}
 const hud={wi:-1,spMax:1};
 // Top-centre status panel: round, bowl wave progress, balls still to come, balls in play / sudden death.
 function hopper(){
@@ -2756,7 +2780,7 @@ function seatLabel(i,x,y){
  const nm=names[i]+(alive?'':' OUT'),tw=pxWidth(nm,s),max=Math.max(room.c.LIVES||6,p.lives),pw=alive?max*6-2:0,w=Math.max(tw,pw)+14,h=alive?(s>1?28:22):(s>1?20:16);
  hplate(x-w/2,y-h/2,w,h,'#ffffff14','#07080ecc');g.fillStyle=col;g.fillRect(Math.round(x-w/2),Math.round(y-h/2),2,Math.round(h));
  ptext(nm,x+1,alive?y-(s>1?5:4):y,s,col,'center',false);
- if(alive){hpips(x+1-pw/2,y+(s>1?5:3),p.lives,max,C[i],4,2,'#ffffff1c');if(p.guard)ptext('+'+p.guard,x+w/2+4,y,s,UI.ink,'left');const u=Math.min(1,p.ult||0);if(u>0){const bx=Math.round(x-w/2+2),by=Math.round(y+h/2-2),bw=Math.round(w-2);g.fillStyle='#ffffff1c';g.fillRect(bx,by,bw,2);g.fillStyle=u>=1?UI.acc:UI.ink;g.fillRect(bx,by,Math.round(bw*u),2)}}
+ if(alive){hpips(x+1-pw/2,y+(s>1?5:3),p.lives-(p.chip||0),max,C[i],4,2,'#ffffff1c');if(p.guard)ptext('+'+p.guard,x+w/2+4,y,s,UI.ink,'left');const u=Math.min(1,p.ult||0);if(u>0){const bx=Math.round(x-w/2+2),by=Math.round(y+h/2-2),bw=Math.round(w-2);g.fillStyle='#ffffff1c';g.fillRect(bx,by,bw,2);g.fillStyle=u>=1?UI.acc:UI.ink;g.fillRect(bx,by,Math.round(bw*u),2)}}
 }
 // Your own meter: lives, held balls (x/5, more = slower), shot charge / cooldown
 function youMeter(){
@@ -2768,7 +2792,7 @@ function youMeter(){
  const max=Math.max(room.c.LIVES||6,p.lives),col=C[0];
  // lives
  let X=x+12;ptext(last?'LAST LIFE':'YOU',X,y+13*Z,s,last?UI.warn:col,'left',false);
- if(p.lives>0)hpips(X,y+h-15*Z,p.lives,max,col,small?4:5,2,'#ffffff1c');else ptext('OUT',X,y+h-13,s,UI.mute,'left',false);
+ if(p.lives>0)hpips(X,y+h-15*Z,p.lives-(p.chip||0),max,col,small?4:5,2,'#ffffff1c');else ptext('OUT',X,y+h-13,s,UI.mute,'left',false);
  if(p.guard)hcap('+'+p.guard+' shield',X+max*(small?6:7)+4,y+h-12,UI.ink,'left',9);
  // held balls
  const mid=x+w*.44;hcap('HELD '+held+'/'+MAGMAX,mid,y+13*Z,held>=MAGMAX?UI.acc:UI.mute);
@@ -3103,11 +3127,17 @@ function retroView(){
   if(y<9)return ax<=3.5&&az<=3.5?(y===8||y===0?'l':(ax>2.6&&az>2.6?'k':'h')):'';
   if(y<11)return ax<=2.5&&az<=2.5?'l':'';
   return ax<=1.5&&az<=1.5?'k':''},5,5,5,postPal);
- const lampGeo=new THREE.BoxGeometry(8,6,8),pillars=[];
+ const lampGeo=new THREE.BoxGeometry(8,6,8),pillars=[],corners=[];
  for(let k=0;k<N;k++){
-  const [x,z]=toW(k,LS+6*TAN,A+6),gp=new THREE.Group();gp.position.set(x,fl(x,z)-6,z);gp.rotation.y=-k*TH;world.add(gp);
+  // rounded corner block: fills the corner outside the arc the balls bounce off (same circle as the engine: centre G,A-RF, radius RF)
+  {const RF=c.RF,O=A+9,sh=new THREE.Shape(),arc=f=>[G+Math.sin(f)*RF,A-RF+Math.cos(f)*RF];sh.moveTo(G,-O);for(let j=0;j<=10;j++){const [ax,az]=arc(j/10*TH);sh.lineTo(ax,-az)}
+   {const [ax,az]=arc(TH);sh.lineTo(ax+Math.sin(TH)*9,-(az+Math.cos(TH)*9))}sh.lineTo(O*TAN,-O);sh.closePath();
+   const eg=new THREE.ExtrudeGeometry(sh,{depth:66,bevelEnabled:false});eg.rotateX(-Math.PI/2);const cb=new THREE.Mesh(eg,hull);cb.position.y=-26;cb.castShadow=cb.receiveShadow=true;const cg=new THREE.Group();cg.rotation.y=-k*TH;world.add(cg);cg.add(cb);
+   corners.push([]);for(let j=0;j<8;j++){const f=(j+.5)/8*TH,w=RF*TH/8+1.5,m=new THREE.Mesh(new THREE.BoxGeometry(w,5,5),j%2?hullLight:hullBand);m.position.set(G+Math.sin(f)*(RF+1.5),41,A-RF+Math.cos(f)*(RF+1.5));m.rotation.y=f;cg.add(m)}
+   for(let j=0;j<8;j++){const f=(j+.5)/8*TH,m=new THREE.Mesh(new THREE.BoxGeometry(RF*TH/8+.8,4,2),null);m.position.set(G+Math.sin(f)*(RF-.6),fl(G,A)+16,A-RF+Math.cos(f)*(RF-.6));m.rotation.y=f;cg.add(m);corners[k].push(m)}}
+  const [x,z]=toW(k,(A+32)*TAN,A+32),gp=new THREE.Group();gp.position.set(x,32,z);gp.scale.setScalar(.62);gp.rotation.y=-(k+.5)*TH;world.add(gp);
   voxMesh(postV,gp);
-  const capM=new THREE.MeshBasicMaterial({color:PAL.a});const cap=new THREE.Mesh(lampGeo,capM);cap.position.y=68;gp.add(cap);
+  const capM=new THREE.MeshBasicMaterial({color:PAL.a});const cap=new THREE.Mesh(lampGeo,capM);cap.position.y=68;gp.add(cap);for(const m of corners[k])m.material=capM;
   pillars.push({gp,capM,hit:0,x,z})}
 
  // ---------- rim panel lights (static, seat-coloured) + life pips ----------
@@ -3670,17 +3700,38 @@ function retroView(){
   spider.legs=[];for(let j=0;j<8;j++){const sd=j<4?1:-1,g=new THREE.Group();g.position.set(12-(j%4)*8,18,sd*9);spider.add(g);for(const [w,y,z,h] of [[4,7,12,4],[4,-3,24,22]]){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h===4?4:h,h===4?26:4),dk);o.position.set(0,y,sd*z);g.add(o)}g.rotation.y=sd*((j%4)-1.5)*-.35;spider.legs.push(g)}
   spider.visible=false}
  if(KIND===2){ // sandstorm: half the arena under layers of sand and swirling grit
-  const n=Math.round(620*QK);stormM=inst(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xe8dccc}),n);
-  for(let j=0;j<n;j++){stormS.push({r:Math.sqrt(Math.random())*(A+70),a:(Math.random()-.5)*Math.PI,y:12+Math.random()*120,s:6+Math.random()*13,sp:.1+Math.random()*.35,ph:Math.random()*tau});stormM.setColorAt(j,tc.set([0xd8a868,0xc89458,0xe6bf86,0xb8844c][j%4]))}
-  for(const [y,o] of [[34,.8],[72,.62],[108,.45]]){const m=new THREE.Mesh(new THREE.CircleGeometry(A+58,28,0,Math.PI),new THREE.MeshBasicMaterial({color:0xcf9e62,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}));m.rotation.order='YXZ';m.rotation.x=-Math.PI/2;m.position.y=y;m.userData.o=o;m.visible=false;world.add(m);stormD.push(m)}}
+  const n=Math.round(300*QK);stormM=inst(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xe8dccc}),n);
+  for(let j=0;j<n;j++){stormS.push({r:Math.sqrt(Math.random())*(A+70),a:(Math.random()-.5)*2.44,y:12+Math.random()*120,s:4+Math.random()*7,sp:.1+Math.random()*.35,ph:Math.random()*tau});stormM.setColorAt(j,tc.set([0xd8a868,0xc89458,0xe6bf86,0xb8844c][j%4]))}
+  for(const [y,o] of [[34,.3],[72,.2]]){const m=new THREE.Mesh(new THREE.CircleGeometry(A+58,28,Math.PI/2-1.22,2.44),new THREE.MeshBasicMaterial({color:0xcf9e62,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}));m.rotation.order='YXZ';m.rotation.x=-Math.PI/2;m.position.y=y;m.userData.o=o;m.visible=false;world.add(m);stormD.push(m)}}
  if(KIND===5){ // the bowl becomes a ship; rain and spray blow the way it sways
   ship=new THREE.Group();tiltG.add(ship);const wd=std(0x7a5638,.9),sl=std(0xf0e8d4,.9,{side:THREE.DoubleSide}),mast=new THREE.Mesh(new THREE.BoxGeometry(5,92,5),wd);mast.position.y=70;mast.castShadow=true;ship.add(mast);
   const sail=new THREE.Mesh(new THREE.BoxGeometry(62,50,2),sl);sail.position.set(0,82,3);sail.castShadow=true;ship.add(sail);const yard=new THREE.Mesh(new THREE.BoxGeometry(74,4,4),wd);yard.position.set(0,108,0);ship.add(yard);
   for(const [x,rz] of [[BOWL*1.25,-.5],[-BOWL*1.25,.5]]){const b=new THREE.Mesh(new THREE.BoxGeometry(34,16,30),wd);b.position.set(x,24,0);b.rotation.z=-rz;ship.add(b)}
   const fl2=new THREE.Mesh(new THREE.BoxGeometry(18,10,2),new THREE.MeshBasicMaterial({color:PAL.a}));fl2.position.set(9,118,0);ship.add(fl2);ship.visible=false;
   const n=Math.round(150*QK);rainM=inst(new THREE.BoxGeometry(26,1.8,1.8),new THREE.MeshBasicMaterial({color:0xdaf2f6}),n);for(let j=0;j<n;j++)rainS.push({x:(Math.random()-.5)*2*A,z:(Math.random()-.5)*2*A,y:Math.random()*120})}
+ // black hole (Space): a pure black sphere, a thin photon ring, the far side of the disc bent over the top, and a spinning disc of gas
+ let hole=null,holeK=0,infall=null,infS=[];
+ if(KIND===1){
+  const HR=MEV.HR,HN=`float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}`;
+  hole=new THREE.Group();world.add(hole);hole.u={uT:{value:0},uK:{value:0}};
+  hole.add(hole.ball=new THREE.Mesh(new THREE.SphereGeometry(HR,28,18),new THREE.MeshBasicMaterial({color:0x000000})));
+  const gas=`vec3 gas(float h){return mix(vec3(.55,.2,.1),mix(vec3(.95,.62,.32),vec3(1.,.93,.8),smoothstep(.55,1.,h)),smoothstep(.1,.6,h));}`;
+  const disc=hole.disc=new THREE.Mesh(new THREE.RingGeometry(HR*1.32,HR*3.1,72,1),new THREE.ShaderMaterial({uniforms:hole.u,transparent:true,depthWrite:false,side:THREE.DoubleSide,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:`varying vec2 vP;uniform float uT,uK;${HN}${gas}void main(){float r=length(vP)/${HR.toFixed(1)},a=atan(vP.y,vP.x),q=(r-1.32)/1.78;float sp=uT*(2.6/r);
+    float n=n2(vec2(r*9.,(cos(a-sp)*2.4+3.)*1.3))*.55+n2(vec2(r*17.,(sin(a-sp)*3.+5.)))*.45;float dop=.72+.38*cos(a+3.14);float h=(1.-q)*(.45+.75*n)*dop;h=floor(h*7.+.5)/7.;
+    float al=smoothstep(0.,.05,q)*(1.-smoothstep(.55,1.,q+n*.25))*(.55+.45*n);gl_FragColor=vec4(gas(h)*(.9+.35*h),al*uK);}`}));
+  disc.rotation.x=-Math.PI/2-.4;hole.add(disc); // leaned so the camera sees it almost edge-on, crossing in front of the sphere
+  const halo=hole.halo=new THREE.Mesh(new THREE.PlaneGeometry(HR*4,HR*4),new THREE.ShaderMaterial({uniforms:hole.u,transparent:true,depthWrite:false,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:`varying vec2 vP;uniform float uT,uK;${HN}${gas}void main(){float r=length(vP)/${HR.toFixed(1)},a=atan(vP.y,vP.x);if(r<1.)discard;float up=.45+.55*smoothstep(-.9,.9,sin(a));
+    float ring=1.-smoothstep(.0,.05,abs(r-1.05));float n=n2(vec2(r*12.,cos(a+uT*.5)*3.+4.));float arc=smoothstep(1.06,1.14,r)*(1.-smoothstep(1.22,1.62,r+n*.12))*up*(.55+.45*n);float h=floor((arc*.95+ring)*7.+.5)/7.;
+    float al=max(ring*.95,arc*.85);if(al<.03)discard;gl_FragColor=vec4(gas(h)*(.9+.3*h),al*uK);}`}));hole.add(halo);
+  const sh=hole.shade=new THREE.Mesh(new THREE.CircleGeometry(HR*3.4,40),new THREE.ShaderMaterial({uniforms:hole.u,transparent:true,depthWrite:false,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:`varying vec2 vP;uniform float uT,uK;void main(){float r=length(vP)/${(HR*3.4).toFixed(1)},a=atan(vP.y,vP.x);float sw=step(.86,fract(a/6.2831853*5.+pow(r,.5)*2.6+uT*.35))*smoothstep(.2,.5,r)*(1.-smoothstep(.75,1.,r));gl_FragColor=vec4(mix(vec3(.01,.01,.03),vec3(.75,.5,.32),sw*.7),(1.-smoothstep(.15,1.,r))*.75*uK+sw*.3*uK);}`}));
+  sh.rotation.x=-Math.PI/2;world.add(sh);hole.visible=sh.visible=false;
+  infall=inst(new THREE.BoxGeometry(5,5,5),new THREE.MeshBasicMaterial(),60);for(let j=0;j<60;j++){infS.push({a:Math.random()*tau,r:.3+Math.random()*.7,s:.4+Math.random()*.6});infall.setColorAt(j,tc.set([0xf2c48a,0xf4f0e6,0xb48ae8,0xe08a4a][j%4]))}infall.visible=false}
  function mevFx(e){const [k,x,y,s]=e,h=4;
   if(k==='mevh'){volcHit=1;debris(x,fl(x,y)+16,y,16,KIND===4?[0xff9a4a,0xffc860,0x3a3030]:[PCs[s]||0xffffff,0xf4f0e6],190,260,5,1.1);ripple(x,y,PCs[s]||'#ffffff',420);shake=Math.max(shake,.18)}
+  else if(k==='mevx'){debris(x,fl(x,y)+16,y,14,[0xf2c48a,0xb48ae8,0xf4f0e6,s>=0?PCs[s]:0x7fb4f0],300,160,4,.9,.2);ripple(x,y,'#f2c48a',620);shake=Math.max(shake,.14)}
   else if(k==='mevv')debris(0,122,0,9,[0xff9a4a,0xffc860,0xd85a3a],120,330,5,1.1)
   else if(k==='mevg'){debris(x,fl(x,y)+16,y,4,[0xffe08a,0xf4f0e6],150,60,3,.25,.3);debris(x,fl(x,y)+16,y,1,[0xc8a040],70,220,3,.8)}
   else if(k==='mevf'){debris(x,fl(x,y)+16,y,20,[0xcfeefa,0x9fdcf4,0xffffff],150,220,5,1.2);ripple(x,y,'#cfeefa',420)}
@@ -3715,6 +3766,10 @@ function retroView(){
    const hp=m.hpm?m.hp/m.hpm:1;lavaM.color.set(0xff8a3a).multiplyScalar(.75+.2*Math.sin(T*3)).lerp(Kffffff,volcHit*.6);volc.scale.set(1,on?.72+.28*hp:1,1);
    if(on&&(orbT-=dt)<=0&&dt>0){orbT=.16;debris(0,118*volc.scale.y,0,1,[0x5a5254,0x6a6062],20,120,8,2.2,-.12,1.4)}
    rig.position.y+=bowlUp*bowlUp*900;rig.visible=bowlUp<.97;for(const r of ag)r.visible=bowlUp<.3;shadowBlob.visible=bowlUp<.5}
+  if(hole){const S=m.spd;holeK=ease(holeK,on&&S&&m.t>.5?1:0,on?1.6:4);const vis=holeK>.02;hole.visible=hole.shade.visible=infall.visible=vis;bowlUp=ease(bowlUp,on||m.st==='warn'&&m.t<1.6?1:0,1.6);rig.position.y+=bowlUp*bowlUp*900;rig.visible=bowlUp<.97;for(const r of ag)r.visible=bowlUp<.3;shadowBlob.visible=bowlUp<.5;
+   if(vis){if(S){const f=hole.init?Math.min(1,dt*14):1;hole.position.x+=(S.x-hole.position.x)*f;hole.position.z+=(S.y-hole.position.z)*f;hole.init=true}const hx=hole.position.x,hz=hole.position.z,fy=fl(hx,hz);hole.position.y=fy+MEV.HR+16+Math.sin(T*1.1)*3;hole.scale.setScalar(Math.max(.01,holeK));
+    hole.u.uT.value=T;hole.u.uK.value=holeK;hole.halo.quaternion.copy(camera.quaternion);hole.shade.position.set(hx,fy+5,hz);
+    infS.forEach((o,j)=>{o.r-=dt*o.s*(.25+.12/o.r);o.a+=dt*(m.dir||1)*(1.1/o.r);if(o.r<.22){o.r=1;o.a=Math.random()*tau}const rr=o.r*230;dm.position.set(hx+Math.cos(o.a)*rr,fy+8+(1-o.r)*40,hz+Math.sin(o.a)*rr);dm.rotation.set(0,-o.a,0);dm.scale.set(.6,.6,1+1.6*(1-o.r)).multiplyScalar(holeK*Math.min(1,(1-o.r)*6));dm.updateMatrix();infall.setMatrixAt(j,dm.matrix)});infall.instanceMatrix.needsUpdate=true}else hole.init=false}
   if(webM){const ws=on?m.webs:[];for(let i=0;i<4;i++){const w=ws[i],full=w&&w.n>=3;for(let j=0;j<28;j++){const k=i*28+j;if(!w||w.off>0){hideI(webM,k);continue}const wob=full?Math.sin(T*30+j)*1.5:0;
      if(j<8){const a=j/8*tau;dm.position.set(w.x+Math.cos(a)*w.r*.55,4+wob,w.y+Math.sin(a)*w.r*.55);dm.rotation.set(0,-a,0);dm.scale.set(w.r*1.1,1,1)}
      else{const q=j-8,ring=q<8?1:q<16?.66:.36,nq=q<16?8:4,a=(q%8+.5)/nq*tau,rr=w.r*ring;dm.position.set(w.x+Math.cos(a)*rr*.93,4.5+wob,w.y+Math.sin(a)*rr*.93);dm.rotation.set(0,-a+Math.PI/2,0);dm.scale.set(rr*(nq===8?.78:1.45),1,1)}
@@ -3722,11 +3777,11 @@ function retroView(){
    const S=m.spd;spider.visible=!!(on&&S);if(spider.visible){spider.position.set(S.x,1+(S.st>0?-4:0),S.y);spider.rotation.y=-(S.a||0);spider.legs.forEach((l,j)=>l.rotation.x=S.st>0?0:Math.sin(T*13+j*1.9)*.16)}}
   if(stormM){stormK=ease(stormK,on?1:0,1.5);stormM.visible=stormK>.02;const a0=m.ang||0,dr=m.dir||1;
    for(const q of stormD){q.visible=stormK>.02;q.material.opacity=q.userData.o*stormK;q.rotation.y=-a0-Math.PI/2;}
-   if(stormM.visible){stormS.forEach((o,j)=>{o.a+=dr*o.sp*dt;if(o.a>Math.PI/2)o.a-=Math.PI;if(o.a<-Math.PI/2)o.a+=Math.PI;const e=Math.min(1,(Math.PI/2-Math.abs(o.a))*4),a=a0+o.a;dm.position.set(Math.cos(a)*o.r,o.y+Math.sin(T*1.7+o.ph)*9,Math.sin(a)*o.r);dm.rotation.set(o.ph,T*.8+o.ph,0);dm.scale.setScalar(Math.max(.01,o.s*e*stormK));dm.updateMatrix();stormM.setMatrixAt(j,dm.matrix)});stormM.instanceMatrix.needsUpdate=true}}
+   if(stormM.visible){stormS.forEach((o,j)=>{o.a+=dr*o.sp*dt;if(o.a>1.22)o.a-=2.44;if(o.a<-1.22)o.a+=2.44;const e=Math.min(1,(1.22-Math.abs(o.a))*4),a=a0+o.a;dm.position.set(Math.cos(a)*o.r,o.y+Math.sin(T*1.7+o.ph)*9,Math.sin(a)*o.r);dm.rotation.set(o.ph,T*.8+o.ph,0);dm.scale.setScalar(Math.max(.01,o.s*e*stormK));dm.updateMatrix();stormM.setMatrixAt(j,dm.matrix)});stormM.instanceMatrix.needsUpdate=true}}
   if(ship){ship.visible=on;rainM.visible=on;if(on){const sx=Math.cos(m.ang||0),sz=Math.sin(m.ang||0),w=m.sw||0;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.42);ship.rotation.y=-Math.atan2(sz,sx)+Math.PI/2;
     rainS.forEach((o,j)=>{const v=w*760;o.x+=sx*v*dt;o.z+=sz*v*dt;o.y-=60*dt;if(o.y<2)o.y=120;if(Math.hypot(o.x,o.z)>A*1.05){const a=Math.random()*tau,r=Math.sqrt(Math.random())*A;o.x=Math.cos(a)*r;o.z=Math.sin(a)*r}dm.position.set(o.x,Math.max(4,fl(o.x,o.z)+4)+o.y*.5,o.z);dm.rotation.set(0,-Math.atan2(sz,sx),0);dm.scale.set(.15+Math.abs(w)*1.3,1,1);dm.updateMatrix();rainM.setMatrixAt(j,dm.matrix)});rainM.instanceMatrix.needsUpdate=true}}
   // comets and fireballs shed sparks, also while still in the air
-  if(on&&dt>0&&(KIND===1||KIND===4))for(const b of SB)if(b.t==='co'||b.t==='fb')if(Math.random()<dt*(b.t==='co'?38:14))debris(b.x,fl(b.x,b.y)+(b.z||0)+BR,b.y,1,b.t==='co'?[b.last>=0?PCs[b.last]:0xcfe8ff,0xf4f0e6]:[0xff9a4a,0xffc860],26,30,b.t==='co'?5:4,.55,.05)
+  if(on&&dt>0&&(KIND===7||KIND===4))for(const b of SB)if(b.t==='co'||b.t==='fb'||b.t==='mr'&&b.z)if(Math.random()<dt*(b.t==='co'?38:14))debris(b.x,fl(b.x,b.y)+(b.z||0)+BR,b.y,1,b.t==='co'?[b.last>=0?PCs[b.last]:0xcfe8ff,0xf4f0e6]:[0xff9a4a,0xffc860],26,30,b.t==='co'?5:4,.55,.05)
  }
  const LIVES0=room.c.LIVES||6;let ultWas=false;
  function draw(dtv,red){
@@ -3906,6 +3961,7 @@ function ensureView(){
 }
 
 // 2D overlay drawn on top of the 3D view each frame: short pixel-snapped ball trails, bomb timers
+const COSMIC=['#b48ae8','#7f9cf0','#f2c48a','','#f4f0e6']; // black-hole trail; the gap is the owner's colour
 function worldOverlay(){
    const P=pixSize;if(view?.frozen?.())return;
    for(let b of room.balls){
@@ -3913,8 +3969,8 @@ function worldOverlay(){
     if(MEV.hidden(room,b.x,b.y))continue;
     let col=C[b.last]||'#d8d2c4',life=MEV.life(b);
     for(let i=0;i<b.trail.length;i++){const [x,y,t]=b.trail[i];let k=1-(clock-t)/life;if(k<=0)continue;
-     let [px,py]=view.project(x,y,view.height(x,y)+10),s=Math.max(P,Math.round(scale*(b.t==='co'?17:12)*k/P)*P);
-     g.globalAlpha=k*(b.t==='co'?.55:.28);g.fillStyle=col;g.fillRect(Math.round((px-s/2)/P)*P,Math.round((py-s/2)/P)*P,s,s)}
+     let [px,py]=view.project(x,y,view.height(x,y)+10),s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}
+     g.globalAlpha=k*(b.t==='co'||b.cz>0?.6:.28);g.fillStyle=b.cz>0?COSMIC[i%5]||col:col;g.fillRect(Math.round((px-s/2)/P)*P,Math.round((py-s/2)/P)*P,s,s)}
     g.globalAlpha=1
    }
 
@@ -3939,16 +3995,20 @@ function worldOverlay(){
 // runs on two links: PeerJS/WebRTC (browser to browser over the internet) or
 // BroadcastChannel (?net=local, tabs of one browser, for testing).
 // =====================================================================================
-const C0=[...C],N0=[...names],MK=Object.keys(newMods()),INV_KIND={b:'bomb',s:'shield',f:'freeze'};
+const C0=[...C],N0=[...names],MK=Object.keys(newMods()),INV_KIND={b:'bomb',f:'freeze',w:'wide'};
 const Net={role:null,code:'',seat:null,link:null,myId:null,mine:{},humans:{},assign:{},refuse:{},nicks:{},lastIn:{},offers:{},offerLv:{},
  epN:0,ep:0,recent:[],evSeq:0,acc:0,sendAcc:0,k:0,lastK:-1,lastSeq:-1,fireN:0,bombN:0,shownLv:0,hostSeen:false,joinT:0,hostGoneT:0,lastLob:'',lastM:null,modsLv:-1,via:''};
 let onlineMode=false;
 const PUBLIC_URL='yosef-m-naeem.github.io/swarm-arena';
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',mkCode=()=>Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
-const PEER_PREFIX='swarm-arena-v1-',LOCAL=/[?&]net=local/.test(location.search),r1=v=>Math.round(v*10)/10||0,r3=v=>Math.round(v*1000)/1000||0;
+const PEER_PREFIX='swarm-arena-plus3-',LOCAL=/[?&]net=local/.test(location.search),r1=v=>Math.round(v*10)/10||0,r3=v=>Math.round(v*1000)/1000||0;
+// Connection helpers. STUN finds a direct route; TURN relays when a network blocks direct links. For the most reliable play put your own TURN
+// server (Cloudflare, Metered, coturn ...) in ICE_EXTRA, e.g. {urls:'turn:host:3478',username:'u',credential:'p'}. It is public in the page.
+const ICE_EXTRA=[],ICE=[...ICE_EXTRA,{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
+const PEER_LOCAL=/[?&]peer=(\d+)/.exec(location.search)?.[1],PEER_OPT={debug:0,config:{iceServers:PEER_LOCAL?[]:ICE},...(PEER_LOCAL?{host:'localhost',port:+PEER_LOCAL,path:'/'}:{})}; // ?peer=9000: broker on this computer, for testing
 function loadPeer(){
  if(window.Peer)return Promise.resolve();
- return new Promise((ok,no)=>{const urls=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+ return new Promise((ok,no)=>{const urls=['peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
   const tryN=i=>{if(i>=urls.length)return no(new Error('Could not load the networking library. Check your internet connection.'));const s=document.createElement('script');s.src=urls[i];s.onload=()=>ok();s.onerror=()=>{s.remove();tryN(i+1)};document.head.appendChild(s)};tryN(0)})
 }
 // Each link: set(patch) merges into MY shared state; onPeers(list of {id, me, st}) reports everyone's.
@@ -3964,18 +4024,35 @@ const Links={
  },
  async peer(code,asHost,onPeers){
   await loadPeer();
-  const mine={},others=new Map(),conns=new Set();let dirty=false,me='me';
+  // Two channels per player. Slow lane (reliable): only what changed (lobby, cards, upgrades). Fast lane (unordered, no resends): positions and inputs,
+  // so one lost packet never holds up the newer ones behind it.
+  const mine={},others=new Map(),conns=new Set(),FAST=asHost?{s:1,E:1}:{i:1};let me='me',patch=null,fq=null,fn=0,queued=false,closed=false;
   const emit=()=>onPeers([{id:me,me:true,st:mine},...[...others].map(([k,v])=>({id:k,me:false,st:v}))]);
-  const wire=conn=>{conns.add(conn);conn.on('data',d=>{if(d&&d.st){others.set(conn.peer,d.st);emit()}});
-   const bye=()=>{conns.delete(conn);others.delete(conn.peer);emit()};conn.on('close',bye);conn.on('error',bye);conn.on('open',()=>conn.send({st:mine}))};
-  const peer=await new Promise((ok,no)=>{const p=asHost?new Peer(PEER_PREFIX+code,{debug:0}):new Peer({debug:0});
+  const take=(conn,d)=>{if(!d)return;conn.seen=Date.now();
+   if(d.st){others.set(conn.peer,{...d.st});conn.fn=-1}
+   else{const o=others.get(conn.peer);if(!o)return;
+    if(d.p){for(const k in d.p)if(d.p[k]===null)delete o[k];else o[k]=d.p[k]}
+    else if(d.q){if(!(d.n>conn.fn)||(d.e!=null&&d.e!==o.ep))return;conn.fn=d.n;Object.assign(o,d.q)}
+    else return}
+   emit()};
+  const wire=conn=>{conns.add(conn);conn.seen=Date.now();conn.fn=-1;conn.on('data',d=>take(conn,d));
+   conn.bye=()=>{if(!conns.delete(conn))return;if(![...conns].some(c=>c.peer===conn.peer))others.delete(conn.peer);emit()};conn.on('close',conn.bye);conn.on('error',conn.bye);
+   conn.on('open',()=>{conn.send({st:mine});try{const ch=conn.peerConnection.createDataChannel('fast',{negotiated:true,id:90,ordered:false,maxRetransmits:0});ch.onmessage=m=>{try{take(conn,JSON.parse(m.data))}catch(e){console.warn('net',e)}};conn.fast=ch}catch{}})};
+  const flush=()=>{queued=false;const p=patch,q=fq;patch=fq=null;
+   for(const c of conns)if(c.open&&p)c.send({p});
+   if(q){const msg={n:++fn,q};if(asHost)msg.e=mine.ep;const txt=JSON.stringify(msg);
+    for(const c of conns){if(!c.open)continue;const f=c.fast;if(f&&f.readyState==='open'){if(f.bufferedAmount<48000)try{f.send(txt)}catch{}}else if(!((c.dataChannel?.bufferedAmount||0)>48000))c.send(msg)}}
+   if(p)emit()};
+  const hb=setInterval(()=>{const now=Date.now();for(const c of [...conns]){if(c.open)c.send({hb:1});if(now-c.seen>(c.open?9000:25000)){try{c.close()}catch{}c.bye()}}},2000);
+  const peer=await new Promise((ok,no)=>{const p=asHost?new Peer(PEER_PREFIX+code,PEER_OPT):new Peer(PEER_OPT);
+   p.on('disconnected',()=>setTimeout(()=>{if(!closed&&!p.destroyed)try{p.reconnect()}catch{}},1500)); // lobby service dropped us: running matches do not need it, new players do
    p.on('open',id=>{me=id;ok(p)});p.on('error',e=>no(new Error(e.type==='unavailable-id'?'That code is taken, try again.':'Network error ('+(e.type||e.message)+').')))});
   if(asHost)peer.on('connection',wire);
   else{const conn=peer.connect(PEER_PREFIX+code,{serialization:'json',reliable:true});wire(conn);
    await new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error('Could not reach that lobby. Check the code; some strict networks block direct connections.')),15000);
     conn.on('open',()=>{clearTimeout(t);ok()});peer.on('error',e=>{clearTimeout(t);no(new Error(e.type==='peer-unavailable'?'No lobby found with that code.':'Connection failed ('+e.type+').'))})})}
   Net.via='peer';
-  return {set(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}if(!dirty){dirty=true;queueMicrotask(()=>{dirty=false;for(const c of conns)if(c.open)c.send({st:mine});emit()})}},close(){peer.destroy()}}
+  return {set(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}for(const k in p)if(FAST[k]&&p[k]!==null)(fq??={})[k]=p[k];else(patch??={})[k]=p[k];if(!queued){queued=true;queueMicrotask(flush)}},close(){closed=true;clearInterval(hb);flush();peer.destroy()}}
  }};
 
 // Every player sees their own goal at the bottom: guests rotate the world and their colour/name tables.
@@ -4086,29 +4163,29 @@ function hostInput(s,st){
  const p=room.P[s],i=st.i;
  if(i&&typeof i==='object'){const L=Net.lastIn[s];
   const lim=padLim(p);p.tu=Math.max(-1,Math.min(1,(+i.u||0)/lim));p.pull=!!i.p;p.alt=!!i.a;p.aim=Math.max(-1,Math.min(1,+i.aim||0));p.fast=!!i.fa;
-  if(!L)Net.lastIn[s]={f:i.f,b:i.b,U:i.U|0};else{if(i.f!==L.f){L.f=i.f;p.fire=true}if(i.b!==L.b){L.b=i.b;fireFor(s)}if((i.U|0)!==(L.U|0)){L.U=i.U|0;p.ultQ=true}}}
+  if(!L)Net.lastIn[s]={f:i.f,b:i.b,U:i.U|0,I:i.I?.[0]|0};else{if(i.f!==L.f){L.f=i.f;p.fire=true}if(i.b!==L.b){L.b=i.b;fireFor(s)}if((i.U|0)!==(L.U|0)){L.U=i.U|0;p.ultQ=true}if((i.I?.[0]|0)!==(L.I|0)){L.I=i.I?.[0]|0;if(L.I)Engine.useItem(room,s,String(i.I[1]))}}}
  const pk=st.pk,o=Net.offers[s];
  if(Array.isArray(pk)&&o&&pk[0]===room.lv&&room.gate.has(s)&&o[pk[1]]!=null){
   grant(p,o[pk[1]]);delete Net.offers[s];room.gate.delete(s);if(!room.gate.size)room.timer=1.3;netDrafts();netMods()}
 }
 function netDrafts(){netSet({dr:[room.lv,Object.entries(Net.offers).map(([s,o])=>[+s,o])]})}
-function netMods(){netSet({M:room.P.map(p=>[MK.map(k=>r3(+p.m[k]||0)),[...p.taken]])})}
+function netMods(){const M=room.P.map(p=>[MK.map(k=>r3(+p.m[k]||0)),[...p.taken]]),k=JSON.stringify(M);if(Net.mine.M&&k===Net.modKey)return;Net.modKey=k;netSet({M})}
 function netStart(){
  for(const s of takenSeats())room.seats[s]={remote:1};
  Net.lastIn={};Net.offers={};Net.offerLv={};Net.recent=[];Net.acc=1;Net.modsLv=-1;
- const cf={};for(const k of ['move','boost','speed','wave','rate','power','hold','cool','kick','pulseHold','pulsePow','pulseRad','pulseCool','rounds','bowlH','ultDur','evDur','evRate'])cf[k]=cfg[k];
+ const cf={};for(const k of ['move','boost','speed','wave','rate','power','hold','cool','kick','pulseHold','pulsePow','pulseRad','pulseCool','rounds','bowlH','ultDur','evDur','evRate','draftT'])cf[k]=cfg[k];
  cf.ru=RULES.pack();netSet({ep:++Net.epN,cf,dr:null,E:[],s:null,M:null});
 }
 function netEnd(){if(Net.role==='host')netSet({ep:0,s:null,E:[],dr:null})}
 function netSnap(){
- return {k:Net.k++,lv:room.lv,ph:room.ph,tm:r1(room.timer),fu:r1(room.fuse),so:r1(room.solo),sp:room.spawned,to:room.total,wi:room.wi,wt:r1(room.spT),wn:room.waves.length,rn:room.rounds||0,bz:room.c.BOWLZ,wa:r3(room.aim?.ang||0),w:room.win??-1,
+ return {k:Net.k++,lv:room.lv,ph:room.ph,tm:r1(room.timer),fu:r1(room.fuse),so:r1(room.solo),sp:room.spawned,to:room.total,wi:room.wi,wt:r1(room.spT),wn:room.waves.length,rn:room.rounds||0,bz:room.c.BOWLZ,wa:r3(room.aim?.ang||0),w:room.win??-1,dl:room.dl>0?r1(room.dl):0,
   P:room.P.map(p=>[r1(p.u),Math.round(p.vu)||0,p.lives,p.mag?1:0,p.pulse?1:0,r3(p.ch),r3(p.cd),r3(p.aim),p.guard||0,p.score,p.disabled?1:0,p.fast?1:0,r1(p.reload||0),r3(p.pc||0),r3(p.ult||0),(p.inv||[]).map(k=>k[0]).join('')]),
-  B:room.balls.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.z),Math.round(b.vx),Math.round(b.vy),b.last??-1,b.cap??-1,b.hot>0?r1(b.hot):0,b.bomb?r1(b.bomb):0,b.bolt>0?r3(b.bolt):0,b.t?BT_KEYS.indexOf(b.t)+1:0]),Q:rulesSnap(room)};
+  B:room.balls.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.z),Math.round(b.vx),Math.round(b.vy),b.last??-1,b.cap??-1,b.hot>0?r1(b.hot):0,b.bomb?r1(b.bomb):0,b.bolt>0?r3(b.bolt):0,b.t?BT_KEYS.indexOf(b.t)+1:0,b.cz>0?r1(b.cz):0]),Q:rulesSnap(room)};
 }
 function netPushSnap(){
  Net.recent=Net.recent.filter(x=>clock-x.t<.8).slice(-24);
  const st={s:netSnap(),E:Net.recent.map(x=>x.e)};
- while(st.E.length&&JSON.stringify({...Net.mine,...st}).length>16000)st.E.shift(); // stay inside the 4 KB shared-state budget
+ while(st.E.length&&JSON.stringify(st).length>15000)st.E.shift(); // stay inside the 4 KB shared-state budget
  netSet(st);
 }
 function netEvent(e){Net.recent.push({t:clock,e:[Net.evSeq++,...e.map(v=>typeof v==='number'?r1(v):v)]})}
@@ -4156,13 +4233,18 @@ function startGuestMatch(st){
 }
 function applySnap(m,E){
  const N=room.N,c=room.c,my=Net.seat,R=i=>i==null||i<0?-1:(i-my+N)%N;
- if(m.bz)room.c.BOWLZ=m.bz;Object.assign(room,{rounds:m.rn||0,lv:m.lv,ph:m.ph,timer:m.tm,fuse:m.fu,solo:m.so,spawned:m.sp,total:m.to,wi:m.wi,spT:m.wt,waves:Array(m.wn).fill(0),aim:{seats:[],ang:(m.wa||0)-my*2*Math.PI/N},win:m.w<0?null:R(m.w)});
+ if(m.bz)room.c.BOWLZ=m.bz;Object.assign(room,{rounds:m.rn||0,lv:m.lv,ph:m.ph,timer:m.tm,fuse:m.fu,solo:m.so,spawned:m.sp,total:m.to,wi:m.wi,spT:m.wt,waves:Array(m.wn).fill(0),aim:{seats:[],ang:(m.wa||0)-my*2*Math.PI/N},win:m.w<0?null:R(m.w)});if(Math.abs((m.dl||0)-(room.dl||0))>.4||!m.dl)room.dl=m.dl||0;room.dlm=cfg.draftT;
  m.P.forEach((a,i)=>{const p=room.P[R(i)],me=R(i)===0;if(!p)return;
-  if(!me){p.u=a[0];p.vu=a[1];p.aim=a[7];p.fast=!!a[11]}
+  if(!me){if(p.nu==null||Math.abs(a[0]-p.u)>160)p.u=a[0];p.nu=a[0];p.vu=a[1];p.aim=a[7];p.fast=!!a[11]}
   p.lives=a[2];p.mag=!!a[3];p.pulse=!!a[4];p.ch=a[5];p.cd=a[6];p.guard=a[8];p.score=a[9];p.disabled=!!a[10];p.reload=a[12];p.pc=a[13]||0;p.ult=a[14]||0;p.inv=[...String(a[15]||'')].map(ch=>INV_KIND[ch]||ch)});
  const old=new Map(room.balls.map(b=>[b.id,b]));
- room.balls=m.B.map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]),[vx,vy]=Engine.toL(c,my,a[4],a[5]);
-  return {id:a[0],x,y,z:a[3],vx,vy,last:R(a[6]),cap:R(a[7]),hot:a[8],bomb:a[9],bolt:a[10],t:BT_KEYS[a[11]-1]||0,trail:old.get(a[0])?.trail||[]}});
+ // The snapshot is a little old and my move needs time to reach the host: run the balls ahead by the ping, then glide to the new spot instead of jumping.
+ const lead=Math.min(.14,((typeof SOC!=='undefined'&&SOC.rtt)||0)/1000);
+ room.balls=m.B.map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]),[vx,vy]=Engine.toL(c,my,a[4],a[5]),o=old.get(a[0]);
+  const b={id:a[0],x,y,z:a[3],vx,vy,last:R(a[6]),cap:R(a[7]),hot:a[8],bomb:a[9],bolt:a[10],t:BT_KEYS[a[11]-1]||0,cz:a[12]||0,trail:o?.trail||[],ox:0,oy:0};
+  if(!b.z&&b.cap<0)guestBall(b,lead);
+  if(o&&!b.z&&!o.z){const ox=o.x-b.x,oy=o.y-b.y;if(Math.hypot(ox,oy)<150){b.ox=ox;b.oy=oy;b.x=o.x;b.y=o.y}}
+  return b});
  if(m.Q)rulesApply(m.Q,my,R);
  for(const raw of E){if(!(raw[0]>Net.lastSeq))continue;Net.lastSeq=raw[0];const e=raw.slice(1),k=e[0];
   if(k==='out'||k==='use')e[1]=R(e[1]);
@@ -4172,17 +4254,24 @@ function applySnap(m,E){
   room.ev.push(e)}
  if(m.ph==='over'){$('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';mode(false);renderLobby()}
 }
+// Guest-side ball motion between snapshots; my own returns and solid walls show at once
+function guestBall(b,dt){const c=room.c,p=room.P[0];for(let left=dt;left>1e-4;left-=.008){const h=Math.min(.008,left);if(Math.hypot(b.x,b.y)>=A+8)return;b.x+=b.vx*h;b.y+=b.vy*h;
+  if(b.vy>0&&p.lives>0&&b.y+10>c.PY-8&&b.y-10<c.PY+8&&Math.abs(b.x-p.u)<width(p)+6){b.vy=-Math.abs(b.vy);b.y=c.PY-18}
+  for(let s=0;s<room.N;s++){if(room.P[s].lives>0)continue;const ly=-b.x*c.sn[s]+b.y*c.cs[s],vn=-b.vx*c.sn[s]+b.vy*c.cs[s];if(ly>c.A-10&&vn>0){b.vx+=2*vn*c.sn[s];b.vy-=2*vn*c.cs[s]}}}}
+function guestPaddles(dt){for(let i=1;i<room.N;i++){const p=room.P[i];if(p.nu==null)continue;p.nu+=(p.vu||0)*dt*.6;p.u+=(p.nu-p.u)*(1-Math.exp(-dt*22))}}
 function netClientTick(dt){
  const p=room.P[0],c=room.c;clock+=dt;
  const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*dt*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=MEV.move(room,0,Math.max(-mx,Math.min(mx,tg-p.u)),dt);
  if(p.lives>0){const u0=p.u;p.u=Math.max(-lim,Math.min(lim,p.u+mv));p.vu=(p.u-u0)/Math.max(dt,1e-3)}
  if(p.fire){Net.fireN++;p.fire=false}
+ guestPaddles(dt);const k=1-Math.exp(-dt*13);
  for(const b of room.balls){
   if(b.z>0){b.vz=(b.vz||0)-(b.t==='mr'?520:1500)*dt;b.z=Math.max(0,b.z+b.vz*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;continue}
-  if(b.cap<0&&Math.hypot(b.x,b.y)<A){b.x+=b.vx*dt;b.y+=b.vy*dt}
+  if(b.ox||b.oy){b.x-=b.ox*k;b.y-=b.oy*k;b.ox*=1-k;b.oy*=1-k}if(b.cz>0)b.cz-=dt;
+  if(b.cap<0)guestBall(b,dt);
   if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);if(b.trail.length>MEV.trail(b))b.trail.shift()}
  Net.sendAcc+=dt;
- if(Net.sendAcc>=1/30){Net.sendAcc=0;netSet({i:{u:r1(p.u),p:p.pull?1:0,a:p.alt?1:0,aim:r3(p.aim),fa:p.fast?1:0,f:Net.fireN,b:Net.bombN,U:Net.ultN||0}})}
+ if(Net.sendAcc>=1/60){Net.sendAcc=0;netSet({i:{u:r1(p.u),p:p.pull?1:0,a:p.alt?1:0,aim:r3(p.aim),fa:p.fast?1:0,f:Net.fireN,b:Net.bombN,U:Net.ultN||0,I:Net.itemQ||0}})}
 }
 $('soloTab').onclick=()=>setOnline(false);$('onlineTab').onclick=()=>setOnline(true);
 $('hostBtn').onclick=()=>netOpen(true);$('joinBtn').onclick=()=>netOpen(false);$('netLeave').onclick=()=>{netLeave();setStatus('Left the lobby.')};
@@ -4215,18 +4304,18 @@ const SOC=(()=>{
   return '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" style="stroke:none">'+r+'</svg>'};
  const opt={lock:false,spec:true};
  let shown=[],toasts=[],lastEmo=0,lastChat=0,seq=0,hostN=0,emoLog=[],chatLog=[],seenEm=-1,seenCh=-1,lastSocKey='',lastSoc=null,specIds=new Set(),
-  reserve={},kicked=new Set(),toks={},stale=new Set(),cd=null,forceArm=0,lastPg=0,pgT=0,rtt=null,lost=0,botEmoT=0,barOpen=false,migrating=false;
+  reserve={},kicked=new Set(),toks={},stale=new Set(),cd=null,forceArm=0,lastPg=0,pgT=0,rtt=null,lost=0,botEmoT=0,barOpen=false,barT=0,migrating=false;
  let tok='';try{tok=sessionStorage.swarmTok||(sessionStorage.swarmTok=Math.random().toString(36).slice(2,10))}catch{tok=Math.random().toString(36).slice(2,10)}
  const now=()=>performance.now(),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const R=s=>{if(Net.role!=='client'||Net.spec)return s;const N=room.N;return ((s-(Net.seat||0))%N+N)%N};
  // ---------- styles ----------
  const st=document.createElement('style');st.textContent=`
 #socFx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
-#emoBar{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:3;padding:4px;background:#0d0f18cc;border:1px solid var(--line2);border-radius:2px}
+#emoBar{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);display:flex;gap:4px;z-index:6;padding:4px;background:#0d0f18cc;border:1px solid var(--line2);border-radius:2px}
 #emoBar button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:2px;position:relative}
 #emoBar button:hover,#emoBar button:focus-visible{border-color:var(--ink);outline:0}#emoBar svg{width:26px;height:26px}
 #emoBar kbd{position:absolute;left:1px;top:1px;min-width:0;padding:1px 2px;font-size:8px;border:0;background:none;color:var(--mute)}
-#emoBar.touch{top:auto;bottom:110px;transform:none;flex-direction:row;flex-wrap:wrap;width:200px}#emoBar.touch.lefty{right:auto;left:12px}
+#emoBar.touch{left:auto;right:12px;bottom:110px;transform:none;flex-direction:row;flex-wrap:wrap;width:200px}#emoBar.touch.lefty{right:auto;left:12px}
 .socRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #lobby .socBtn,#lobby .chip button{min-width:0!important;height:30px;padding:0 10px!important;font-size:11px!important;letter-spacing:.12em}
 #lobby .socBtn.on{background:var(--ink);color:#0b0c14;border-color:var(--ink)}
@@ -4242,17 +4331,18 @@ const SOC=(()=>{
 #inpBox .ir{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:12px;color:#cfcbc0;padding:5px 0;border-bottom:1px solid var(--line)}
 #inpBox .ir small{display:block;color:var(--mute);font-size:10px;letter-spacing:.04em}#inpBox .seg button{padding:6px 9px;font-size:11px}#inpBox input[type=range]{width:140px;accent-color:var(--acc)}
 .socField .seg button{padding:6px 10px}
+#go.rdy{background:#9fd98a;color:#0b0c14}
 @media (prefers-reduced-motion:reduce){#emoBar,#lobby .chip{transition:none}}`;document.head.appendChild(st);
  const fx=document.createElement('canvas');fx.id='socFx';document.body.appendChild(fx);const fg=fx.getContext('2d');
  const bar=document.createElement('div');bar.id='emoBar';bar.hidden=true;bar.setAttribute('aria-label','Emotes');
  bar.innerHTML=EMO.map((e,i)=>'<button type="button" data-e="'+i+'" title="'+e[0]+' ('+(i+1)+')" aria-label="Emote '+e[0]+'"><kbd>'+(i+1)+'</kbd>'+iconSVG(i)+'</button>').join('');
- document.body.appendChild(bar);bar.onclick=e=>{const b=e.target.closest('button');if(b){emote(+b.dataset.e);if(isTouch()){barOpen=false;syncBar()}}};
- function syncBar(){const on=playing&&(!!Net.role||isTouch())&&!Net.spec&&(!isTouch()||barOpen);bar.hidden=!on;bar.classList.toggle('touch',isTouch());bar.classList.toggle('lefty',!INP.left)}
+ document.body.appendChild(bar);bar.onclick=e=>{const b=e.target.closest('button');if(b)emote(+b.dataset.e)};
+ function syncBar(){const on=playing&&!Net.spec&&barOpen;if(barOpen&&(!playing||now()-barT>5000))barOpen=false;bar.hidden=!on;bar.classList.toggle('touch',isTouch());bar.classList.toggle('lefty',!INP.left)}
  // ---------- emotes ----------
  function show(seat,i){if(!EMO[i])return;shown=shown.filter(x=>x.seat!==seat);shown.push({seat,i,t:now()});
   if(!muted&&typeof sound==='function')sound(520+i*40,.06,700+i*55,'square',.018)}
  function emote(i){
-  if(!playing||!EMO[i]||now()-lastEmo<800||Net.spec)return;lastEmo=now();show(0,i);
+  if(!playing||!EMO[i]||now()-lastEmo<800||Net.spec)return;lastEmo=now();barOpen=false;syncBar();show(0,i);
   if(Net.role==='client')netSet({emo:[++seq,i]});
   else if(Net.role==='host'){emoLog.push([hostN++,0,i]);emoLog=emoLog.slice(-6);pub()}
   else botReply(i)}
@@ -4290,7 +4380,7 @@ const SOC=(()=>{
    fg.fillStyle='#0d0f18e0';fg.fillRect(14,y-11,tw,22);fg.fillStyle='#f0b44c';fg.fillRect(14,y-11,2,22);fg.fillStyle='#ece7da';fg.textAlign='left';fg.fillText(x.txt,24,y+1);drew=true});
   fg.globalAlpha=1;
   if(Net.role){const touch=isTouch(),px=touch?14:w-14,py=touch?h*.42-40:h-18;fg.textAlign=touch?'left':'right';
-   let txt=Net.role==='host'?'HOST'+(specIds.size?' · '+specIds.size+' WATCHING':''):rtt!=null?'PING '+Math.round(rtt)+' MS':'PING …';
+   let txt=Net.role==='host'?'HOST'+(specIds.size?' · '+specIds.size+' WATCHING':''):rtt!=null?'PING '+Math.round(rtt)+' MS':'PING …';if(!touch){const k=(CTL.binds().emote||[]).filter(Boolean)[0];if(k)txt='EMOTES '+CTL.label(k)+'  ·  '+txt}
    if(Net.role==='client'&&lost)txt='HOST LOST · RECONNECTING';
    fg.fillStyle='#8a8ea1';fg.fillText(txt,px-(touch?0:22),py);if(Net.role==='client'&&rtt!=null)pxBars(touch?px+fg.measureText(txt).width+8:px-16,py+5,rtt);drew=true}
   if(Net.spec){const txt='SPECTATING · '+(Net.humans[0]||'HOST')+"'S MATCH",y=Math.round(h*.16);fg.textAlign='center';const tw=fg.measureText(txt).width+28;
@@ -4383,7 +4473,7 @@ const SOC=(()=>{
   if(before!==Net.socView&&!playing&&Net.role==='client')renderLobby()};
  const _startGuestMatch=startGuestMatch;startGuestMatch=function(st){_startGuestMatch(st);netSet({rdy:0});if(Net.spec){for(const p of room.P)p.lives=p.lives||1}};
  const _applySnap=applySnap;applySnap=function(m,E){_applySnap(m,E);if(Net.spec&&m.P[0]){const a=m.P[0],p=room.P[0];p.u=a[0];p.vu=a[1];p.aim=a[7];p.fast=!!a[11]}};
- const _tick=netClientTick;netClientTick=function(dt){if(!Net.spec)return _tick(dt);clock+=dt;room.P[0].fire=false;
+ const _tick=netClientTick;netClientTick=function(dt){if(!Net.spec)return _tick(dt);clock+=dt;room.P[0].fire=false;guestPaddles(dt);
   for(const b of room.balls){if(b.z>0){b.vz=(b.vz||0)-1500*dt;b.z=Math.max(0,b.z+b.vz*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;continue}
    if(b.cap<0&&Math.hypot(b.x,b.y)<A){b.x+=b.vx*dt;b.y+=b.vy*dt}if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);if(b.trail.length>16)b.trail.shift()}};
  const _applyIdentity=applyIdentity;applyIdentity=function(){_applyIdentity();if(Net.spec&&Net.humans[0]&&names[0]!==Net.humans[0]){names[0]=cleanNick(Net.humans[0]);sceneKey='';ensureView()}};
@@ -4397,7 +4487,7 @@ const SOC=(()=>{
  // ---------- lobby UI ----------
  const _render=renderLobby;
  renderLobby=function(){
-  _render();syncMenu();
+  _render();syncMenu();$('go').classList.remove('rdy');$('go').removeAttribute('aria-pressed');
   const box=$('lobby');if(!onlineMode||!Net.role||!box.firstElementChild)return;
   const host=Net.role==='host',soc=host?socState():(lastSoc||{}),rd=new Set(soc.rd||[]),rt=soc.rt||{},N=room.N;
   const row=box.querySelector('.row');if(row){const l=document.createElement('button');l.id='copyLink';l.className='socBtn';l.textContent='LINK';l.title='Copy an invite link that fills in the code';
@@ -4410,18 +4500,20 @@ const SOC=(()=>{
   if(renderLobby.qr)h+='<div id="qrBox"><canvas id="qrCv" width="33" height="33" aria-label="QR code of the invite link"></canvas><span>Scan with a phone camera to join lobby <b>'+esc(Net.code)+'</b>.</span></div>';
   const spn=(soc.spn||[]).filter(Boolean);if(spn.length)h+='<div class="watch">WATCHING · '+spn.map(esc).join(', ')+'</div>';
   if(host)h+='<div class="socRow"><button class="socBtn'+(opt.lock?' on':'')+'" data-o="lock" aria-pressed="'+opt.lock+'">'+(opt.lock?'LOCKED':'LOCK LOBBY')+'</button><button class="socBtn'+(opt.spec?' on':'')+'" data-o="spec" aria-pressed="'+opt.spec+'">SPECTATORS '+(opt.spec?'ON':'OFF')+'</button></div>';
-  else{const mine=!!Net.mine.rdy;h+='<div class="socRow">'+(Net.spec?'<span class="watch">YOU ARE WATCHING THIS MATCH</span>':'<button class="socBtn'+(mine?' on':'')+'" id="rdyBtn" aria-pressed="'+mine+'">'+(Net.ep?(mine?'REMATCH ✓':'REMATCH?'):(mine?'READY ✓':'READY'))+'</button>')+
+  else{const mine=!!Net.mine.rdy;h+='<div class="socRow">'+(Net.spec?'<span class="watch">YOU ARE WATCHING THIS MATCH</span>':'<span class="watch">'+(mine?'READY. THE HOST CAN START NOW.':'PRESS THE BIG READY BUTTON WHEN YOU ARE SET.')+'</span>')+
    (soc.op?.lock?'<span class="watch">LOCKED LOBBY</span>':'')+'</div>'}
   h+='<div class="chat" aria-live="polite">'+(chatLog.length?chatLog.slice(-4).map(c=>'<span><b>'+esc(cleanNick(c[1]))+'</b> '+esc(PHRASES[c[2]]||'')+'</span>').join(''):'<span style="color:var(--mute)">Quick chat · tap a phrase</span>')+'</div>';
   h+='<div class="phr">'+PHRASES.map((p,i)=>'<button data-say="'+i+'">'+p+'</button>').join('')+'</div>';
   const ex=document.createElement('div');ex.className='socX';ex.style.cssText='display:flex;flex-direction:column;gap:8px';ex.innerHTML=h;box.appendChild(ex);
   if(renderLobby.qr)drawQR($('qrCv'),inviteURL());
-  if(host&&!cd&&$('go').firstElementChild.textContent.startsWith('START')){const gs=Object.keys(Net.assign),r=gs.filter(id=>Net.socRdy?.[id]).length;if(gs.length)$('go').firstElementChild.textContent=(Net.ep?'REMATCH':'START')+' · '+r+'/'+gs.length+' READY'}
+  if(host&&!cd&&$('go').firstElementChild.textContent.startsWith('START')){const gs=Object.keys(Net.assign),r=gs.filter(id=>Net.socRdy?.[id]).length;if(gs.length)$('go').firstElementChild.textContent=(Net.ep?'REMATCH':'START')+' · '+(r===gs.length?'ALL READY':r+'/'+gs.length+' READY')}
+  if(!host){const g=$('go'),t=g.firstElementChild,mine=!!Net.mine.rdy,sit=!Net.spec&&Net.seat!=null;g.disabled=!sit;g.classList.toggle('rdy',sit&&mine);g.setAttribute('aria-pressed',String(mine));
+   t.textContent=!sit?'WAITING FOR HOST':soc.cd?'STARTING '+soc.cd:mine?'READY ✓ · CANCEL':Net.ep?'READY FOR A REMATCH':'READY UP'}
+  else{const gs=Object.keys(Net.assign);$('go').classList.toggle('rdy',gs.length>0&&gs.every(id=>Net.socRdy?.[id]))}
   if(host&&cd)$('go').firstElementChild.textContent='STARTING · CANCEL'};
  $('netPanel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='copyLink'){const u=inviteURL();navigator.clipboard?.writeText(u).then(()=>{b.textContent='COPIED'},()=>{prompt('Invite link',u)});return}
   if(b.id==='qrBtn'){renderLobby.qr=!renderLobby.qr;renderLobby();return}
-  if(b.id==='rdyBtn'){netSet({rdy:Net.mine.rdy?0:1});renderLobby();sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);return}
   if(b.dataset.say!=null){say(+b.dataset.say);return}
   if(b.dataset.o){opt[b.dataset.o]=!opt[b.dataset.o];pub();renderLobby();return}
   if(b.dataset.kick){const id=b.dataset.kick;if(!id||Net.role!=='host')return;if(toks[id])kicked.add(toks[id]);Net.refuse[id]='The host removed you from this lobby.';delete Net.assign[id];netLobby();setStatus('Player removed.')}});
@@ -4499,7 +4591,7 @@ const SOC=(()=>{
   syncBar();
   if(Net.role==='client'&&now()-(tick.pg||0)>2000){tick.pg=now();lastPg=Math.round(now()%1e6);pgT=now();netSet({pg:lastPg})}}
  setInterval(()=>{if(Net.role==='client'&&!playing&&now()-(tick.pg||0)>2000){tick.pg=now();lastPg=Math.round(now()%1e6);pgT=now();netSet({pg:lastPg,tok})}if(Net.role==='client'&&Net.mine.tok!==tok)netSet({tok});syncBar()},500);
- return {emote,say,tick,hostGate,toggleBar(){barOpen=!barOpen;syncBar()},ev(e){botEv(e)},qr,relink,derive,get rtt(){return rtt},opt,PHRASES,EMO,specIds}
+ return {emote,say,tick,hostGate,toggleBar(){barOpen=!barOpen;barT=now();syncBar()},ev(e){botEv(e)},qr,relink,derive,get rtt(){return rtt},opt,PHRASES,EMO,specIds}
 })();
 
 // ===== PLUS cards meta layer (CARDS agent): coins, reroll / banish / skip, shop, run modifiers, seeds, codex =====
@@ -4563,13 +4655,14 @@ const cxRerollCost=p=>(p.m.rr||0)<(p.m.fr||0)?0:1+(p.m.rr||0)-(p.m.fr||0);
 const cxPauper=p=>RUN.mod==='pauper'&&isHuman(p);
 function cxCoin(r,s,n){const p=r.P[s];if(!p||n<=0||cxPauper(p))return;p.m.coin=(p.m.coin||0)+n;r.ev.push(['coin',...cardSpot(p),s,n]);CXdirty=true}
 function cxFx(r,s,kind,x,y){if(x==null)[x,y]=cardSpot(r.P[s]);r.ev.push(['cfx',Math.round(x),Math.round(y),s,kind])}
+const roundCoin=lv=>1+2*Math.max(1,lv); // round 1 pays 3, round 2 pays 5, round 3 pays 7 ...; skipping the draft pays the same again
 function cxRoundEnd(r){
  r.P.forEach((p,s)=>{
   if(p.lives<=0||p.disabled)return;const x=cc(p),cash=[];
   p.m.rr=0;
   if(!cxPauper(p)){
    const cap=3+(p.m.icap||0),it=Math.min(cap,Math.floor((p.m.coin||0)/5))*(has(p,'Midas')?2:1);
-   cash.push(['round',3]);if(x.lostLv!==r.lv)cash.push(['no damage',1]);if(it)cash.push(['interest',it]);
+   cash.push(['round',roundCoin(r.lv)]);if(x.lostLv!==r.lv)cash.push(['no damage',1]);if(it)cash.push(['interest',it]);
    if(has(p,'Midas')){const n=[...p.taken].filter(i=>kindOf(i)==='relic').length;if(n)cash.push(['midas',n])}
    if(has(p,'Abacus')&&p.lives>3)cash.push(['abacus',p.lives-3]);
    if(isHuman(p)&&RUN.mod==='cursed')cash.push(['cursed run',2]);
@@ -4657,7 +4750,7 @@ function cardAct(s,act,arg){
   const R=cardRng(s,room.lv,99,x.n++),n=drawCard(p,R,CARDS[i][2]>3?1:CARDS[i][2],o);if(n>=0)o[arg]=n;else o.splice(arg,1)}
  else if(act==='buy'){const it=x.shop[arg];if(it==null||x.bought.includes(arg))return false;const c=cxPrice(p,it);
   if((p.m.coin||0)<c||(it<0&&p.lives>=9))return false;p.m.coin-=c;x.bought.push(arg);if(it<0)heal(p,1);else grant(p,it);room.ev.push(['cfx',...cardSpot(p),s,'buy'])}
- else if(act==='skip'){if(!cxPauper(p))p.m.coin=(p.m.coin||0)+3;room.gate.delete(s);if(!room.gate.size)room.timer=1.3;o=null;room.ev.push(['cfx',...cardSpot(p),s,'skip'])}
+ else if(act==='skip'){if(!cxPauper(p))p.m.coin=(p.m.coin||0)+roundCoin(room.lv);room.gate.delete(s);if(!room.gate.size)room.timer=1.3;o=null;room.ev.push(['cfx',...cardSpot(p),s,'skip'])}
  else return false;
  if(s===0)offers=o||[];else if(o)Net.offers[s]=o;else delete Net.offers[s];
  if(Net.role==='host'){netDrafts();netMods()}
@@ -4702,7 +4795,7 @@ function cxDecor(){
  bar.innerHTML='<span class="coins" title="Coins">'+cxCoinIcon+' '+coin+'</span>'+
   '<button id="cbRe"'+(coin<rc?' disabled':'')+'><kbd>R</kbd>Reroll · '+(rc?rc+'c':'free')+'</button>'+
   '<button id="cbBan"'+(ban<=0?' disabled':'')+' class="'+(CXB?'on':'')+'" aria-pressed="'+CXB+'"><kbd>B</kbd>'+(CXB?'Pick a card to banish':'Banish · '+ban+' left')+'</button>'+
-  '<button id="cbSkip"><kbd>S</kbd>Skip'+(pau?'':' · +3c')+'</button>';
+  '<button id="cbSkip"><kbd>S</kbd>Skip'+(pau?'':' · +'+roundCoin(room.lv)+'c')+'</button>';
  $('cbRe').onclick=()=>cxDo('rr');$('cbBan').onclick=()=>{CXB=!CXB;cxDecor()};$('cbSkip').onclick=()=>cxDo('skip');
  const sh=v.shop||[];
  $('cardShop').innerHTML=sh.length?'<span>SHOP</span>'+sh.map((it,k)=>{const sold=v.bought.includes(k),c=cxPrice(p,it),nm=it<0?'Patch Up':CARDS[it][0],tx=it<0?'Restore 1 life':CARDS[it][1];
@@ -4746,7 +4839,64 @@ const CODEX={
 // small read-outs other agents can show (HUD / results)
 function cardHud(p=room.P[0]){return {coin:p.m.coin||0,ban:p.m.ban||0,reroll:cxRerollCost(p),relics:[...p.taken].filter(i=>kindOf(i)==='relic').map(i=>CARDS[i][0]),seed:RUN.seed,mod:RUN.mod}}
 
-const PLUS_LOG={"Audio": ["Biome songs: a new chiptune song for Jungle, Desert and Glacier (Space keeps \"Orbit\" A/B)", "Biome instrument kits: Space pulse/chip, Jungle marimba + log drum + shaker, Desert oud pluck + doumbek dum/tek + zills, Glacier glass bells + brushes", "Biome reverb rooms: Space long dark hall, Jungle short dense, Desert dry, Glacier long bright", "Biome ambience beds: cosmic hum + radio blips, jungle insects + birds + frogs, desert wind + gusts, glacier whistle wind + ice creaks + tinkles", "New biomes from VISUALS reuse the nearest kit via PALETTES[k].kind (or PALETTES[k].audio override)", "Biome preview: changing the arena in the menu plays the biome's motif and crossfades music + ambience", "Biome wall material layer on top of the metal clunk (wood tok, sandstone thud, ice ring)", "Biome landing sounds (sand puff, ice tink, leafy thud, metal plink)", "Peggle combo ladder: your consecutive paddle hits climb the pentatonic scale, in key with the music", "Streak stems (Killer Instinct): 4+ hits without conceding adds a shaker layer, 8+ adds a harmony line, 12+ opens the filter", "Danger stem: last life adds a soft heartbeat (lub-dub) under the score", "Crowd-density stem: 10+ balls on the field doubles the arpeggio", "Near-miss \"phew\": a ball skims a corner post of your goal -> airy sting + short music filter dip", "Speed whoosh (Lethal League): very fast balls rushing at your goal make a doppler whoosh", "Chiptune announcer: formant-synth voice (no samples) says ROUND n, GO, SUDDEN DEATH, VICTORY, GAME OVER, NICE/GREAT/SUPERB/COMBO", "Announcer ducking: music dips under the voice", "Victory theme (fanfare in the biome kit, ~4 s) and defeat theme (gentle minor cadence)", "Separate volume buses: master, music, effects, interface, voice, ambience (persisted)", "Mono mode (accessibility)", "Low \"thump\" option (haptic-like sub hits on goals, explosions, full shots, big waves)", "Spatial depth: far-side events are quieter and darker, near ones brighter (plus existing stereo pan)", "Bowl pour direction in depth: waves aimed at you sound closer than waves aimed away", "Pause / settings low-pass \"underwater\" music instead of a plain dip", "Interface sounds: soft focus/hover ticks and slider ticks (rate limited, toggle)", "Sound test / jukebox: every song and every sound effect playable from Settings (AUDIO_JUKEBOX, AUDIO_SFX_TEST)", "Audio settings section rendered into Settings (auBuildSettings(el)); UI can place a <div id=\"audioOpts\">", "Sounds for new mechanics of other agents (EVENTS.md), plus a soft in-key fallback blip for any unknown event", "Sudden-death track uses the biome drum kit", "Volcano / Reef / City / Moon (VISUALS biomes): own reverb, ambience (lava rumble+blups+eruptions, surf+gulls, traffic+far horns, thin hum+radio), kit pairing; n", "RULES/CARDS event sounds: sw (swarm/gold rush/boss + voice), pu, pg per pick-up (+voice), tr, cb (+voice), sp, ko (+voice), ls (+voice), rsp, crown, mend, coin,", "Hazard loops: dust devils swirl, gravity wells throb (panned/depth to position)", "Jukebox plays unmuffled inside Settings"], "Cards": ["Coins: a run currency earned every round (base + lives bonus), shown in the draft", "Interest: +1 coin per 5 held at round end (cap 3)", "Reroll the three offers for coins, price rises each reroll in a round", "Banish: remove a card from the run's pool for good (3 per run)", "Skip the draft for +3 coins", "Mini shop between rounds: 2 relics + a heal service, bought with coins", "12 relics (shop only) with run-long passives", "7 cursed cards: big upside with a real downside, appear from round 3", "8 evolutions: own two specific cards and an EVOLVED card can appear", "Set bonuses: 3 cards of one category unlock a bonus (shown 1/3, 2/3 on cards)", "Foil editions: rare card copies that count twice", "Rarity pity: three drafts without a rare guarantees one", "Tip Jar / Bounty Hunter / Midas / Jackpot / Piggy Bank coin cards", "Metronome + Crit Lens: some returns become hot 2-damage balls", "Mitosis: every 10th return splits the ball", "Snowball + Momentum: scaling cards that grow over the run", "Cornered: big paddle and speed at 1 life", "Leech + Spite + Thorn Crown: life-steal and revenge shields", "Bank Shot: your balls gain speed off walls", "Gravity Well + Time Dilation: bend and slow balls in front of your goal", "Featherweight / Juggernaut: held balls slow you less or not at all", "Echo Chamber: big multi-ball shots refund half the cooldown", "Run modifiers (8) picked on the menu: Glass Cannon, High Roller, Legend Rush, Cursed Run, Wide Draft, Iron Wall, Pauper, Daily", "Seeded runs + Daily challenge: same offers and shop for the same seed, seed shown in the draft", "Draft hints: SET n/3 and \"EVOLVES WITH \u2026\" tags, FOIL and CURSED styling", "New pixel card art for COIN, CURSE, EVOLVED, RELIC, MOD categories", "Round-end coin breakdown in the draft header (+round +interest +cards)", "Smart bot drafting: bots favour their sets/evolutions, buy relics, reroll", "Keyboard/controller shortcuts in the draft: R reroll, B banish, S skip, Q/W buy, 4 = fourth card", "Card codex data API CODEX (every card, discovered/picked counts in localStorage) for the UI codex", "Online: rerolls, banish, skip and shop work for guests (host-authoritative, synced via M / dr)"], "Fixes_Events": ["Mouse play is mouse only: no on-screen stick, right-click menu blocked over the game, paddle follows the pointer also while the magnet is held", "Paddle lean cut to a subtle nudge at normal and boost speed", "Balls always wear the colour of the last player who hit, pulsed, caught or shielded them", "Ultimate is a rebound shield around the whole paddle, 2.5x its size, 6 seconds (slider)", "Goal walls break into flat sockets, no more clipping", "About 18% fewer balls in every player count and mode", "Map events: Eruption, Deep Freeze, Comet Shower, Sandstorm, Mafia, Hurricane, Spider Nest, Low Gravity", "Shared event bar filled by everyone's XP, map warning signs, full-width warning, and sliders for event length and rate plus a start-now button"], "Fixes_Visual": ["3D pulse: small, fast (0.28 s) voxel shell (floor ring + raised rings) at the event radius; cubes shrink as it spreads. Short dry whump sound; duplicate radial ", "Ultimate: 1.1 s wide shell at event radius + inner ring, floor ripple, soft debris, light shake, no flash. Deep boom + chord + \"ULTIMATE\".", "Ult ready: six cubes orbit the ship while p.ult>=1; chime + voice for the local player.", "Pick-up pictures: shield, wide paddle, hourglass, multiball, snowflake, plus, magnet, coin, bomb", "Inventory: p.inv icons under each paddle.", "Bowl height follows room.c.BOWLZ live (cfg.bowlH in menus).", "Sounds: pulse, ult, use (bomb launch / other), ult ready; Sound test entries added.", "Shared ICONS set (see EVENTS.md)."], "Rules": ["Heavy ball: dark iron, bigger, slower, 2 damage, weak magnet grip, shoves other balls", "Splitter ball: splits into 3 on its first paddle return", "Ghost ball: blinks out of sight on a rhythm and passes through other balls (faint outline when hidden)", "Golden ball: harmless; returning it pays +100, sinking it steals +200", "Slick ball: magnet-immune, has to be played with the paddle", "Zigzag ball: jinks \u00b135\u00b0 every 0.65 s", "Mini ball: small and fast", "Medic ball: returning it heals you 1 life", "Giant ball (boss): huge, slow, 3 damage, nearly magnet-proof", "Boss wave: every 4th round ends with a Giant ball (banner \"BOSS WAVE\")", "Swarm wave: 16 mini balls poured fast (rounds 2, 6, 10\u2026)", "Gold rush: a wave of 5 golden balls (rounds 3, 7, 11\u2026)", "Shield: blocks the next goal", "Wide: paddle +40% for 10 s", "Stasis: balls near your goal slow for 8 s", "Multiball: the ball that grabbed it splits into 3", "Freeze: every rival paddle moves at 45% for 4 s", "Heal: +1 life (+100 points in King mode)", "Magnet+: magnet reach +60 for 10 s", "Bounty: +150 points", "Jungle vines: overgrown patches drag balls down to half speed", "Desert sand traps: sinking pits that slow and swallow-pull balls", "Desert dust devil: a wandering whirlwind that swirls balls sideways", "Glacier ice slides: slick sheets that speed balls up to 130%", "Glacier ice pillars: two solid pillars balls ricochet off with a clank", "Space gravity wells: two orbiting wells that bend ball paths", "Classic: rounds, drafts, last paddle standing", "Survival: endless; bots respawn after 8 s with 3 lives; you play until you fall; timer + best time", "Teams: every other side is a team mate (2v2 / 3v3 / 4v4); last team standing; no points for own goals", "Hot Potato: only ticking balls; the last toucher when it blows loses a life", "King of the Bowl: 3-minute points battle; goals cost points, not lives; the leader wears the crown, scores \u00d72 and draws the waves", "Daily Challenge: date seed picks the biome, 2 twists and every random roll; best daily score saved", "Practice: no bots (all other sides are walls), lives never drop, misses counted, frequent pick-ups", "Four bot levels Easy / Normal / Hard / Nightmare (speed, error, fire rate, reaction delay)", "Hard+ bots read wall bounces (ray-traced prediction, Nightmare reads 2 bounces)", "Bot personalities: Vulture, Brawler, Keeper, Sniper, Trickster (targets, hold times, radial pulses, corner shots)", "Combo multiplier: every 6 returns without conceding adds \u00d71 (max \u00d75) to hit and goal points", "Trick shots: BANK (off a wall), TRICK SHOT (2+ walls), REVENGE (score on whoever last scored on you), MULTI (2 goals in 2 s), KO (+250)", "Last Stand comeback: on your final life (while a rival has 3+) paddle +25% and magnet reach +25", "Bowl mercy: single-ball waves often skip a player who is on 1 life", "Assist option: humans start each round with a 1-goal shield", "Per-player match stats (hits, goals, KOs, best combo, pick-ups, tricks) for the results screen", "Personal bests per mode (score, round, survival time) shown after the match", "Floating score popups for combos, tricks, pick-ups, KOs; banners for special waves", "Mode / difficulty / ball-type / hazard / pick-up options selectable from the menu (fallback selects if UI has none), synced to online guests"], "Social": ["Aim assist: Off / Low / Medium / High (soft pull toward the nearest living goal inside a cone)", "Magnet mode: Hold or Toggle (toggle releases after a shot)", "Gamepad rumble with per-event patterns (hit, shot, goal against, blast), Off / Low / Full", "Phone haptics (navigator.vibrate) on goals / hits", "Touch joystick: drag thumb stick on the left half moves the paddle and aims while the magnet is held", "Touch buttons overhaul: big 64 px Magnet / Fire / Boost / Bomb with pixel icons and press feedback", "Left-handed touch layout (buttons left, stick right)", "Touch style option: Stick or Follow finger", "Fire input buffer (a Fire pressed 150 ms early still fires as the magnet engages)", "Double-tap a direction to dash (short boost)", "Stick dead-zone setting", "Couch 2P on one keyboard: P2 on arrows (\u2191 magnet, \u2193 fire, R-Shift boost), opposite side", "Couch P2 can use a second controller", "Emotes: 8 pixel icons (keys 1\u20138, on-screen bar), float above that player's paddle", "Emote sound + 1/s rate limit + \"mute others\" option", "Lobby quick chat: 8 preset phrases, no free text", "Quick-chat toasts during the match", "Ready check: guests press READY, host sees n/m, host sees n/m READY on START; one press starts (countdown), press again cancels", "Rematch vote after a match (\"REMATCH\" button, host sees votes)", "3-2-1 start countdown for everyone in the lobby", "Host option: lock lobby (no new joins)", "Host option: kick a player", "Host option: allow spectators", "Spectator join while a match runs (watch live, seated next match)", "Spectator banner + watcher count", "Reconnect to the same seat after a drop (bot fills in meanwhile)", "Host migration: when the host leaves, the lobby moves to the next player automatically", "Graceful host-leave message (instant, not a time-out)", "Ping display (lobby per player, in-match for guests) + signal bars", "Invite link ?join=CODE pre-fills the code and switches to ONLINE + COPY LINK button", "QR code of the invite link drawn on a canvas (inline encoder, no network)"], "Ui": ["Player profile: name, colour, pixel avatar (12 icons)", "XP + player level, XP bar on menu", "Level-up toast + unlock toast", "Unlockable cosmetics: paddle skins (VISUALS SKINS) + avatars + colours by level", "Player titles unlocked by achievements, shown on profile chip", "32 achievements with pixel toasts", "Achievements screen with progress bars and locked hints", "Lifetime stats screen", "Match history (last 10 matches)", "Match results screen: placement, score, rounds, saves, shots, accuracy, damage dealt / taken", "MVP pick + spotlight titles (Sniper, Wall, Survivor\u2026)", "Results graph: score over time per player", "Personal-best flags on results (new best round / score / combo)", "XP breakdown on results (match, rounds, win, daily-first bonus)", "First win of the day bonus XP", "Interactive how-to-play tutorial (steps wait for move / magnet / fire / pulse)", "Game mode + difficulty select UI (reads RULES GAME_MODES)", "Card codex: every card, tier filter, discovered state", "Sound test / jukebox: songs and SFX from AUDIO", "Accessibility: text size (UI + HUD scale)", "Accessibility: high-contrast mode", "Accessibility: colour-blind palette toggle wired to VISUALS", "Accessibility: reduced motion (follows OS setting)", "Accessibility: screen shake off", "Accessibility: hold-to-toggle magnet", "Pause menu: resume / settings / how to play / quit", "Kill-feed / event ticker", "Combo counter (chained saves and goal hits)", "Crisp pixel damage numbers at goals", "PLUS branding in the voxel logo", "What's new / changelog screen listing every feature in plus/features/*.md", "Hub bar on the menu (Profile, Awards, Stats, Codex, Sound, Help, New)", "Low-lives warning on your meter", "Match clock in the HUD (panel drops below the top buttons at large text sizes)", "Reset profile with confirm", "Keyboard focus rings, Esc closes, phone-portrait full-screen sheets for every screen", "Match options disclosure: other agents' menu rows (run, couch, rules, extras) folded into one panel with a summary", "Pause menu: Replay last goal (VFX.replay) and Photo mode (VFX.photo); V / O / R listed in the controls help", "Coins / bans / relics line above your meter (CARDS cardHud)", "Settings: ACCESS tab; #audioOpts placeholder for AUDIO's settings; 44 px close button"], "Visuals": ["Volcano biome: crusted lava sea with glowing seams, basalt spires, smoking cone, rising embers", "Ocean Reef biome: turquoise sea with caustics, sandbars, coral, sail boats, gulls", "Dusk City biome: city blocks far below whose windows light up, moving traffic, a slow blimp", "Moon Base biome: cratered regolith, Earth in the sky, domes with lit windows, a rover", "New biome floors: lava basalt, wet reef sandstone, painted concrete, regolith", "New biomes listed in the arena picker (realm select) with their swatch colour", "Day/night cycle (4 min loop) for atmospheric biomes: sun, sky, ground and city windows follow it", "Weather fronts every ~90 s: rain (Jungle/Reef/City), blizzard (Glacier), sand gusts (Desert), ash fall (Volcano), meteor shower (Space/Moon)", "Soft lightning in jungle rain (one gentle sky brighten, never a strobe; off with reduced motion)", "Hit-stop: 60 ms freeze on goals, 150 ms on knockouts (render only)", "Voxel debris system: cubes with gravity that bounce on the floor and fade", "Goal debris burst in the scored player's colour", "Paddle-hit sparks in the paddle's colour", "Biome-specific wall chips (stone, metal sparks, sand, ice, embers, spray, concrete, dust)", "Bomb blast: debris + scorch decal that fades from the floor", "Ship explosion when a player is knocked out: hull breaks into tumbling voxels + smoke", "Goal strip cracks by lives: 12 segments break off as lives drop", "Goal strip repair animation (segments pop back with a white glint) when lives are restored", "Ball squash & stretch along its velocity, squash on bounces", "Round-clear confetti from surviving ships in their colours", "Victory podium: winner's ship rises on a voxel pillar in the centre with confetti", "Paddle skins registry SKINS.paddle (Classic, Shuttle, Hover, Retro bar, Hauler) for your ship", "Ball skins registry SKINS.ball (Classic, Voxel cube, Gem, Ringed planet, Rough orb)", "Camera modes: Fixed, Follow (leans toward the action), Orbit (gentle cinematic sway; full orbit when spectating)", "Cinematic slow orbit of the arena behind the main menu", "Goal replay: last 4 s recorded client-side; decisive goal auto-replays in slow motion between rounds with letterbox + REPLAY tag", "Manual replay key R (menu / pause / between rounds)", "Photo mode (O): freezes the frame, hides HUD, drag to orbit, wheel to zoom", "Photo filters (F in photo mode): none, warm print, cool, mono, 4-tone handheld", "Save screenshot PNG from photo mode (S)", "Colour-blind-safe player palette (Okabe\u2013Ito)", "Reduced-motion mode honouring prefers-reduced-motion (no shake, no hit-stop, no orbit, lighter weather)", "Screen shake toggle", "Quality presets Low / Medium / High (+ Auto picks Medium on phones): shadows, outlines, particle counts, resolution cap", "Visuals settings group in Settings (keyboard reachable selects, visible focus)", "Boost exhaust: voxel puffs behind ships moving fast", "Reacts to RULES special waves (sw): accent ripple from the bowl + debris spray + gentle shake", "Pick-up spawn sparkle (pu) and claim burst in the claimer's colour (pg)", "Trick-shot gold ripple + confetti (tr), combo sparks above the ship (cb), splitter burst (sp)", "Knockout ripple + extra shake (ko), Last Stand red ripple at the goal (ls)", "Respawn rising sparkle (rsp), King-of-the-Bowl crown shower (crown), podium on match end (mend)", "Replays include the effects of the moment (events are recorded with the frames and re-fired on playback)"]};
+// ===== Item buttons (bomb, freeze, wide, ultimate) + between-round card timer. ITEMS.tick(dt) runs every frame (p5). =====
+const ITEMS=(()=>{
+ const INFO={ult:['ULTIMATE','ult','ult'],bomb:['BOMB','bomb','bomb'],freeze:['FREEZE','freeze','item'],wide:['WIDE','wide','item']};
+ const st=document.createElement('style');st.textContent=`
+#itemBar{position:fixed;left:calc(50% + 214px);bottom:14px;display:flex;gap:6px;z-index:5}
+#itemBar.mid{left:50%;transform:translateX(-50%);bottom:84px}#itemBar.touch{left:50%;transform:translateX(-50%);bottom:160px}
+#itemBar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;height:58px;padding:4px 6px;background:#0d0f18ee;border:1px solid var(--line2);border-radius:2px;font:600 9px Space,monospace;letter-spacing:.1em;color:var(--ink)}
+#itemBar button:hover,#itemBar button:focus-visible{border-color:var(--ink);outline:0}#itemBar button:disabled{opacity:.45}
+#itemBar img{width:24px;height:24px;image-rendering:pixelated}#itemBar kbd{position:absolute;left:-1px;top:-9px;min-width:0;padding:2px 4px;font-size:10px}#itemBar i{position:absolute;right:4px;top:3px;font-style:normal;color:var(--acc)}
+#itemBar button.new{border-color:var(--acc);animation:itNew .5s steps(2) 5}@keyframes itNew{50%{background:#3a2f18}}
+#itemTip{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:10px;padding:8px 14px;background:#0d0f18ee;border:1px solid var(--acc);border-radius:2px;font:600 13px Space,monospace;letter-spacing:.12em;color:var(--ink);pointer-events:none;white-space:nowrap}
+#itemTip img{width:24px;height:24px;image-rendering:pixelated}#itemTip.touch{bottom:228px}
+#draftTimer{height:22px;margin:10px auto 0;max-width:360px;position:relative;background:#ffffff14;border:1px solid var(--line2)}#draftTimer b{position:absolute;inset:0 auto 0 0;background:var(--acc);opacity:.55}#draftTimer span{position:relative;font:600 12px/20px Space,monospace;letter-spacing:.14em;color:var(--ink)}#draftTimer.low b{background:#e0614f;opacity:.8}
+@media(prefers-reduced-motion:reduce){#itemBar button.new{animation:none}}`;document.head.appendChild(st);
+ const bar=document.createElement('div');bar.id='itemBar';bar.hidden=true;document.body.appendChild(bar);
+ const tip=document.createElement('div');tip.id='itemTip';tip.hidden=true;tip.setAttribute('role','status');document.body.appendChild(tip);
+ let sig='',had={},tipT=0,secs=-1;
+ const keyOf=a=>{const b=(CTL.binds()[a]||[]).filter(Boolean),pad=CTL.pad();const c=b.find(x=>(x[0]==='g')===!!pad)||b[0];return c?CTL.label(c):''};
+ const icon=k=>{try{return '<img alt="" src="'+ICONS[k].url(24)+'">'}catch{return ''}};
+ function use(k){if(!playing||paused||room.P[0].lives<=0)return;if(k==='ult')useUlt();else if(k==='bomb')useBomb();else useItem(0,k)}
+ function next(){const k=(room.P[0].inv||[]).find(k=>k!=='bomb');if(k)use(k)} // the "Use item" key
+ bar.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();use(b.dataset.k)});
+ bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)use(b.dataset.k)}); // keyboard activation
+ function items(){const p=room.P[0],o=[],n={};if(!playing||paused||p.lives<=0||p.disabled||Net.spec||room.ph!=='play'||MEV.isGun(room,0))return o;
+  if(p.ult>=1)o.push({k:'ult',n:1});for(const k of p.inv||[])n[k]=(n[k]||0)+1;
+  if(n.bomb||p.m.bomb)o.push({k:'bomb',n:(n.bomb||0)+(p.m.bomb&&!(p.reload>0)?1:0),cd:!n.bomb&&p.reload>0?Math.ceil(p.reload):0});
+  for(const k of ['freeze','wide'])if(n[k])o.push({k,n:n[k]});return o}
+ function tick(dt){
+  const list=items(),touch=isTouch(),s=list.map(x=>x.k+x.n+(x.cd||'')).join()+touch;
+  if(s!==sig){sig=s;const first=list.find(x=>x.k!=='bomb'&&x.k!=='ult')?.k;
+   bar.innerHTML=list.map(x=>{const [n,ic,a]=INFO[x.k],key=touch||a==='item'&&x.k!==first?'':keyOf(a);return '<button type="button" data-k="'+x.k+'"'+(x.cd?' disabled':'')+' class="'+(x.n>(had[x.k]||0)?'new':'')+'" aria-label="Use '+n+'">'+(key?'<kbd>'+esc(key)+'</kbd>':'')+icon(ic)+(x.cd?x.cd+' S':n)+(x.n>1?'<i>×'+x.n+'</i>':'')+'</button>'}).join('');
+   const fresh=list.find(x=>x.n>(had[x.k]||0)&&!x.cd);if(fresh&&room.ph==='play'){const [n,ic,a]=INFO[fresh.k],key=keyOf(a);tip.innerHTML=icon(ic)+'<span>'+n+' READY · '+(touch?'TAP IT':key?'PRESS '+esc(key):'CLICK IT')+'</span>';tip.className=touch?'touch':'';tip.hidden=false;tipT=2.6}
+   if(room.ph==='play'){had={};for(const x of list)had[x.k]=x.n}}
+  bar.hidden=!list.length;bar.className=touch?'touch':innerWidth<960?'mid':'';
+  if(tipT>0&&((tipT-=dt)<=0||!playing||!list.length)){tipT=0;tip.hidden=true}
+  if(!playing)had={};
+  draftTick(dt)}
+ // ---------- card timer: the host (or solo) counts, guests get room.dl in the snapshot; at zero the first card is taken ----------
+ function draftTick(dt){
+  const d=$('draft'),max=+cfg.draftT||0;
+  if(!playing){room.dl=0;return}
+  if(Net.role==='client'){if(d.open&&room.ph!=='inter'){offers=[];d.close();clearInput()}else if(room.dl>0)room.dl=Math.max(.01,room.dl-dt)}
+  else if(room.ph!=='inter'||!room.gate.size||room.timer>.2||!max)room.dl=0;
+  else if(!panel.open){room.dl=room.dl?room.dl-dt:max;
+   if(room.dl<=0){room.dl=-.001-Math.max(0,-room.dl);if(room.gate.has(0)&&d.open)auto();
+    if(room.dl<-.7){for(const s of [...room.gate])if(s){const o=Net.offers?.[s];if(o?.length)grant(room.P[s],o[0]);delete Net.offers[s];room.gate.delete(s)}
+     if(!room.gate.size)room.timer=1.3;if(Net.role==='host'){netDrafts();netMods()}room.dl=0}}}
+  if(Net.role==='client'&&d.open&&room.dl>0&&room.dl<.12)auto();
+  if(!d.open){if(room.dl>0&&room.ph==='inter')hcap('WAITING FOR OTHER PLAYERS · '+Math.ceil(room.dl),W/2,H*.46,UI.acc,'center',12);secs=-1;return}
+  let t=$('draftTimer');if(!t){$('cards').insertAdjacentHTML('beforebegin','<div id="draftTimer" role="timer"><b></b><span></span></div>');t=$('draftTimer')}
+  t.hidden=!(room.dl>0);if(t.hidden)return;
+  const n=Math.ceil(room.dl);t.firstElementChild.style.width=Math.min(100,room.dl/(room.dlm||max||20)*100)+'%';
+  if(n!==secs){secs=n;t.lastElementChild.textContent=n+' S TO PICK';t.classList.toggle('low',n<=5);if(n<=5)sound(n===1?660:440,.06,n===1?660:440,'square',.025)}}
+ function auto(){if(CXB)CXB=false;if(offers.length){note='TIME UP · FIRST CARD TAKEN';until=clock+2;pick(0)}}
+ return {tick,next,use}
+})();
+
+const PLUS_LOG={"Audio": ["Biome songs: a new chiptune song for Jungle, Desert and Glacier (Space keeps \"Orbit\" A/B)", "Biome instrument kits: Space pulse/chip, Jungle marimba + log drum + shaker, Desert oud pluck + doumbek dum/tek + zills, Glacier glass bells + brushes", "Biome reverb rooms: Space long dark hall, Jungle short dense, Desert dry, Glacier long bright", "Biome ambience beds: cosmic hum + radio blips, jungle insects + birds + frogs, desert wind + gusts, glacier whistle wind + ice creaks + tinkles", "New biomes from VISUALS reuse the nearest kit via PALETTES[k].kind (or PALETTES[k].audio override)", "Biome preview: changing the arena in the menu plays the biome's motif and crossfades music + ambience", "Biome wall material layer on top of the metal clunk (wood tok, sandstone thud, ice ring)", "Biome landing sounds (sand puff, ice tink, leafy thud, metal plink)", "Peggle combo ladder: your consecutive paddle hits climb the pentatonic scale, in key with the music", "Streak stems (Killer Instinct): 4+ hits without conceding adds a shaker layer, 8+ adds a harmony line, 12+ opens the filter", "Danger stem: last life adds a soft heartbeat (lub-dub) under the score", "Crowd-density stem: 10+ balls on the field doubles the arpeggio", "Near-miss \"phew\": a ball skims a corner post of your goal -> airy sting + short music filter dip", "Speed whoosh (Lethal League): very fast balls rushing at your goal make a doppler whoosh", "Chiptune announcer: formant-synth voice (no samples) says ROUND n, GO, SUDDEN DEATH, VICTORY, GAME OVER, NICE/GREAT/SUPERB/COMBO", "Announcer ducking: music dips under the voice", "Victory theme (fanfare in the biome kit, ~4 s) and defeat theme (gentle minor cadence)", "Separate volume buses: master, music, effects, interface, voice, ambience (persisted)", "Mono mode (accessibility)", "Low \"thump\" option (haptic-like sub hits on goals, explosions, full shots, big waves)", "Spatial depth: far-side events are quieter and darker, near ones brighter (plus existing stereo pan)", "Bowl pour direction in depth: waves aimed at you sound closer than waves aimed away", "Pause / settings low-pass \"underwater\" music instead of a plain dip", "Interface sounds: soft focus/hover ticks and slider ticks (rate limited, toggle)", "Sound test / jukebox: every song and every sound effect playable from Settings (AUDIO_JUKEBOX, AUDIO_SFX_TEST)", "Audio settings section rendered into Settings (auBuildSettings(el)); UI can place a <div id=\"audioOpts\">", "Sounds for new mechanics of other agents (EVENTS.md), plus a soft in-key fallback blip for any unknown event", "Sudden-death track uses the biome drum kit", "Volcano / Reef / City / Moon (VISUALS biomes): own reverb, ambience (lava rumble+blups+eruptions, surf+gulls, traffic+far horns, thin hum+radio), kit pairing; n", "RULES/CARDS event sounds: sw (swarm/gold rush/boss + voice), pu, pg per pick-up (+voice), tr, cb (+voice), sp, ko (+voice), ls (+voice), rsp, crown, mend, coin,", "Hazard loops: dust devils swirl, gravity wells throb (panned/depth to position)", "Jukebox plays unmuffled inside Settings"], "Cards": ["Coins: a run currency earned every round (base + lives bonus), shown in the draft", "Interest: +1 coin per 5 held at round end (cap 3)", "Reroll the three offers for coins, price rises each reroll in a round", "Banish: remove a card from the run's pool for good (3 per run)", "Skip the draft for +3 coins", "Mini shop between rounds: 2 relics + a heal service, bought with coins", "12 relics (shop only) with run-long passives", "7 cursed cards: big upside with a real downside, appear from round 3", "8 evolutions: own two specific cards and an EVOLVED card can appear", "Set bonuses: 3 cards of one category unlock a bonus (shown 1/3, 2/3 on cards)", "Foil editions: rare card copies that count twice", "Rarity pity: three drafts without a rare guarantees one", "Tip Jar / Bounty Hunter / Midas / Jackpot / Piggy Bank coin cards", "Metronome + Crit Lens: some returns become hot 2-damage balls", "Mitosis: every 10th return splits the ball", "Snowball + Momentum: scaling cards that grow over the run", "Cornered: big paddle and speed at 1 life", "Leech + Spite + Thorn Crown: life-steal and revenge shields", "Bank Shot: your balls gain speed off walls", "Gravity Well + Time Dilation: bend and slow balls in front of your goal", "Featherweight / Juggernaut: held balls slow you less or not at all", "Echo Chamber: big multi-ball shots refund half the cooldown", "Run modifiers (8) picked on the menu: Glass Cannon, High Roller, Legend Rush, Cursed Run, Wide Draft, Iron Wall, Pauper, Daily", "Seeded runs + Daily challenge: same offers and shop for the same seed, seed shown in the draft", "Draft hints: SET n/3 and \"EVOLVES WITH \u2026\" tags, FOIL and CURSED styling", "New pixel card art for COIN, CURSE, EVOLVED, RELIC, MOD categories", "Round-end coin breakdown in the draft header (+round +interest +cards)", "Smart bot drafting: bots favour their sets/evolutions, buy relics, reroll", "Keyboard/controller shortcuts in the draft: R reroll, B banish, S skip, Q/W buy, 4 = fourth card", "Card codex data API CODEX (every card, discovered/picked counts in localStorage) for the UI codex", "Online: rerolls, banish, skip and shop work for guests (host-authoritative, synced via M / dr)"], "Fixes_Events": ["Mouse play is mouse only: no on-screen stick, right-click menu blocked over the game, paddle follows the pointer also while the magnet is held", "Paddle lean cut to a subtle nudge at normal and boost speed", "Balls always wear the colour of the last player who hit, pulsed, caught or shielded them", "Ultimate is a rebound shield around the whole paddle, 2.5x its size, 6 seconds (slider)", "Goal walls break into flat sockets, no more clipping", "About 18% fewer balls in every player count and mode", "Map events: Eruption, Deep Freeze, Comet Shower, Sandstorm, Mafia, Hurricane, Spider Nest, Low Gravity", "Shared event bar filled by everyone's XP, map warning signs, full-width warning, and sliders for event length and rate plus a start-now button"], "Fixes_Round3": ["Online play sends about half the data, and lost packets no longer hold up newer ones, so play is smoother", "The match keeps running when the host switches to another tab", "Card timer between rounds (20 s, slider in settings); at zero the first card is taken", "Item buttons next to your meter: ultimate, bomb, freeze and wide, with their keys and an on-screen prompt when you pick one up", "Ready button for guests in the lobby; the host sees who is ready", "Emotes open with T as a small box and close by themselves", "Rounded corners between players, so balls bounce off a curve", "About 30% fewer balls per wave", "Swarm wave balls are small and take 1/3 of a life", "Space event is now a black hole: it bends balls, slings them out at 3x speed and leaves a cosmic trail", "Moon event is now a meteor shower: comets, plus big rocks that take 1.5 lives", "The mafia cannot use ultimates or items", "Sandstorm hides less of the bowl; Deep Freeze holds a paddle for 2 s instead of 3", "Skipping the cards pays the same coins as the round: 3, 5, 7 ...", "New pulse and ultimate sounds; the ultimate lasts 5 s"], "Fixes_Visual": ["3D pulse: small, fast (0.28 s) voxel shell (floor ring + raised rings) at the event radius; cubes shrink as it spreads. Short dry whump sound; duplicate radial ", "Ultimate: 1.1 s wide shell at event radius + inner ring, floor ripple, soft debris, light shake, no flash. Deep boom + chord + \"ULTIMATE\".", "Ult ready: six cubes orbit the ship while p.ult>=1; chime + voice for the local player.", "Pick-up pictures: shield, wide paddle, hourglass, multiball, snowflake, plus, magnet, coin, bomb", "Inventory: p.inv icons under each paddle.", "Bowl height follows room.c.BOWLZ live (cfg.bowlH in menus).", "Sounds: pulse, ult, use (bomb launch / other), ult ready; Sound test entries added.", "Shared ICONS set (see EVENTS.md)."], "Rules": ["Heavy ball: dark iron, bigger, slower, 2 damage, weak magnet grip, shoves other balls", "Splitter ball: splits into 3 on its first paddle return", "Ghost ball: blinks out of sight on a rhythm and passes through other balls (faint outline when hidden)", "Golden ball: harmless; returning it pays +100, sinking it steals +200", "Slick ball: magnet-immune, has to be played with the paddle", "Zigzag ball: jinks \u00b135\u00b0 every 0.65 s", "Mini ball: small and fast", "Medic ball: returning it heals you 1 life", "Giant ball (boss): huge, slow, 3 damage, nearly magnet-proof", "Boss wave: every 4th round ends with a Giant ball (banner \"BOSS WAVE\")", "Swarm wave: 16 mini balls poured fast (rounds 2, 6, 10\u2026)", "Gold rush: a wave of 5 golden balls (rounds 3, 7, 11\u2026)", "Shield: blocks the next goal", "Wide: paddle +40% for 10 s", "Stasis: balls near your goal slow for 8 s", "Multiball: the ball that grabbed it splits into 3", "Freeze: every rival paddle moves at 45% for 4 s", "Heal: +1 life (+100 points in King mode)", "Magnet+: magnet reach +60 for 10 s", "Bounty: +150 points", "Jungle vines: overgrown patches drag balls down to half speed", "Desert sand traps: sinking pits that slow and swallow-pull balls", "Desert dust devil: a wandering whirlwind that swirls balls sideways", "Glacier ice slides: slick sheets that speed balls up to 130%", "Glacier ice pillars: two solid pillars balls ricochet off with a clank", "Space gravity wells: two orbiting wells that bend ball paths", "Classic: rounds, drafts, last paddle standing", "Survival: endless; bots respawn after 8 s with 3 lives; you play until you fall; timer + best time", "Teams: every other side is a team mate (2v2 / 3v3 / 4v4); last team standing; no points for own goals", "Hot Potato: only ticking balls; the last toucher when it blows loses a life", "King of the Bowl: 3-minute points battle; goals cost points, not lives; the leader wears the crown, scores \u00d72 and draws the waves", "Daily Challenge: date seed picks the biome, 2 twists and every random roll; best daily score saved", "Practice: no bots (all other sides are walls), lives never drop, misses counted, frequent pick-ups", "Four bot levels Easy / Normal / Hard / Nightmare (speed, error, fire rate, reaction delay)", "Hard+ bots read wall bounces (ray-traced prediction, Nightmare reads 2 bounces)", "Bot personalities: Vulture, Brawler, Keeper, Sniper, Trickster (targets, hold times, radial pulses, corner shots)", "Combo multiplier: every 6 returns without conceding adds \u00d71 (max \u00d75) to hit and goal points", "Trick shots: BANK (off a wall), TRICK SHOT (2+ walls), REVENGE (score on whoever last scored on you), MULTI (2 goals in 2 s), KO (+250)", "Last Stand comeback: on your final life (while a rival has 3+) paddle +25% and magnet reach +25", "Bowl mercy: single-ball waves often skip a player who is on 1 life", "Assist option: humans start each round with a 1-goal shield", "Per-player match stats (hits, goals, KOs, best combo, pick-ups, tricks) for the results screen", "Personal bests per mode (score, round, survival time) shown after the match", "Floating score popups for combos, tricks, pick-ups, KOs; banners for special waves", "Mode / difficulty / ball-type / hazard / pick-up options selectable from the menu (fallback selects if UI has none), synced to online guests"], "Social": ["Aim assist: Off / Low / Medium / High (soft pull toward the nearest living goal inside a cone)", "Magnet mode: Hold or Toggle (toggle releases after a shot)", "Gamepad rumble with per-event patterns (hit, shot, goal against, blast), Off / Low / Full", "Phone haptics (navigator.vibrate) on goals / hits", "Touch joystick: drag thumb stick on the left half moves the paddle and aims while the magnet is held", "Touch buttons overhaul: big 64 px Magnet / Fire / Boost / Bomb with pixel icons and press feedback", "Left-handed touch layout (buttons left, stick right)", "Touch style option: Stick or Follow finger", "Fire input buffer (a Fire pressed 150 ms early still fires as the magnet engages)", "Double-tap a direction to dash (short boost)", "Stick dead-zone setting", "Couch 2P on one keyboard: P2 on arrows (\u2191 magnet, \u2193 fire, R-Shift boost), opposite side", "Couch P2 can use a second controller", "Emotes: 8 pixel icons (keys 1\u20138, on-screen bar), float above that player's paddle", "Emote sound + 1/s rate limit + \"mute others\" option", "Lobby quick chat: 8 preset phrases, no free text", "Quick-chat toasts during the match", "Ready check: guests press READY, host sees n/m, host sees n/m READY on START; one press starts (countdown), press again cancels", "Rematch vote after a match (\"REMATCH\" button, host sees votes)", "3-2-1 start countdown for everyone in the lobby", "Host option: lock lobby (no new joins)", "Host option: kick a player", "Host option: allow spectators", "Spectator join while a match runs (watch live, seated next match)", "Spectator banner + watcher count", "Reconnect to the same seat after a drop (bot fills in meanwhile)", "Host migration: when the host leaves, the lobby moves to the next player automatically", "Graceful host-leave message (instant, not a time-out)", "Ping display (lobby per player, in-match for guests) + signal bars", "Invite link ?join=CODE pre-fills the code and switches to ONLINE + COPY LINK button", "QR code of the invite link drawn on a canvas (inline encoder, no network)"], "Ui": ["Player profile: name, colour, pixel avatar (12 icons)", "XP + player level, XP bar on menu", "Level-up toast + unlock toast", "Unlockable cosmetics: paddle skins (VISUALS SKINS) + avatars + colours by level", "Player titles unlocked by achievements, shown on profile chip", "32 achievements with pixel toasts", "Achievements screen with progress bars and locked hints", "Lifetime stats screen", "Match history (last 10 matches)", "Match results screen: placement, score, rounds, saves, shots, accuracy, damage dealt / taken", "MVP pick + spotlight titles (Sniper, Wall, Survivor\u2026)", "Results graph: score over time per player", "Personal-best flags on results (new best round / score / combo)", "XP breakdown on results (match, rounds, win, daily-first bonus)", "First win of the day bonus XP", "Interactive how-to-play tutorial (steps wait for move / magnet / fire / pulse)", "Game mode + difficulty select UI (reads RULES GAME_MODES)", "Card codex: every card, tier filter, discovered state", "Sound test / jukebox: songs and SFX from AUDIO", "Accessibility: text size (UI + HUD scale)", "Accessibility: high-contrast mode", "Accessibility: colour-blind palette toggle wired to VISUALS", "Accessibility: reduced motion (follows OS setting)", "Accessibility: screen shake off", "Accessibility: hold-to-toggle magnet", "Pause menu: resume / settings / how to play / quit", "Kill-feed / event ticker", "Combo counter (chained saves and goal hits)", "Crisp pixel damage numbers at goals", "PLUS branding in the voxel logo", "What's new / changelog screen listing every feature in plus/features/*.md", "Hub bar on the menu (Profile, Awards, Stats, Codex, Sound, Help, New)", "Low-lives warning on your meter", "Match clock in the HUD (panel drops below the top buttons at large text sizes)", "Reset profile with confirm", "Keyboard focus rings, Esc closes, phone-portrait full-screen sheets for every screen", "Match options disclosure: other agents' menu rows (run, couch, rules, extras) folded into one panel with a summary", "Pause menu: Replay last goal (VFX.replay) and Photo mode (VFX.photo); V / O / R listed in the controls help", "Coins / bans / relics line above your meter (CARDS cardHud)", "Settings: ACCESS tab; #audioOpts placeholder for AUDIO's settings; 44 px close button"], "Visuals": ["Volcano biome: crusted lava sea with glowing seams, basalt spires, smoking cone, rising embers", "Ocean Reef biome: turquoise sea with caustics, sandbars, coral, sail boats, gulls", "Dusk City biome: city blocks far below whose windows light up, moving traffic, a slow blimp", "Moon Base biome: cratered regolith, Earth in the sky, domes with lit windows, a rover", "New biome floors: lava basalt, wet reef sandstone, painted concrete, regolith", "New biomes listed in the arena picker (realm select) with their swatch colour", "Day/night cycle (4 min loop) for atmospheric biomes: sun, sky, ground and city windows follow it", "Weather fronts every ~90 s: rain (Jungle/Reef/City), blizzard (Glacier), sand gusts (Desert), ash fall (Volcano), meteor shower (Space/Moon)", "Soft lightning in jungle rain (one gentle sky brighten, never a strobe; off with reduced motion)", "Hit-stop: 60 ms freeze on goals, 150 ms on knockouts (render only)", "Voxel debris system: cubes with gravity that bounce on the floor and fade", "Goal debris burst in the scored player's colour", "Paddle-hit sparks in the paddle's colour", "Biome-specific wall chips (stone, metal sparks, sand, ice, embers, spray, concrete, dust)", "Bomb blast: debris + scorch decal that fades from the floor", "Ship explosion when a player is knocked out: hull breaks into tumbling voxels + smoke", "Goal strip cracks by lives: 12 segments break off as lives drop", "Goal strip repair animation (segments pop back with a white glint) when lives are restored", "Ball squash & stretch along its velocity, squash on bounces", "Round-clear confetti from surviving ships in their colours", "Victory podium: winner's ship rises on a voxel pillar in the centre with confetti", "Paddle skins registry SKINS.paddle (Classic, Shuttle, Hover, Retro bar, Hauler) for your ship", "Ball skins registry SKINS.ball (Classic, Voxel cube, Gem, Ringed planet, Rough orb)", "Camera modes: Fixed, Follow (leans toward the action), Orbit (gentle cinematic sway; full orbit when spectating)", "Cinematic slow orbit of the arena behind the main menu", "Goal replay: last 4 s recorded client-side; decisive goal auto-replays in slow motion between rounds with letterbox + REPLAY tag", "Manual replay key R (menu / pause / between rounds)", "Photo mode (O): freezes the frame, hides HUD, drag to orbit, wheel to zoom", "Photo filters (F in photo mode): none, warm print, cool, mono, 4-tone handheld", "Save screenshot PNG from photo mode (S)", "Colour-blind-safe player palette (Okabe\u2013Ito)", "Reduced-motion mode honouring prefers-reduced-motion (no shake, no hit-stop, no orbit, lighter weather)", "Screen shake toggle", "Quality presets Low / Medium / High (+ Auto picks Medium on phones): shadows, outlines, particle counts, resolution cap", "Visuals settings group in Settings (keyboard reachable selects, visible focus)", "Boost exhaust: voxel puffs behind ships moving fast", "Reacts to RULES special waves (sw): accent ripple from the bowl + debris spray + gentle shake", "Pick-up spawn sparkle (pu) and claim burst in the claimer's colour (pg)", "Trick-shot gold ripple + confetti (tr), combo sparks above the ship (cb), splitter burst (sp)", "Knockout ripple + extra shake (ko), Last Stand red ripple at the goal (ls)", "Respawn rising sparkle (rsp), King-of-the-Bowl crown shower (crown), podium on match end (mend)", "Replays include the effects of the moment (events are recorded with the frames and re-fired on playback)"]};
 // ===== Swarm Arena PLUS — UI layer (UI agent): profile, XP, achievements, stats, results, tutorial, codex, jukebox,
 // accessibility, pause menu, kill feed, combo counter, damage numbers, what's new. Reads room.ev before events() clears it.
 window.PLUS_A11Y=window.PLUS_A11Y||{text:1,hc:0,cb:0,rm:matchMedia('(prefers-reduced-motion: reduce)').matches?1:0,shake:1,toggleMag:0};
@@ -4842,10 +4992,10 @@ const UIP=(()=>{
   if(!playing||!M)return;let ch=false;
   for(const e of room.ev){const [k,x,y,s]=e;
    if(k==='h'){M.saves[s]=(M.saves[s]||0)+1;if(s===0){S.saves++;bump(1);ch=true;M.nums.push({x,y,t:clock,txt:'SAVE',col:UI.ink,small:1});if(tut)tutHit('h')}}
-   else if(k==='g'){const dmg=e[4]||1,last=e[5];M.taken[s]+=dmg;if(last>=0&&last!==s){M.dealt[last]+=dmg;M.lastHit[s]=last}
-    M.nums.push({x,y,t:clock,txt:'-'+dmg,col:last===0&&s!==0?UI.acc:C[s]||UI.ink});
+   else if(k==='g'){const dmg=e[4]||0,part=+e[6]||0,last=e[5],shown=dmg+(part>.4?.5:0)||(part?'1/3':1);M.taken[s]+=dmg;if(last>=0&&last!==s){M.dealt[last]+=dmg;M.lastHit[s]=last}
+    M.nums.push({x,y,t:clock,txt:'-'+shown,col:last===0&&s!==0?UI.acc:C[s]||UI.ink});
     if(s===0){S.taken+=dmg;M.combo=0}else if(last===0){S.dealt+=dmg;bump(2);ch=true}
-    feed(last>=0&&last!==s?who(last)+' <i>hits</i> '+who(s)+' −'+dmg:who(s)+' <i>takes</i> −'+dmg)}
+    feed(last>=0&&last!==s?who(last)+' <i>hits</i> '+who(s)+' −'+shown:who(s)+' <i>takes</i> −'+shown)}
    else if(k==='out'){M.outs.push(x);const by=M.lastHit[x];if(by>=0&&by!==x){M.kos[by]++;if(by===0){S.kos++;ch=true}}feed(who(x)+' <i>is out</i>'+(by>=0&&by!==x?' · '+who(by):''))}
    else if(k==='phoenix'){feed(who(s)+' <i>rises again</i>');if(s===0){S.phoenix++;ch=true}}
    else if(k==='bl'&&s===0){M.shots++;S.shots++;ch=true;if(tut)tutHit('bl')}
@@ -5014,7 +5164,7 @@ const UIP=(()=>{
   '<li>'+pix('fire')+'<div><b>Fire</b><span>'+k('fire')+' while holding fires the balls where you aim. Without the magnet it fires a radial pulse that pushes nearby balls away.</span></div></li>'+
   '<li>'+pix('book')+'<div><b>Upgrade between rounds</b><span>Clear a round, then pick 1 of 3 cards. Rarer cards show up in later rounds.</span></div></li>'+
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
-  '<li>'+pix('star')+'<div><b>Combos</b><span>Chain returns and hits without being scored on to build your combo. A goal against you resets it.</span></div></li>'+'<li>'+pix('star')+'<div><b>Map events</b><span>Every hit, save and goal by anyone fills the shared event bar. When it is full the map strikes back: volcano, comets, sandstorm, deep freeze, hurricane, spider nest, low gravity or the mafia roulette.</span></div></li><li>'+pix('bolt')+'<div><b>Ultimate</b><span>Hits, saves and goals fill the bar over your meter. When it glows press '+k('ult')+' to raise a shield 2.5 times the size of your paddle. For 6 seconds every ball that touches it bounces back. The charge is kept between rounds.</span></div></li>'+'<li>'+pix('fire')+'<div><b>Bomb</b><span>Pick up a bomb, then launch it with '+k('bomb')+'.</span></div></li></ol>'+puLegend()}
+  '<li>'+pix('star')+'<div><b>Combos</b><span>Chain returns and hits without being scored on to build your combo. A goal against you resets it.</span></div></li>'+'<li>'+pix('star')+'<div><b>Map events</b><span>Every hit, save and goal by anyone fills the shared event bar. When it is full the map strikes back: volcano, black hole, sandstorm, deep freeze, hurricane, spider nest, meteor shower or the mafia roulette.</span></div></li><li>'+pix('bolt')+'<div><b>Ultimate</b><span>Hits, saves and goals fill the bar over your meter. When it glows press '+k('ult')+' to raise a shield 2.5 times the size of your paddle. For 5 seconds every ball that touches it bounces back. The charge is kept between rounds.</span></div></li>'+'<li>'+pix('fire')+'<div><b>Items</b><span>Bomb, Freeze and Wide are kept until you use them (3 at most). Launch a bomb with '+k('bomb')+', use the others with '+k('item')+', or click the item buttons next to your meter.</span></div></li></ol>'+puLegend()}
  // ---------- what's new (built from plus/features/*.md at build time) ----------
  function newHTML(){const log=typeof PLUS_LOG!=='undefined'?PLUS_LOG:{};let tot=0;const parts=Object.entries(log).map(([a,l])=>{tot+=l.length;return [a,l]});
   return '<p class="hint">Swarm Arena PLUS · '+tot+' new features</p>'+parts.map(([a,l])=>'<details open><summary>'+ue(a)+' <small>'+l.length+'</small></summary><ul class="log">'+l.map(t=>'<li>'+ue(t)+'</li>').join('')+'</ul></details>').join('')}
@@ -5279,7 +5429,8 @@ function frame(now){
    netHostTick(0);if(Net.role==='host')netPushSnap();room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
   if(!playing&&(room.ph==='over'||room.ph==='lobby'))Engine.startGame(room); // attract mode keeps the bots playing behind the menu
  }
- netHostTick(rdt);UIP.tick();
+ netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);
+ if(document.hidden)return; // host tab in the background: keep the match running, skip the drawing
  now/=1000;
  let portrait=W/H<.9;
  cx=W*(playing||portrait?.5:.683);cy=H*(playing?.485:portrait?.34:.483);rot=playing||room.N===4?0:-.16;
@@ -5341,12 +5492,15 @@ function frame(now){
   hopper();youMeter();mevHud();UIP.draw();
  }
  if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options
- requestAnimationFrame(frame)}
+ }
+// The browser stops animation frames in a hidden tab, which used to freeze everyone when the host switched tabs. A worker clock keeps the host going.
+function loop(t){requestAnimationFrame(loop);frame(t)}
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=()=>{if(document.hidden&&playing&&Net.role)frame(performance.now())}}catch{}
 // music volume slider in the settings panel (audio.js owns musicVolume)
 function syncMusic(){if(typeof musicVolume!=='function'){$('musicRow').hidden=true;return}const v=Math.round(musicVolume()*100);$('musVol').value=v;$('musOut').value=v?v+'%':'off'}
 $('musVol').oninput=e=>{musicVolume(e.target.value/100);syncMusic()};$('tune').addEventListener('click',syncMusic);syncMusic();
 Engine.startGame(room);ensureView();
-requestAnimationFrame(frame)
+requestAnimationFrame(loop)
 </script></html>
 
 

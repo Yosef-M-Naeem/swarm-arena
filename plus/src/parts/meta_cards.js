@@ -59,13 +59,14 @@ const cxRerollCost=p=>(p.m.rr||0)<(p.m.fr||0)?0:1+(p.m.rr||0)-(p.m.fr||0);
 const cxPauper=p=>RUN.mod==='pauper'&&isHuman(p);
 function cxCoin(r,s,n){const p=r.P[s];if(!p||n<=0||cxPauper(p))return;p.m.coin=(p.m.coin||0)+n;r.ev.push(['coin',...cardSpot(p),s,n]);CXdirty=true}
 function cxFx(r,s,kind,x,y){if(x==null)[x,y]=cardSpot(r.P[s]);r.ev.push(['cfx',Math.round(x),Math.round(y),s,kind])}
+const roundCoin=lv=>1+2*Math.max(1,lv); // round 1 pays 3, round 2 pays 5, round 3 pays 7 ...; skipping the draft pays the same again
 function cxRoundEnd(r){
  r.P.forEach((p,s)=>{
   if(p.lives<=0||p.disabled)return;const x=cc(p),cash=[];
   p.m.rr=0;
   if(!cxPauper(p)){
    const cap=3+(p.m.icap||0),it=Math.min(cap,Math.floor((p.m.coin||0)/5))*(has(p,'Midas')?2:1);
-   cash.push(['round',3]);if(x.lostLv!==r.lv)cash.push(['no damage',1]);if(it)cash.push(['interest',it]);
+   cash.push(['round',roundCoin(r.lv)]);if(x.lostLv!==r.lv)cash.push(['no damage',1]);if(it)cash.push(['interest',it]);
    if(has(p,'Midas')){const n=[...p.taken].filter(i=>kindOf(i)==='relic').length;if(n)cash.push(['midas',n])}
    if(has(p,'Abacus')&&p.lives>3)cash.push(['abacus',p.lives-3]);
    if(isHuman(p)&&RUN.mod==='cursed')cash.push(['cursed run',2]);
@@ -153,7 +154,7 @@ function cardAct(s,act,arg){
   const R=cardRng(s,room.lv,99,x.n++),n=drawCard(p,R,CARDS[i][2]>3?1:CARDS[i][2],o);if(n>=0)o[arg]=n;else o.splice(arg,1)}
  else if(act==='buy'){const it=x.shop[arg];if(it==null||x.bought.includes(arg))return false;const c=cxPrice(p,it);
   if((p.m.coin||0)<c||(it<0&&p.lives>=9))return false;p.m.coin-=c;x.bought.push(arg);if(it<0)heal(p,1);else grant(p,it);room.ev.push(['cfx',...cardSpot(p),s,'buy'])}
- else if(act==='skip'){if(!cxPauper(p))p.m.coin=(p.m.coin||0)+3;room.gate.delete(s);if(!room.gate.size)room.timer=1.3;o=null;room.ev.push(['cfx',...cardSpot(p),s,'skip'])}
+ else if(act==='skip'){if(!cxPauper(p))p.m.coin=(p.m.coin||0)+roundCoin(room.lv);room.gate.delete(s);if(!room.gate.size)room.timer=1.3;o=null;room.ev.push(['cfx',...cardSpot(p),s,'skip'])}
  else return false;
  if(s===0)offers=o||[];else if(o)Net.offers[s]=o;else delete Net.offers[s];
  if(Net.role==='host'){netDrafts();netMods()}
@@ -198,7 +199,7 @@ function cxDecor(){
  bar.innerHTML='<span class="coins" title="Coins">'+cxCoinIcon+' '+coin+'</span>'+
   '<button id="cbRe"'+(coin<rc?' disabled':'')+'><kbd>R</kbd>Reroll · '+(rc?rc+'c':'free')+'</button>'+
   '<button id="cbBan"'+(ban<=0?' disabled':'')+' class="'+(CXB?'on':'')+'" aria-pressed="'+CXB+'"><kbd>B</kbd>'+(CXB?'Pick a card to banish':'Banish · '+ban+' left')+'</button>'+
-  '<button id="cbSkip"><kbd>S</kbd>Skip'+(pau?'':' · +3c')+'</button>';
+  '<button id="cbSkip"><kbd>S</kbd>Skip'+(pau?'':' · +'+roundCoin(room.lv)+'c')+'</button>';
  $('cbRe').onclick=()=>cxDo('rr');$('cbBan').onclick=()=>{CXB=!CXB;cxDecor()};$('cbSkip').onclick=()=>cxDo('skip');
  const sh=v.shop||[];
  $('cardShop').innerHTML=sh.length?'<span>SHOP</span>'+sh.map((it,k)=>{const sold=v.bought.includes(k),c=cxPrice(p,it),nm=it<0?'Patch Up':CARDS[it][0],tx=it<0?'Restore 1 life':CARDS[it][1];

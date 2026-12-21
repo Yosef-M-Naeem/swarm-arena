@@ -22,18 +22,18 @@ const SOC=(()=>{
   return '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" style="stroke:none">'+r+'</svg>'};
  const opt={lock:false,spec:true};
  let shown=[],toasts=[],lastEmo=0,lastChat=0,seq=0,hostN=0,emoLog=[],chatLog=[],seenEm=-1,seenCh=-1,lastSocKey='',lastSoc=null,specIds=new Set(),
-  reserve={},kicked=new Set(),toks={},stale=new Set(),cd=null,forceArm=0,lastPg=0,pgT=0,rtt=null,lost=0,botEmoT=0,barOpen=false,migrating=false;
+  reserve={},kicked=new Set(),toks={},stale=new Set(),cd=null,forceArm=0,lastPg=0,pgT=0,rtt=null,lost=0,botEmoT=0,barOpen=false,barT=0,migrating=false;
  let tok='';try{tok=sessionStorage.swarmTok||(sessionStorage.swarmTok=Math.random().toString(36).slice(2,10))}catch{tok=Math.random().toString(36).slice(2,10)}
  const now=()=>performance.now(),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const R=s=>{if(Net.role!=='client'||Net.spec)return s;const N=room.N;return ((s-(Net.seat||0))%N+N)%N};
  // ---------- styles ----------
  const st=document.createElement('style');st.textContent=`
 #socFx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
-#emoBar{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:3;padding:4px;background:#0d0f18cc;border:1px solid var(--line2);border-radius:2px}
+#emoBar{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);display:flex;gap:4px;z-index:6;padding:4px;background:#0d0f18cc;border:1px solid var(--line2);border-radius:2px}
 #emoBar button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:2px;position:relative}
 #emoBar button:hover,#emoBar button:focus-visible{border-color:var(--ink);outline:0}#emoBar svg{width:26px;height:26px}
 #emoBar kbd{position:absolute;left:1px;top:1px;min-width:0;padding:1px 2px;font-size:8px;border:0;background:none;color:var(--mute)}
-#emoBar.touch{top:auto;bottom:110px;transform:none;flex-direction:row;flex-wrap:wrap;width:200px}#emoBar.touch.lefty{right:auto;left:12px}
+#emoBar.touch{left:auto;right:12px;bottom:110px;transform:none;flex-direction:row;flex-wrap:wrap;width:200px}#emoBar.touch.lefty{right:auto;left:12px}
 .socRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #lobby .socBtn,#lobby .chip button{min-width:0!important;height:30px;padding:0 10px!important;font-size:11px!important;letter-spacing:.12em}
 #lobby .socBtn.on{background:var(--ink);color:#0b0c14;border-color:var(--ink)}
@@ -49,17 +49,18 @@ const SOC=(()=>{
 #inpBox .ir{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:12px;color:#cfcbc0;padding:5px 0;border-bottom:1px solid var(--line)}
 #inpBox .ir small{display:block;color:var(--mute);font-size:10px;letter-spacing:.04em}#inpBox .seg button{padding:6px 9px;font-size:11px}#inpBox input[type=range]{width:140px;accent-color:var(--acc)}
 .socField .seg button{padding:6px 10px}
+#go.rdy{background:#9fd98a;color:#0b0c14}
 @media (prefers-reduced-motion:reduce){#emoBar,#lobby .chip{transition:none}}`;document.head.appendChild(st);
  const fx=document.createElement('canvas');fx.id='socFx';document.body.appendChild(fx);const fg=fx.getContext('2d');
  const bar=document.createElement('div');bar.id='emoBar';bar.hidden=true;bar.setAttribute('aria-label','Emotes');
  bar.innerHTML=EMO.map((e,i)=>'<button type="button" data-e="'+i+'" title="'+e[0]+' ('+(i+1)+')" aria-label="Emote '+e[0]+'"><kbd>'+(i+1)+'</kbd>'+iconSVG(i)+'</button>').join('');
- document.body.appendChild(bar);bar.onclick=e=>{const b=e.target.closest('button');if(b){emote(+b.dataset.e);if(isTouch()){barOpen=false;syncBar()}}};
- function syncBar(){const on=playing&&(!!Net.role||isTouch())&&!Net.spec&&(!isTouch()||barOpen);bar.hidden=!on;bar.classList.toggle('touch',isTouch());bar.classList.toggle('lefty',!INP.left)}
+ document.body.appendChild(bar);bar.onclick=e=>{const b=e.target.closest('button');if(b)emote(+b.dataset.e)};
+ function syncBar(){const on=playing&&!Net.spec&&barOpen;if(barOpen&&(!playing||now()-barT>5000))barOpen=false;bar.hidden=!on;bar.classList.toggle('touch',isTouch());bar.classList.toggle('lefty',!INP.left)}
  // ---------- emotes ----------
  function show(seat,i){if(!EMO[i])return;shown=shown.filter(x=>x.seat!==seat);shown.push({seat,i,t:now()});
   if(!muted&&typeof sound==='function')sound(520+i*40,.06,700+i*55,'square',.018)}
  function emote(i){
-  if(!playing||!EMO[i]||now()-lastEmo<800||Net.spec)return;lastEmo=now();show(0,i);
+  if(!playing||!EMO[i]||now()-lastEmo<800||Net.spec)return;lastEmo=now();barOpen=false;syncBar();show(0,i);
   if(Net.role==='client')netSet({emo:[++seq,i]});
   else if(Net.role==='host'){emoLog.push([hostN++,0,i]);emoLog=emoLog.slice(-6);pub()}
   else botReply(i)}
@@ -97,7 +98,7 @@ const SOC=(()=>{
    fg.fillStyle='#0d0f18e0';fg.fillRect(14,y-11,tw,22);fg.fillStyle='#f0b44c';fg.fillRect(14,y-11,2,22);fg.fillStyle='#ece7da';fg.textAlign='left';fg.fillText(x.txt,24,y+1);drew=true});
   fg.globalAlpha=1;
   if(Net.role){const touch=isTouch(),px=touch?14:w-14,py=touch?h*.42-40:h-18;fg.textAlign=touch?'left':'right';
-   let txt=Net.role==='host'?'HOST'+(specIds.size?' · '+specIds.size+' WATCHING':''):rtt!=null?'PING '+Math.round(rtt)+' MS':'PING …';
+   let txt=Net.role==='host'?'HOST'+(specIds.size?' · '+specIds.size+' WATCHING':''):rtt!=null?'PING '+Math.round(rtt)+' MS':'PING …';if(!touch){const k=(CTL.binds().emote||[]).filter(Boolean)[0];if(k)txt='EMOTES '+CTL.label(k)+'  ·  '+txt}
    if(Net.role==='client'&&lost)txt='HOST LOST · RECONNECTING';
    fg.fillStyle='#8a8ea1';fg.fillText(txt,px-(touch?0:22),py);if(Net.role==='client'&&rtt!=null)pxBars(touch?px+fg.measureText(txt).width+8:px-16,py+5,rtt);drew=true}
   if(Net.spec){const txt='SPECTATING · '+(Net.humans[0]||'HOST')+"'S MATCH",y=Math.round(h*.16);fg.textAlign='center';const tw=fg.measureText(txt).width+28;
@@ -190,7 +191,7 @@ const SOC=(()=>{
   if(before!==Net.socView&&!playing&&Net.role==='client')renderLobby()};
  const _startGuestMatch=startGuestMatch;startGuestMatch=function(st){_startGuestMatch(st);netSet({rdy:0});if(Net.spec){for(const p of room.P)p.lives=p.lives||1}};
  const _applySnap=applySnap;applySnap=function(m,E){_applySnap(m,E);if(Net.spec&&m.P[0]){const a=m.P[0],p=room.P[0];p.u=a[0];p.vu=a[1];p.aim=a[7];p.fast=!!a[11]}};
- const _tick=netClientTick;netClientTick=function(dt){if(!Net.spec)return _tick(dt);clock+=dt;room.P[0].fire=false;
+ const _tick=netClientTick;netClientTick=function(dt){if(!Net.spec)return _tick(dt);clock+=dt;room.P[0].fire=false;guestPaddles(dt);
   for(const b of room.balls){if(b.z>0){b.vz=(b.vz||0)-1500*dt;b.z=Math.max(0,b.z+b.vz*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;continue}
    if(b.cap<0&&Math.hypot(b.x,b.y)<A){b.x+=b.vx*dt;b.y+=b.vy*dt}if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);if(b.trail.length>16)b.trail.shift()}};
  const _applyIdentity=applyIdentity;applyIdentity=function(){_applyIdentity();if(Net.spec&&Net.humans[0]&&names[0]!==Net.humans[0]){names[0]=cleanNick(Net.humans[0]);sceneKey='';ensureView()}};
@@ -204,7 +205,7 @@ const SOC=(()=>{
  // ---------- lobby UI ----------
  const _render=renderLobby;
  renderLobby=function(){
-  _render();syncMenu();
+  _render();syncMenu();$('go').classList.remove('rdy');$('go').removeAttribute('aria-pressed');
   const box=$('lobby');if(!onlineMode||!Net.role||!box.firstElementChild)return;
   const host=Net.role==='host',soc=host?socState():(lastSoc||{}),rd=new Set(soc.rd||[]),rt=soc.rt||{},N=room.N;
   const row=box.querySelector('.row');if(row){const l=document.createElement('button');l.id='copyLink';l.className='socBtn';l.textContent='LINK';l.title='Copy an invite link that fills in the code';
@@ -217,18 +218,20 @@ const SOC=(()=>{
   if(renderLobby.qr)h+='<div id="qrBox"><canvas id="qrCv" width="33" height="33" aria-label="QR code of the invite link"></canvas><span>Scan with a phone camera to join lobby <b>'+esc(Net.code)+'</b>.</span></div>';
   const spn=(soc.spn||[]).filter(Boolean);if(spn.length)h+='<div class="watch">WATCHING · '+spn.map(esc).join(', ')+'</div>';
   if(host)h+='<div class="socRow"><button class="socBtn'+(opt.lock?' on':'')+'" data-o="lock" aria-pressed="'+opt.lock+'">'+(opt.lock?'LOCKED':'LOCK LOBBY')+'</button><button class="socBtn'+(opt.spec?' on':'')+'" data-o="spec" aria-pressed="'+opt.spec+'">SPECTATORS '+(opt.spec?'ON':'OFF')+'</button></div>';
-  else{const mine=!!Net.mine.rdy;h+='<div class="socRow">'+(Net.spec?'<span class="watch">YOU ARE WATCHING THIS MATCH</span>':'<button class="socBtn'+(mine?' on':'')+'" id="rdyBtn" aria-pressed="'+mine+'">'+(Net.ep?(mine?'REMATCH ✓':'REMATCH?'):(mine?'READY ✓':'READY'))+'</button>')+
+  else{const mine=!!Net.mine.rdy;h+='<div class="socRow">'+(Net.spec?'<span class="watch">YOU ARE WATCHING THIS MATCH</span>':'<span class="watch">'+(mine?'READY. THE HOST CAN START NOW.':'PRESS THE BIG READY BUTTON WHEN YOU ARE SET.')+'</span>')+
    (soc.op?.lock?'<span class="watch">LOCKED LOBBY</span>':'')+'</div>'}
   h+='<div class="chat" aria-live="polite">'+(chatLog.length?chatLog.slice(-4).map(c=>'<span><b>'+esc(cleanNick(c[1]))+'</b> '+esc(PHRASES[c[2]]||'')+'</span>').join(''):'<span style="color:var(--mute)">Quick chat · tap a phrase</span>')+'</div>';
   h+='<div class="phr">'+PHRASES.map((p,i)=>'<button data-say="'+i+'">'+p+'</button>').join('')+'</div>';
   const ex=document.createElement('div');ex.className='socX';ex.style.cssText='display:flex;flex-direction:column;gap:8px';ex.innerHTML=h;box.appendChild(ex);
   if(renderLobby.qr)drawQR($('qrCv'),inviteURL());
-  if(host&&!cd&&$('go').firstElementChild.textContent.startsWith('START')){const gs=Object.keys(Net.assign),r=gs.filter(id=>Net.socRdy?.[id]).length;if(gs.length)$('go').firstElementChild.textContent=(Net.ep?'REMATCH':'START')+' · '+r+'/'+gs.length+' READY'}
+  if(host&&!cd&&$('go').firstElementChild.textContent.startsWith('START')){const gs=Object.keys(Net.assign),r=gs.filter(id=>Net.socRdy?.[id]).length;if(gs.length)$('go').firstElementChild.textContent=(Net.ep?'REMATCH':'START')+' · '+(r===gs.length?'ALL READY':r+'/'+gs.length+' READY')}
+  if(!host){const g=$('go'),t=g.firstElementChild,mine=!!Net.mine.rdy,sit=!Net.spec&&Net.seat!=null;g.disabled=!sit;g.classList.toggle('rdy',sit&&mine);g.setAttribute('aria-pressed',String(mine));
+   t.textContent=!sit?'WAITING FOR HOST':soc.cd?'STARTING '+soc.cd:mine?'READY ✓ · CANCEL':Net.ep?'READY FOR A REMATCH':'READY UP'}
+  else{const gs=Object.keys(Net.assign);$('go').classList.toggle('rdy',gs.length>0&&gs.every(id=>Net.socRdy?.[id]))}
   if(host&&cd)$('go').firstElementChild.textContent='STARTING · CANCEL'};
  $('netPanel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='copyLink'){const u=inviteURL();navigator.clipboard?.writeText(u).then(()=>{b.textContent='COPIED'},()=>{prompt('Invite link',u)});return}
   if(b.id==='qrBtn'){renderLobby.qr=!renderLobby.qr;renderLobby();return}
-  if(b.id==='rdyBtn'){netSet({rdy:Net.mine.rdy?0:1});renderLobby();sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);return}
   if(b.dataset.say!=null){say(+b.dataset.say);return}
   if(b.dataset.o){opt[b.dataset.o]=!opt[b.dataset.o];pub();renderLobby();return}
   if(b.dataset.kick){const id=b.dataset.kick;if(!id||Net.role!=='host')return;if(toks[id])kicked.add(toks[id]);Net.refuse[id]='The host removed you from this lobby.';delete Net.assign[id];netLobby();setStatus('Player removed.')}});
@@ -306,5 +309,5 @@ const SOC=(()=>{
   syncBar();
   if(Net.role==='client'&&now()-(tick.pg||0)>2000){tick.pg=now();lastPg=Math.round(now()%1e6);pgT=now();netSet({pg:lastPg})}}
  setInterval(()=>{if(Net.role==='client'&&!playing&&now()-(tick.pg||0)>2000){tick.pg=now();lastPg=Math.round(now()%1e6);pgT=now();netSet({pg:lastPg,tok})}if(Net.role==='client'&&Net.mine.tok!==tok)netSet({tok});syncBar()},500);
- return {emote,say,tick,hostGate,toggleBar(){barOpen=!barOpen;syncBar()},ev(e){botEv(e)},qr,relink,derive,get rtt(){return rtt},opt,PHRASES,EMO,specIds}
+ return {emote,say,tick,hostGate,toggleBar(){barOpen=!barOpen;barT=now();syncBar()},ev(e){botEv(e)},qr,relink,derive,get rtt(){return rtt},opt,PHRASES,EMO,specIds}
 })();

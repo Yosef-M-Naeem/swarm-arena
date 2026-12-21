@@ -60,7 +60,8 @@ function frame(now){
    netHostTick(0);if(Net.role==='host')netPushSnap();room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
   if(!playing&&(room.ph==='over'||room.ph==='lobby'))Engine.startGame(room); // attract mode keeps the bots playing behind the menu
  }
- netHostTick(rdt);UIP.tick();
+ netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);
+ if(document.hidden)return; // host tab in the background: keep the match running, skip the drawing
  now/=1000;
  let portrait=W/H<.9;
  cx=W*(playing||portrait?.5:.683);cy=H*(playing?.485:portrait?.34:.483);rot=playing||room.N===4?0:-.16;
@@ -122,10 +123,13 @@ function frame(now){
   hopper();youMeter();mevHud();UIP.draw();
  }
  if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options
- requestAnimationFrame(frame)}
+ }
+// The browser stops animation frames in a hidden tab, which used to freeze everyone when the host switched tabs. A worker clock keeps the host going.
+function loop(t){requestAnimationFrame(loop);frame(t)}
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=()=>{if(document.hidden&&playing&&Net.role)frame(performance.now())}}catch{}
 // music volume slider in the settings panel (audio.js owns musicVolume)
 function syncMusic(){if(typeof musicVolume!=='function'){$('musicRow').hidden=true;return}const v=Math.round(musicVolume()*100);$('musVol').value=v;$('musOut').value=v?v+'%':'off'}
 $('musVol').oninput=e=>{musicVolume(e.target.value/100);syncMusic()};$('tune').addEventListener('click',syncMusic);syncMusic();
 Engine.startGame(room);ensureView();
-requestAnimationFrame(frame)
+requestAnimationFrame(loop)
 </script></html>

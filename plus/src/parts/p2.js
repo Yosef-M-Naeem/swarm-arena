@@ -23,11 +23,11 @@ function selectCount(n,force){
  if(Net.role==='host')netReseat();else if(Net.role)applyIdentity()}
 $('depth').onclick=()=>{deep=!deep;$('depth').textContent=deep?'3D':'2.5D'};
 function fire(){const p=room.P[0];if(Net.role==='client'){if(p.inv?.includes('bomb')||(p.m.bomb&&!(p.reload>0)))Net.bombN++;return}fireFor(0)}
-function useItem(s,kind){if(Net.role==='client'){if(kind==='bomb')fire();return false}return kind==='bomb'?fireFor(s):Engine.useItem(room,s,kind)}
-function ultimate(){const p=room.P[0];if(!(p.ult>=1))return;if(Net.role==='client'){Net.ultN=(Net.ultN||0)+1;return}p.ultQ=true}
+function useItem(s,kind){if(Net.role==='client'){if(kind==='bomb')fire();else if(room.P[0].inv?.includes(kind))Net.itemQ=[(Net.itemQ?.[0]||0)+1,kind];return false}return kind==='bomb'?fireFor(s):Engine.useItem(room,s,kind)}
+function ultimate(){const p=room.P[0];if(!(p.ult>=1))return;if(MEV.isGun(room,0)){note='NO ULTIMATE FOR THE MAFIA';until=clock+1.6;return}if(Net.role==='client'){Net.ultN=(Net.ultN||0)+1;return}p.ultQ=true}
 function fireFor(s){
  const p=room.P[s],c=room.c;if(p.inv?.includes('bomb')&&Engine.useItem(room,s,'bomb')){if(s===0)sound(160,.22,820);return true}
- if(!p.m.bomb||p.reload>0||room.fuse||room.ph!=='play')return false;
+ if(!p.m.bomb||p.reload>0||MEV.isGun(room,s)||room.fuse||room.ph!=='play')return false;
  p.reload=20;const th=p.aim*1.48,[x,y]=Engine.toW(c,s,p.u,450),[dx,dy]=Engine.toW(c,s,Math.sin(th),-Math.cos(th));
  room.balls.push({id:room.nid++,x,y,z:0,vx:dx*610,vy:dy*610,last:s,prev:-1,cap:-1,hot:0,bomb:6});if(s===0)sound(160,.22,820)
 }
@@ -61,11 +61,11 @@ const BALL_TYPES={
  au:{name:'Golden',col:0xe8b83c,em:.4,dmg:0},
  sl:{name:'Slick',col:0x9bd88a,em:.15,nomag:1},
  zz:{name:'Zigzag',col:0xd08ac8,em:.18},
- mi:{name:'Mini',r:6,spd:1.22,col:0xf2efe6,em:.25},
+ mi:{name:'Mini',r:6,spd:1.22,dmg:1/3,col:0xf2efe6,em:.25},
  md:{name:'Medic',col:0x6fd89e,em:.3},
  gi:{name:'Giant',r:28,spd:.62,dmg:3,grip:.12,mass:6,col:0xa84a3c,em:.12},
  // map-event balls (mapev.js)
- fb:{name:'Fireball',r:12,spd:1.05,col:0xf07a30,em:.6},fr:{name:'Frozen',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Bullet',r:7,spd:1.3,col:0xe8c45a,em:.5},mr:{name:'Moon rock',r:14,spd:.62,dmg:2,grip:.6,mass:2,col:0x9a9aa0,em:.06}};
+ fb:{name:'Fireball',r:12,spd:1.05,col:0xf07a30,em:.6},fr:{name:'Frozen',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Bullet',r:7,spd:1.3,col:0xe8c45a,em:.5},mr:{name:'Moon rock',r:17,spd:.7,dmg:1.5,grip:.6,mass:2.4,col:0x9a9aa0,em:.06}};
 const BT_KEYS=Object.keys(BALL_TYPES);
 const PICKUPS={
  sh:{name:'Shield',g:'S',col:'#8fc3d9'},wd:{name:'Wide',g:'W',col:'#f0b44c'},sl:{name:'Stasis',g:'T',col:'#9aa7e8'},mb:{name:'Multiball',g:'M',col:'#7cc6d6'},
@@ -106,12 +106,12 @@ const Engine = (() => {
   const DT = 1 / 240, PT = 8, MAXHOLD = 4, tau = 2 * Math.PI;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const mk = o => { o.PY = o.A - 24; o.cs = []; o.sn = []; for (let s = 0; s < o.N; s++) { const a = s * 2 * Math.PI / o.N; o.cs.push(Math.cos(a)); o.sn.push(Math.sin(a)); }
-    o.L = o.A * Math.tan(Math.PI / o.N); o.G = o.L - 14; // goal mouth spans the whole side, corner posts sit on the vertices
+    o.L = o.A * Math.tan(Math.PI / o.N); o.T = Math.max(38, o.L * .1); o.RF = o.T / Math.tan(Math.PI / o.N); o.G = o.L - o.T; // every corner is a smooth arc (radius RF) that starts where the goal mouth ends
     o.SP = Math.sqrt(o.L / 215); o.PW = 55 * o.SP; return o; };
   const BASE = { A: 520, BR: 10, LIVES: 6, MR: 125, drop: 190, rim: 160, botBase: 318, gap: 0.40,
       base: lv => Math.min(330 + 26 * lv, 640) * cfg.speed, BOWL: 46, BOWLZ: 150,
-      // The centre bowl pushes balls out in waves: 1, 3, 5, 9, then the rest of the round in waves of up to 10.
-      waves: lv => { const w = [1, 3, 5, 9]; let extra = Math.round(.82 * Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2)); while (extra > 0) { const n = Math.min(10, extra); // ~18% fewer balls than before
+      // The centre bowl pushes balls out in waves: 1, 2, 4, 6, then the rest of the round in waves of up to 7.
+      waves: lv => { const w = [1, 2, 4, 6]; let extra = Math.round(.57 * Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2)); while (extra > 0) { const n = Math.min(7, extra);
         w.push(n); extra -= n; } return w; } };
   const CFGS = {}; for (const n of [4, 6, 8]) CFGS[n] = mk({ ...BASE, N: n });
   const toL = (c, s, x, y) => [x * c.cs[s] + y * c.sn[s], -x * c.sn[s] + y * c.cs[s]];
@@ -123,7 +123,7 @@ const Engine = (() => {
     return best;
   }
   const newP = c => ({ m:newMods(),taken:new Set(),picks:0,guard:0,reload:0,aim:0,disabled:false,u: 0, tu: 0, vu: 0, lives: c.LIVES, score: 0, pulse:false, mag: false, pull:false, alt:false, fire:false, fast: false, ch: 0, cd: 0, held:0, name: 'BOT', bt: 0,
-    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, inv:[], st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
+    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, inv:[], chip:0, st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
   function mkRoom(code, N) {
     const c = CFGS[N];
     return { code, N, c, clients: new Set(), seats: Array(N).fill(null), P: Array.from({ length: N }, () => newP(c)),
@@ -164,15 +164,15 @@ const Engine = (() => {
   const hzPos = (r, h) => h.o ? [Math.cos(h.a + h.w * r.gt) * h.o, Math.sin(h.a + h.w * r.gt) * h.o] : [h.x, h.y];
   function setup(r) {
     r.solo=0; r.fuse=0; r.waves = r.c.waves(r.lv); r.wk = r.waves.map(() => 0);
-    if (r.mode === 'potato') { r.waves = Array(Math.round(.82 * (3 + Math.min(r.lv, 5)))).fill(1); r.wk = r.waves.map(() => 'pot'); }
+    if (r.mode === 'potato') { r.waves = Array(Math.round(.57 * (3 + Math.min(r.lv, 5)))).fill(1); r.wk = r.waves.map(() => 'pot'); }
     else if (r.lv >= 2) {
       const ins = (at, n, k) => { at = Math.min(at, r.waves.length); r.waves.splice(at, 0, n); r.wk.splice(at, 0, k); };
-      if (r.lv % 4 === 2) ins(3, 13, 'mi');           // swarm wave
-      if (r.lv % 4 === 3) ins(2, 4, 'au');            // gold rush
+      if (r.lv % 4 === 2) ins(3, 9, 'mi');           // swarm wave
+      if (r.lv % 4 === 3) ins(2, 3, 'au');            // gold rush
       if (r.lv % 4 === 0 || twist(r, 'giants')) ins(99, 1, 'gi'); // boss
     }
     c0BowlZ(r);
-    if (r.lv > 1 && r.rounds) r.P.forEach((p, i) => { if (p.disabled) return; const ml = p.ml || r.c.LIVES; if (p.lives < ml) { const was = p.lives; p.lives = ml; p.rs = 0; p.cb = 0; if (was <= 0) { const [x, y] = toW(r.c, i, 0, r.c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), i]); } } });
+    if (r.lv > 1 && r.rounds) r.P.forEach((p, i) => { if (p.disabled) return; const ml = p.ml || r.c.LIVES; if (p.lives < ml) { const was = p.lives; p.lives = ml; p.chip = 0; p.rs = 0; p.cb = 0; if (was <= 0) { const [x, y] = toW(r.c, i, 0, r.c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), i]); } } });
     r.wi = 0; r.total = r.waves.reduce((a, b) => a + b, 0); r.spawned = 0; r.spT = 2.6; r.pour = null; r.balls = []; r.pu = []; r.puT = 10;
     mkHazards(r); nextAim(r); MEV.reset(r);
     if (r.opt.assist) r.P.forEach((p, i) => { if (r.seats[i] && p.lives > 0) p.guard = Math.max(p.guard, 1); });
@@ -258,6 +258,7 @@ const Engine = (() => {
     if (best === null && per.id === 'keeper') best = 0;
     if (p.ult >= 1 && r.ph === 'play') { const [ox, oy] = toW(c, s, p.u, c.PY); let k = 0; for (const b of r.balls) if (Math.hypot(b.x - ox, b.y - oy) < .5 * c.A) k++; if (k >= 3 || (k >= 1 && p.lives <= 1)) p.ultQ = true; }
     if (p.inv.length && p.inv[0] === 'bomb' && r.ph === 'play' && Math.random() < .004) { const tg = pickTarget(r, s); if (tg >= 0) { const [gx, gy] = toW(c, tg, 0, c.A), [lx, ly] = toL(c, s, gx, gy); p.aim = Math.max(-1, Math.min(1, Math.atan2(lx - p.u, -(ly - c.PY)) / 1.48)); useItem(r, s, 'bomb'); } }
+    else if (p.inv.length && near && Math.random() < .004) useItem(r, s, p.inv[0]);
     p.tu = (best === null ? 0 : best) / (c.G - width(p));
     if (p.mag && p.pulse) { p.alt = p.held < pulseCharge(p); return; } // trickster: release the radial pulse once charged
     if (p.mag && !p.pulse) {
@@ -294,14 +295,12 @@ const Engine = (() => {
   function grab(r, q, b, add) {
     const s = b.last, p = r.P[s], k = q.k; if (!p || p.lives <= 0) return false; p.st.pu++;
     if (k === 'sh') p.guard++;
-    else if (k === 'wd') tmp(p, 'wd', 10, () => p.m.width += .4);
+    else if (k === 'wd' || k === 'fz' || k === 'bm') { if (p.inv.length < 3) p.inv.push({ wd: 'wide', fz: 'freeze', bm: 'bomb' }[k]); else p.score += 50; } // stored: the player decides when
     else if (k === 'sl') tmp(p, 'sl', 8, () => { p.fx.sl0 = p.m.slow; p.m.slow = 1; });
     else if (k === 'mb') split(r, b, add);
-    else if (k === 'fz') r.P.forEach((o, i) => { if (i !== s && !mates(r, i, s) && o.lives > 0) o.fx.fz = 4; });
     else if (k === 'hp') { if (r.mode === 'king') p.score += 100; else p.lives = Math.min(9, p.lives + 1); }
     else if (k === 'mg') tmp(p, 'mg', 10, () => p.m.reach += 60);
     else if (k === 'bn') p.score += 150;
-    else if (k === 'bm') { if (p.inv.length < 3) p.inv.push('bomb'); else p.score += 50; }
     r.ev.push(['pg', Math.round(q.x), Math.round(q.y), s, PU_KEYS.indexOf(k)]); return true;
   }
   function tickFx(p, dt) {
@@ -318,12 +317,14 @@ const Engine = (() => {
     r.ev.push(['ult', Math.round(ox), Math.round(oy), s, Math.round(shieldR(p))]);
   }
   function useItem(r, s, kind) {
-    const p = r.P[s]; if (!p || p.lives <= 0 || r.ph !== 'play' || r.fuse) return false;
+    const p = r.P[s]; if (!p || p.lives <= 0 || r.ph !== 'play' || r.fuse || MEV.isGun(r, s)) return false;
     const i = p.inv.indexOf(kind); if (i < 0) return false;
     if (kind === 'bomb') {
       const th = p.aim * 1.48, [x, y] = toW(r.c, s, p.u, r.c.PY - 70), [dx, dy] = toW(r.c, s, Math.sin(th), -Math.cos(th));
       r.balls.push({ id: r.nid++, x, y, z: 0, vx: dx * 640, vy: dy * 640, last: s, prev: -1, cap: -1, hot: 0, bomb: 5, t: 0, bk: 0 });
     }
+    else if (kind === 'freeze') r.P.forEach((o, i) => { if (i !== s && !mates(r, i, s) && o.lives > 0) o.fx.fz = 4; });
+    else if (kind === 'wide') tmp(p, 'wd', 10, () => p.m.width += .4);
     p.inv.splice(i, 1); r.ev.push(['use', s, kind]); return true;
   }
   function lastStand(r) {
@@ -347,10 +348,10 @@ const Engine = (() => {
         continue; }
       if (!r.seats[s]) botThink(r, s);
       p.reload=Math.max(0,p.reload-dt);const lim = Math.max(1, G - width(p) - 10), tg = Math.max(-1, Math.min(1, p.tu)) * lim;
-      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * dt * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
+      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * dt * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
       const m = MEV.move(r, s, Math.max(-mx, Math.min(mx, tg - p.u)), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt;
       if (!play) { p.mag = p.pulse = p.fire = p.ultQ = false; p.ch = 0; continue; }
-      if (p.ultQ) { p.ultQ = false; if (p.ult >= 1) ultimate(r, s); }
+      if (p.ultQ) { p.ultQ = false; if (p.ult >= 1 && !MEV.isGun(r, s)) ultimate(r, s); }
       if (p.shd > 0) p.shd = Math.max(0, p.shd - dt);
       if (MEV.gun(r, s, dt)) { p.fire = false; continue; }
       if (p.mag && !p.pulse) {          // magnet held: pull balls in, charge the shot, aim
@@ -430,6 +431,7 @@ const Engine = (() => {
       if(b.bolt>0)b.bolt-=dt;
       if(b.surge>0)b.surge-=dt;
       if (b.hot > 0) b.hot -= dt;
+      if (b.cz > 0) b.cz -= dt;
       if (b.seek > 0) { b.seek -= dt; const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx); const want = Math.atan2(b.ty - b.y, b.tx - b.x), da = ((want - ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; }
       b.cap = -1;
       if (!ty.nomag) for (let s = 0; s < N; s++) { // magnets
@@ -479,12 +481,12 @@ const Engine = (() => {
       for (let s = 0; s < N && !b.dead; s++) {
         const p = r.P[s], alive = p.lives > 0;
         let [lx, ly] = toL(c, s, b.x, b.y), [lvx, lvy] = toL(c, s, b.vx, b.vy), ch = false;
-        // Solid corner posts on every vertex
-        if(ly>A-60){
-          const post=Math.sign(lx)*c.L, dx=lx-post,dy=ly-A,dist=Math.hypot(dx,dy);
-          if(dist<br+14 && dist>0){
-            const nx=dx/dist,ny=dy/dist,vn=lvx*nx+lvy*ny;
-            lx+=nx*(br+14-dist);ly+=ny*(br+14-dist);
+        if(ly>A-c.RF && Math.abs(lx)>G){
+          // rounded corner: an arc of radius RF, tangent to both sides; this seat handles the half next to it
+          const sg=Math.sign(lx)||1, dx=lx-sg*G, dy=ly-(A-c.RF), dist=Math.hypot(dx,dy), phi=Math.atan2(dx*sg,dy);
+          if(phi>0 && phi<=Math.PI/N+1e-6 && dist>c.RF-br){
+            const nx=-dx/dist,ny=-dy/dist,vn=lvx*nx+lvy*ny,push=dist-(c.RF-br);
+            lx+=nx*push;ly+=ny*push;
             if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
             ch=true;
           }
@@ -496,13 +498,15 @@ const Engine = (() => {
               let dmg = b.hot > 0 ? (ty.dmg ?? 1) + 1 + (b.xd || 0) : (ty.dmg ?? 1);
               if (b.t === 'au') { if (K) trick(r, sc, 5, 200, wx, wy); dmg = 0; }
               dmg = MEV.goal(r, s, b, dmg, wx, wy);
+              let chip = dmg % 1; if (chip > .01) { dmg = Math.floor(dmg); p.chip = (p.chip || 0) + chip; if (p.chip > .99) { p.chip = Math.max(0, p.chip - 1); if (p.chip < .02) p.chip = 0; dmg++; } } else chip = 0; // parts of a life add up: three mini balls = one life
               let blocked=Math.min(p.guard,dmg);p.guard-=blocked;dmg-=blocked;
-              if (r.mode === 'practice' && r.seats[s]) { if (dmg) r.miss++; dmg = 0; }
+              if (r.mode === 'practice' && r.seats[s]) { if (dmg || chip) r.miss++; dmg = 0; p.chip = 0; }
               if (r.mode === 'king' && dmg) {
                 p.score = Math.max(0, p.score - 100 * dmg); p.cb = 0;
                 if (K) { K.score += 100 * dmg * (sc === r.crown ? 2 : 1) * mult(K); K.st.g++; K.st.gf++; ultGain(K, .08); } p.st.ga++;
                 r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]); b.dead = true; break;
               }
+              if (chip && !dmg && K) K.score += 15;
               if (dmg) { p.lives = Math.max(0, p.lives - dmg); p.cb = 0; p.st.ga++;
                 if (K) { K.score += 50 * dmg * mult(K); K.st.g++; K.st.gf++; ultGain(K, .08);
                   if (b.bk >= 2) trick(r, sc, 1, 100, wx, wy); else if (b.bk >= 1) trick(r, sc, 0, 40, wx, wy);
@@ -510,7 +514,7 @@ const Engine = (() => {
                   if (r.gt - K.lg < 2) trick(r, sc, 3, 75, wx, wy); K.lg = r.gt;
                   p.nem = sc; }
                 if (b.prev >= 0 && b.prev !== s && b.prev !== b.last && r.P[b.prev]) r.P[b.prev].score += 20; }
-              r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]);
+              r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last, +chip.toFixed(2)]);
               if (p.lives <= 0) { if (p.m.phoenix) { p.m.phoenix = 0; p.lives = 2; r.ev.push(['phoenix', wx, wy, s]); } else { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
               b.dead = true; break;
             }
@@ -593,7 +597,7 @@ const RULES_COL={};
 function RULES_LOOK(b){const t=BALL_TYPES[b.t];if(!t)return null;const c=RULES_COL[b.t]??=new THREE.Color(t.col);return [c,t.em??.15,b.t!=='gh'||Engine.ghostVis(room,b),(t.r||10)/10]}
 const RP=[];// floating popups {x,y,t,txt,col,big}
 function rulesPop(x,y,txt,col,big){if(!isFinite(x)||!isFinite(y))return;const k=RP.filter(o=>clock-o.t<.5&&Math.hypot(o.x-x,o.y-y)<160).length;RP.push({x,y,t:clock,txt,col:col||'#ece7da',big,k});if(RP.length>14)RP.shift()}
-const BANNER_SW={mi:['SWARM WAVE','THIRTEEN MINI BALLS','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','A GIANT BALL · 3 DAMAGE','#e0614f']};
+const BANNER_SW={mi:['SWARM WAVE','NINE MINI BALLS · 1/3 DAMAGE EACH','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','A GIANT BALL · 3 DAMAGE','#e0614f']};
 let rulesResult=null;
 function rulesEvents(){
  for(const e of room.ev){const [k,x,y,s]=e;
@@ -711,7 +715,7 @@ function rulesResultText(){
 // ---------- online: compact extra state on top of the snapshot ----------
 function rulesSnap(r){
  return {gt:r1(r.gt||0),kt:r1(r.kt||0),cr:r.crown,wt:r.wt,mi:r.miss,
-  E:MEV.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?r1(p.fx.ice):0]),
+  E:MEV.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?r1(p.fx.ice):0,p.chip?r3(p.chip):0,p.fx.wd>0?r1(p.fx.wd):0]),
   U:r.pu.map(q=>[q.id,PU_KEYS.indexOf(q.k),Math.round(q.x),Math.round(q.y),r1(q.t)]),
   H:r.hz.map(h=>[HZ_KEYS.indexOf(h.k),Math.round(h.x),Math.round(h.y),h.r,h.o||0,r3(h.a||0),h.w||0])}
 }
@@ -719,7 +723,7 @@ function rulesApply(m,my,R){
  const r=room,c=r.c,rot=my*2*Math.PI/r.N;
  r.gt=+m.gt||0;r.kt=+m.kt||0;r.crown=R(m.cr??-1);r.wt=m.wt??-1;r.miss=m.mi||0;
  MEV.unpack(r,m.E,my,R);
- (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=a[15]||0;p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
+ (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=a[15]||0;p.chip=a[16]||0;p.fx.wd=a[17]||0;p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
  r.pu=(m.U||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[2],a[3]);return {id:a[0],k:PU_KEYS[a[1]],x,y,t:a[4]}}).filter(q=>q.k);
  r.hz=(m.H||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]);return {k:HZ_KEYS[a[0]],x,y,r:a[3],o:a[4],a:a[5]-rot,w:a[6]}}).filter(h=>h.k);
 }

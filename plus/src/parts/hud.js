@@ -93,7 +93,7 @@ function hcap(t,x,y,col=UI.mute,align='center',size=10){size*=HUDZ;g.font='600 '
  if(g.letterSpacing!==undefined)g.letterSpacing='1.6px';g.fillText(String(t).toUpperCase(),x,y);if(g.letterSpacing!==undefined)g.letterSpacing='0px'}
 function capW(t,size=10){size*=HUDZ;g.font='600 '+size+'px Space,monospace';return g.measureText(String(t).toUpperCase()).width+String(t).length*1.6}
 function hplate(x,y,w,h,edge=UI.edge,fill=UI.plate){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);g.fillStyle=fill;g.fillRect(x,y,w,h);g.fillStyle=edge;g.fillRect(x,y,w,1);g.fillRect(x,y+h-1,w,1);g.fillRect(x,y,1,h);g.fillRect(x+w-1,y,1,h)}
-function hpips(x,y,n,max,col,sz=5,gap=2,emptyCol=UI.dim){x=Math.round(x);y=Math.round(y);for(let i=0;i<max;i++){g.fillStyle=i<n?col:emptyCol;g.fillRect(x+i*(sz+gap),y,sz,sz)}return max*(sz+gap)-gap}
+function hpips(x,y,n,max,col,sz=5,gap=2,emptyCol=UI.dim){x=Math.round(x);y=Math.round(y);for(let i=0;i<max;i++){const f=Math.max(0,Math.min(1,n-i));if(f<1){g.fillStyle=emptyCol;g.fillRect(x+i*(sz+gap),y,sz,sz)}if(f>0){const hh=Math.max(1,Math.round(sz*f));g.fillStyle=col;g.fillRect(x+i*(sz+gap),y+sz-hh,sz,hh)}}return max*(sz+gap)-gap}
 const hud={wi:-1,spMax:1};
 // Top-centre status panel: round, bowl wave progress, balls still to come, balls in play / sudden death.
 function hopper(){
@@ -142,7 +142,7 @@ function seatLabel(i,x,y){
  const nm=names[i]+(alive?'':' OUT'),tw=pxWidth(nm,s),max=Math.max(room.c.LIVES||6,p.lives),pw=alive?max*6-2:0,w=Math.max(tw,pw)+14,h=alive?(s>1?28:22):(s>1?20:16);
  hplate(x-w/2,y-h/2,w,h,'#ffffff14','#07080ecc');g.fillStyle=col;g.fillRect(Math.round(x-w/2),Math.round(y-h/2),2,Math.round(h));
  ptext(nm,x+1,alive?y-(s>1?5:4):y,s,col,'center',false);
- if(alive){hpips(x+1-pw/2,y+(s>1?5:3),p.lives,max,C[i],4,2,'#ffffff1c');if(p.guard)ptext('+'+p.guard,x+w/2+4,y,s,UI.ink,'left');const u=Math.min(1,p.ult||0);if(u>0){const bx=Math.round(x-w/2+2),by=Math.round(y+h/2-2),bw=Math.round(w-2);g.fillStyle='#ffffff1c';g.fillRect(bx,by,bw,2);g.fillStyle=u>=1?UI.acc:UI.ink;g.fillRect(bx,by,Math.round(bw*u),2)}}
+ if(alive){hpips(x+1-pw/2,y+(s>1?5:3),p.lives-(p.chip||0),max,C[i],4,2,'#ffffff1c');if(p.guard)ptext('+'+p.guard,x+w/2+4,y,s,UI.ink,'left');const u=Math.min(1,p.ult||0);if(u>0){const bx=Math.round(x-w/2+2),by=Math.round(y+h/2-2),bw=Math.round(w-2);g.fillStyle='#ffffff1c';g.fillRect(bx,by,bw,2);g.fillStyle=u>=1?UI.acc:UI.ink;g.fillRect(bx,by,Math.round(bw*u),2)}}
 }
 // Your own meter: lives, held balls (x/5, more = slower), shot charge / cooldown
 function youMeter(){
@@ -154,7 +154,7 @@ function youMeter(){
  const max=Math.max(room.c.LIVES||6,p.lives),col=C[0];
  // lives
  let X=x+12;ptext(last?'LAST LIFE':'YOU',X,y+13*Z,s,last?UI.warn:col,'left',false);
- if(p.lives>0)hpips(X,y+h-15*Z,p.lives,max,col,small?4:5,2,'#ffffff1c');else ptext('OUT',X,y+h-13,s,UI.mute,'left',false);
+ if(p.lives>0)hpips(X,y+h-15*Z,p.lives-(p.chip||0),max,col,small?4:5,2,'#ffffff1c');else ptext('OUT',X,y+h-13,s,UI.mute,'left',false);
  if(p.guard)hcap('+'+p.guard+' shield',X+max*(small?6:7)+4,y+h-12,UI.ink,'left',9);
  // held balls
  const mid=x+w*.44;hcap('HELD '+held+'/'+MAGMAX,mid,y+13*Z,held>=MAGMAX?UI.acc:UI.mute);

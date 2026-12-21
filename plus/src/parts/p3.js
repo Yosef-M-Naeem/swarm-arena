@@ -26,7 +26,7 @@ const P2KEYS=new Set(['k:ArrowLeft','k:ArrowRight','k:ArrowUp','k:ArrowDown','k:
 function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();
  if(!Net.role&&INP.couch){couchSeat=room.N/2;room.seats[couchSeat]={couch:1};room.P[couchSeat].name='P2';names[couchSeat]='P2';t2=0;sceneKey='';ensureView();note='P2: ← → MOVE · ↑ MAGNET · ↓ FIRE';until=clock+4}}
 function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch()}
-$('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'||(onlineMode&&!Net.role))return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
+$('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'){if(!Net.spec&&Net.seat!=null){netSet({rdy:Net.mine.rdy?0:1});sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);renderLobby()}return}if(onlineMode&&!Net.role)return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
 let lastPtr=null,prevAlt=false,magLatch=false,magPrev=false,fireBuf=0,dashT=0,lastTap={l:0,r:0};
 // Keyboard: every key goes through the rebindable action map in controls.js (CTL)
 onkeydown=e=>{if(CTL.capturing)return;if($('draft').open){e.preventDefault();if(!e.repeat&&['1','2','3'].includes(e.key))pick(+e.key-1);return}if(panel.open||e.repeat||e.target.closest?.('input,select'))return;
@@ -119,7 +119,7 @@ const TICON={mag:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d=
  bomb:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M4 4h4v1h1v4H8v1H4V9H3V5h1zM7 2h1v1h1v1H8V3H7z" fill="currentColor" stroke="none"/></svg>',
  emo:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M2 2h8v6H6L4 10V8H2z" fill="currentColor" stroke="none"/><path d="M4 4h1v1H4zM7 4h1v1H7zM4 6h4v1H4z" fill="#0d0f18" stroke="none"/></svg>'};
 (()=>{const m=$('mobile');m.innerHTML='';
- for(const [id,lab] of [['emoT','Emote'],['bomb2','Bomb'],['boost2','Boost'],['pulse','Fire'],['mag','Magnet']]){const b=document.createElement('button');b.id=id;b.type='button';b.setAttribute('aria-label',lab);b.innerHTML=TICON[{emoT:'emo',bomb2:'bomb',boost2:'boost'}[id]||id]+'<span>'+lab+'</span>';m.appendChild(b)}
+ for(const [id,lab] of [['emoT','Emote'],['boost2','Boost'],['pulse','Fire'],['mag','Magnet']]){const b=document.createElement('button');b.id=id;b.type='button';b.setAttribute('aria-label',lab);b.innerHTML=TICON[{emoT:'emo',bomb2:'bomb',boost2:'boost'}[id]||id]+'<span>'+lab+'</span>';m.appendChild(b)}
  const z=document.createElement('div');z.id='tStick';z.hidden=true;z.innerHTML='<i></i><b></b>';document.body.appendChild(z);
  const st=document.createElement('style');st.textContent=`
 #mobile{gap:10px;align-items:flex-end;z-index:4}#mobile button{flex-direction:column;gap:3px;height:68px;min-width:68px;font-size:10px;letter-spacing:.14em;border-width:1px;border-bottom-width:3px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -140,7 +140,6 @@ const TICON={mag:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d=
  const hold=(id,k)=>{const b=$(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true;if(k==='pulse')keys.fireTap=true;if(k==='mag'&&INP.toggle)magLatch=!magLatch;b.classList.add('held');try{b.setPointerCapture(e.pointerId)}catch{}haptic(8)};
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{keys[k]=false;b.classList.remove('held')}};
  hold('mag','mag');hold('pulse','pulse');hold('boost2','boostT');
- $('bomb2').onpointerdown=e=>{e.preventDefault();if(playing&&!paused)fire();haptic(15)};
  $('emoT').onpointerdown=e=>{e.preventDefault();if(typeof SOC!=='undefined')SOC.toggleBar()};
 })();
 function touchLayout(){const on=playing&&isTouch(),m=$('mobile'),z=$('tStick');m.classList.toggle('lefty',!!INP.left);z.classList.toggle('lefty',!!INP.left);
@@ -217,7 +216,7 @@ function events(){
   if(Net.role==='host'&&playing)netEvent(e);
   view?.fx?.(e);
   if(!playing)continue;
-  if(k.startsWith('mev')){mevUiEvent(e);if(k!=='mevb'&&k!=='mevh')x=null}
+  if(k.startsWith('mev')){mevUiEvent(e);if(k!=='mevb'&&k!=='mevh'&&k!=='mevx')x=null}
   feel(k,x,y,s,e);if(typeof SOC!=='undefined')SOC.ev(e);
   if(k==='out'){note=names[x]+' OUT';until=clock+2;sound(120,.4,35);continue}
   if(k==='lv'){note=WAVES[x%4];until=clock+2;banner={t:clock,title:'ROUND '+String(x).padStart(2,'0'),sub:WAVES[x%4]+' WAVE',col:'#71f6ff'};sound(400,.4,880);continue}

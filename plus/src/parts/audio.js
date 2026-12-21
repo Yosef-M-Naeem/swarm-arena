@@ -316,11 +316,20 @@ const AU_PG_SAY={sh:'SHIELD',fz:'FREEZE',mb:'MULTI BALL',bn:'BONUS',hp:'POWER UP
 const EV_SFX={
  // PLUS fixes: 3D pulse (short dry whump that thins with its radius), ultimate blast (deep, wide, calm), item use, ultimate ready
  pulse(x,s,e){if(!auRate('rp',.08))return;const me=s===0,k=me?1:.45,pan=auPanX(x),r=e?.[4]||140,f=auClamp(e?.[5]??.7,.3,1);
-  auVoice({w:'sine',f:150,f2:52,gl:.12,d:.16,v:.11*k*f,must:me});auVoice({w:'noise',a:.004,d:.18,v:.03*k,bp:1800,bp2:400+r,gl:.16,pan,rv:.2});
-  auVoice({w:'tri',f:auMtof(69),f2:auMtof(81),gl:.06,d:.09,v:.03*k,pan,lp:3500})},
+  // snap, deep drop, body, then an airy ring that rolls off
+  auVoice({w:'noise',a:.001,d:.03,v:.075*k,bp:2300,q:.8,pan,must:me});
+  auVoice({w:'sine',f:240,f2:44,gl:.17,a:.002,d:.42,v:.2*k*(.6+.4*f),must:me});auVoice({w:'tri',f:330,f2:82,gl:.13,a:.002,d:.2,v:.085*k,lp:1500,pan,must:me});
+  auVoice({w:'noise',a:.012,d:.4,v:.04*k,bp:900+r*3,bp2:240,gl:.36,q:.9,pan,rv:.4});
+  if(me)[69,76,81].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:.05+j*.035,a:.006,d:.34-j*.05,v:.017*f,pan,rv:.6,ec:.18}))},
  ult(x,s,e){const me=s===0,pan=auPanX(x);auDuck(.3,.5,1.2);SFX.thump(1);
-  auVoice({w:'sine',f:70,f2:30,gl:.9,a:.01,d:1.1,v:.17,must:1});auVoice({w:'noise',a:.05,d:1,v:.05,lp:2600,lp2:180,gl:.9,pan,must:1,rv:.5});
-  [57,64,69,76].forEach((m,j)=>auNote(m,.05+j*.05,.9,me?.026:.014,{w:'tri',rv:.5,ec:.2,pan}));if(me)auSay('ULTIMATE',{at:.4,pitch:96,force:1})},
+  // rise and slam, a warm shield chord that holds for as long as the shield does, then a soft power-down
+  const L=Math.max(1.5,+cfg.ultDur||5),k=me?1:.35;
+  auVoice({w:'noise',a:.16,d:.05,v:.05*k,bp:500,bp2:3800,gl:.2,pan,must:1});auVoice({w:'sine',f:160,f2:34,gl:.5,at:.17,a:.003,d:1,v:.22*k,must:1});auVoice({w:'noise',at:.17,a:.002,d:.7,v:.06*k,lp:3200,lp2:200,gl:.6,pan,must:1,rv:.6});
+  [57,64,69,76,81].forEach((m,j)=>auNote(m,.17+j*.04,.8,.024*k,{w:'tri',rv:.5,ec:.2,pan}));
+  [45,52,57,61].forEach((m,j)=>auVoice({w:j?'tri':'sine',f:auMtof(m),at:.3+j*.05,a:.5,hold:Math.max(.1,L-1.7),d:.8,v:(j?.017:.05)*k,ch:j?6:0,lp:1500,pan,rv:.35,must:1}));
+  for(let t=1,j=0;t<L-.6;t+=.5,j++)auVoice({w:'sine',f:auMtof([81,88,85,93][j%4]),at:t,a:.01,d:.35,v:.011*k,pan,rv:.6,ec:.25,must:1});
+  [76,69,64,57].forEach((m,j)=>auNote(m,L-.4+j*.09,.3,.02*k,{w:'tri',rv:.5,pan}));auVoice({w:'sine',f:190,f2:48,gl:.5,at:L-.4,d:.6,v:.07*k,must:1});
+  if(me)auSay('ULTIMATE',{at:.45,pitch:96,force:1})},
  shb(x,s){if(!auRate('shb',.05))return;const v=s===0?1:.4,pan=auPanX(x);auVoice({w:'metal',d:.12,v:.012*v,hp:4200,pan,rv:.25});auVoice({w:'tri',f:auMtof(76),f2:auMtof(88),gl:.05,d:.08,v:.03*v,pan})},
  // map events: near, warning, start, end, roulette tick, tommy gun, volcano shot, hit, freeze, web
  mevp(){auVoice({w:'sine',f:46,f2:38,gl:1.2,a:.3,d:1.4,v:.1,must:1});auNote(57,.2,.5,.018,{w:'tri',rv:.5})},
@@ -334,6 +343,7 @@ const EV_SFX={
  mevf(x,s){const v=s===0?1:.4,pan=auPanX(x);[93,88,84,79,76].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:j*.045,d:.4,v:.03*v,must:1,rv:.5,pan}));if(s===0)auSay('FROZEN',{at:.2,force:1})},
  mevn(x){auVoice({w:'tri',f:auMtof(57),f2:auMtof(45),gl:.12,d:.14,v:.035,lp:1500,pan:auPanX(x)})},
  mevb(x){const pan=auPanX(x);[64,69,74].forEach((m,j)=>auVoice({w:'p12',f:auMtof(m),at:j*.03,d:.08,v:.02,lp:4000,pan}))},
+ mevx(x,s){if(!auRate('mevx',.06))return;const pan=auPanX(x);auVoice({w:'sine',f:52,f2:240,gl:.16,a:.01,d:.3,v:.13,pan,must:1});auVoice({w:'noise',a:.04,d:.45,v:.035,bp:400,bp2:3600,gl:.3,pan,rv:.5});[81,88].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),f2:auMtof(m+7),gl:.3,at:.06+j*.05,d:.4,v:.014,pan,rv:.6,ec:.3}))},
  mevc(x){auVoice({w:'noise',a:.25,d:.6,v:.022,bp:900,bp2:4200,gl:.7,pan:auPanX(x),rv:.4})},
  use(x,s,e){const me=e?.[1]===0,v=me?1:.4,k=e?.[2];
   if(k==='bomb'){auVoice({w:'p25',f:auMtof(52),f2:auMtof(40),gl:.15,d:.18,v:.05*v,lp:1800,must:me});auVoice({w:'noise',d:.12,v:.02*v,bp:2500,must:me})}

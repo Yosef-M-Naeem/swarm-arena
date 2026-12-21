@@ -61,3 +61,7 @@
 - `MEV` engine API (tick, ball, goal, gun, isGun, move, hold, type, live, is, hidden, blind, force, info, pack, unpack); state in `room.me` {st:'idle'|'warn'|'spin'|'on', bar, t, dur, boss, hp, hpm, webs…}, synced as snapshot field `E`.
 - cfg: `evRate` (0 = off), `evDur`, `ultDur`. `MEV.force(room)` starts the map's event (host/solo).
 - `shb` · shield rebound; `mevw` warning, `mevs` start, `meve` end, `mevf` paddle frozen · handled by `mevUiEvent` and audio.js
+- `mevx` [x,y,seat] · ball slung out by the black hole · debris + ripple in p4, sling sound in audio.js
+- `g` · e[4] whole lives lost (can be 0), e[6] fraction of a life (1/3 or .5); `p.chip` holds the fractions, synced as snapshot X[16]
+- Items: `p.inv` of 'bomb'|'freeze'|'wide' (3 at most), used through `Engine.useItem(room,seat,kind)`; guests send `I:[n,kind]` in their input
+- Net: slow lane {p:patch}, fast lane {n,e,q} (snapshots `s`,`E`, input `i`); see Links.peer in p6.js. Own TURN server goes in `ICE_EXTRA`.
