@@ -1,15 +1,18 @@
 // ===== Input (INPUT+SOCIAL agent): pause/menu buttons, keyboard/mouse/touch/gamepad -> paddle, input feel options, couch 2P, events dispatch =====
 // Input-feel options, saved in localStorage.swarmPlusInput (UI lives in social.js, section "Input feel" under Settings > Controls)
-const INP=(()=>{const d={lock:true,smooth:.6,sens:1,assist:1,toggle:false,rumble:2,dz:.15,dash:true,buffer:true,touch:'stick',left:false,couch:false,muteEmo:false};
+const INP=(()=>{const d={lock:true,smooth:.25,sens:1,assist:1,toggle:false,rumble:2,dz:.15,dash:true,buffer:true,touch:'stick',left:false,couch:false,muteEmo:false};
  let s={};try{s=JSON.parse(localStorage.swarmPlusInput||'{}')}catch{}return Object.assign(d,s)})();
 const saveINP=()=>{try{localStorage.swarmPlusInput=JSON.stringify(INP)}catch{}};
-function clearInput(){keys={};ptrT=null;target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
+function clearInput(){keys={};ptrT=null;magA=null;target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
 const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;if(paused)LOCK.release();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
 $('pause').onclick=pause;$('tune').onclick=()=>{clearInput();panel.showModal()};
 $('cam').onclick=()=>change('angle',[54,72,90,35].find(v=>v>cfg.angle)||35);
 $('audio').onclick=()=>{muted=!muted;updateMute();$('waves').style.display=muted?'none':''};
 $('exitRun').onclick=()=>{if(!paused&&!Net.role)return;paused=false;if(Net.role==='host')netEnd();if(Net.role==='client')netLeave();room.seats=room.seats.map(()=>null);mode(false);selectCount(count);renderLobby();$('go').firstElementChild.textContent='PLAY SWARM'};
-const isTouch=()=>navigator.maxTouchPoints>0||INP.forceTouch;
+// Touch controls show only while a finger is really used. A laptop with a touch screen and a mouse never sees the thumb stick.
+let lastDev=window.matchMedia?.('(pointer:coarse)').matches&&!window.matchMedia?.('(any-pointer:fine)').matches?'touch':'mouse';
+const isTouch=()=>lastDev==='touch'||INP.forceTouch;
+for(const t of ['pointerdown','pointermove'])addEventListener(t,e=>{const k=e.pointerType==='touch'?'touch':e.pointerType==='mouse'?'mouse':null;if(!k||k===lastDev||(k==='mouse'&&t==='pointermove'&&!e.movementX&&!e.movementY))return;lastDev=k;$('mobile').hidden=!playing||!isTouch();touchLayout()},true);
 function mode(on){
  $('exitRun').hidden=true;
  playing=on;$('exitRun').hidden=!(on&&Net.role);$('loadout').hidden=!on;for(let el of document.querySelectorAll('header,main,footer,#fade'))el.hidden=on;
@@ -20,7 +23,7 @@ function mode(on){
 // Couch 2P: the second human sits on the opposite side and plays on the arrow keys (or a second controller)
 let couchSeat=null,t2=0,prevAlt2=false;
 const P2KEYS=new Set(['k:ArrowLeft','k:ArrowRight','k:ArrowUp','k:ArrowDown','k:ShiftRight','k:Enter','k:NumpadEnter']);
-function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;$('pause').innerHTML=pauseIcon;$('go').blur();
+function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();
  if(!Net.role&&INP.couch){couchSeat=room.N/2;room.seats[couchSeat]={couch:1};room.P[couchSeat].name='P2';names[couchSeat]='P2';t2=0;sceneKey='';ensureView();note='P2: ← → MOVE · ↑ MAGNET · ↓ FIRE';until=clock+4}}
 function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch()}
 $('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'||(onlineMode&&!Net.role))return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
@@ -36,7 +39,9 @@ onkeyup=e=>{keys['k:'+e.code]=false};
 onblur=()=>{clearInput();if(playing&&!paused&&!panel.open&&!$('draft').open)pause()};
 cv.oncontextmenu=e=>e.preventDefault();
 // No right-click menu anywhere while a match runs (menus/settings outside a match keep it)
-addEventListener('contextmenu',e=>{if(playing&&!e.target.closest?.('input,textarea,dialog'))e.preventDefault()},true);
+addEventListener('contextmenu',e=>{if((playing||e.target===cv||e.target.id==='stage')&&!e.target.closest?.('input,textarea')){e.preventDefault();e.stopPropagation()}},true);
+// nothing on the page can be selected or dragged by a mouse sweep during a match
+addEventListener('selectstart',e=>{if(playing&&!e.target.closest?.('input,textarea'))e.preventDefault()},true);addEventListener('dragstart',e=>{if(playing)e.preventDefault()},true);
 // ---- Pointer lock (FIXES item 1): during a match the mouse is captured and relative motion drives the paddle.
 // Esc (browser) releases it; in solo that pauses. Clicking the canvas re-locks. Falls back to absolute pointer when unsupported/denied (headless).
 var LOCK={lost:0,byEsc:false,
@@ -44,7 +49,7 @@ var LOCK={lost:0,byEsc:false,
  on:()=>document.pointerLockElement===cv,
  want(){if(playing&&!paused&&this.ok()&&!this.on()&&!panel.open&&!$('draft').open){try{const r=cv.requestPointerLock({unadjustedMovement:true});r?.catch?.(()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}})}catch{}}},
  release(){if(this.on())try{document.exitPointerLock()}catch{}}};
-document.addEventListener('pointerlockchange',()=>{if(LOCK.on()){LOCK.byEsc=false;sm.x=target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));return}
+document.addEventListener('pointerlockchange',()=>{if(LOCK.on()){LOCK.byEsc=false;VC.x=lastPtr?.x??W/2;VC.y=lastPtr?.y??H/2;return}
  LOCK.lost=performance.now();clearInput();
  if(playing&&!paused&&!panel.open&&!$('draft').open){if(!Net.role)pause();else{note='CLICK TO RECAPTURE MOUSE';until=clock+2}LOCK.byEsc=true}});
 document.addEventListener("pointerlockerror",()=>{LOCK.failed=performance.now()});
@@ -84,27 +89,27 @@ function assistAim(s,dt,lvl){
  if(best!=null)p.aim+=(best-p.aim)*Math.min(1,k*dt)
 }
 const holding=()=>INP.toggle?magLatch:!!(keys.mag||CTL.act('mag'));
+// One cursor for both modes. VC = the real pointer, or (mouse locked) a hidden one moved by the same amount. The paddle sits under it.
+var VC={x:0,y:0},magA=null;
 function ptrMove(e){
  if(LOCK.on()){if(!playing||paused||!CTL.pointer())return;
   const mx=e.movementX||0;if(Math.abs(mx)>250)return; // drop warp spikes some browsers emit on lock/re-centre
-  const dx=mx*INP.sens,sp=Math.max(40,view?.span?.()||scale*230);
-  if(holding()){const p=room.P[0];p.aim=Math.max(-1,Math.min(1,p.aim+dx/(sp*.9)));return}
-  target=Math.max(-1,Math.min(1,target+dx*2/sp));return}
- lastPtr={x:e.clientX,y:e.clientY};
- if(!playing||paused||(e.pointerType==='mouse'&&!CTL.pointer()))return;
- if(e.pointerType==='mouse'&&e.target!==cv&&e.target.closest?.('dialog,button,input,select,#mobile'))return;
- if(e.pointerType==='touch'&&INP.touch==='stick')return;
- const u=Math.max(-1,Math.min(1,view?view.mouseU(e.clientX):(e.clientX-cx)/(scale*115)));ptrT=u;
- if(holding()){aimAt(room.P[0],e.clientX,e.clientY);return}
- target=u}
+  VC.x+=mx*INP.sens;const sp=Math.max(40,view?.span?.()||scale*230),mid=view?view.mouseX?.(0)??W/2:cx,k=holding()?1.9:1.03;
+  VC.x=Math.max(mid-sp*k,Math.min(mid+sp*k,VC.x));lastPtr={x:VC.x,y:VC.y}}
+ else{lastPtr={x:e.clientX,y:e.clientY};VC.x=e.clientX;VC.y=e.clientY;
+  if(!playing||paused||(e.pointerType==='mouse'&&!CTL.pointer()))return;
+  if(e.pointerType==='mouse'&&e.target!==cv&&e.target.closest?.('dialog,button,input,select'))return;
+  if(e.pointerType==='touch'&&INP.touch==='stick')return}
+ ptrT=target=Math.max(-1,Math.min(1,view?view.mouseU(VC.x):(VC.x-cx)/(scale*115)));
+ if(e.pointerType==='touch'&&holding())aimAt(room.P[0],e.clientX,e.clientY)}
 var ptrT=null; // last absolute pointer position (paddle units): the paddle returns to it once the magnet lets go, so it never 'sticks' where the catch happened
 cv.onpointermove=e=>{if(e.pointerType!=='mouse')ptrMove(e)};
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse')ptrMove(e)});
 // Mouse buttons are bindable too (m:0 LMB, m:1 middle, m:2 RMB, m:3/m:4 side buttons). Chords only fire pointerdown once, so use mousedown.
-cv.addEventListener('mousedown',e=>{if(CTL.capturing||!playing||paused)return;if(!LOCK.on()&&LOCK.ok()){LOCK.want();if(e.button===0&&performance.now()-LOCK.lost<4000&&LOCK.lost)return}if(e.button===1)e.preventDefault();CTL.press('m:'+e.button,e)});
+cv.addEventListener('mousedown',e=>{if(CTL.capturing||!playing||paused)return;if(!LOCK.on())LOCK.want();e.preventDefault();CTL.press('m:'+e.button,e)});
 addEventListener('mouseup',e=>{keys['m:'+e.button]=false;if(e.button>2&&CTL.bound('m:'+e.button))e.preventDefault()});
 // Wheel nudges the aim while the magnet is held (mouse schemes)
-cv.addEventListener('wheel',e=>{if(!playing||paused||!CTL.pointer())return;e.preventDefault();const p=room.P[0];if(holding())p.aim=Math.max(-1,Math.min(1,p.aim+Math.sign(e.deltaY)*.05))},{passive:false});
+cv.addEventListener('wheel',e=>{if(!playing||paused||!CTL.pointer())return;e.preventDefault();const p=room.P[0];if(holding()&&magA)magA.w+=Math.sign(e.deltaY)*.05},{passive:false});
 cv.onpointerdown=e=>{if(e.pointerType==='touch')cv.onpointermove(e);else if(e.pointerType!=='mouse'){keys[e.button===2?'pulse':'mag']=true;if(e.button===2)keys.fireTap=true}};
 // ---- touch controls: floating thumb stick on one half, big pixel-icon buttons on the other (left-handed layout swaps them) ----
 const stick={on:false,id:null,x0:0,y0:0,x:0,y:0};
@@ -163,16 +168,17 @@ function input(dt){
  // magnet toggle: each press of the magnet button flips it
  const magRaw=P1('mag');if(INP.toggle&&magRaw&&!magPrev)magLatch=!magLatch;magPrev=magRaw;
  const pull=INP.toggle?magLatch:(!!keys.mag||magRaw),stx=stick.on?(Math.abs(stick.x)>.12?stick.x:0):0;
- let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);
+ let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);if(move)ptrT=null; // keys take over until the mouse moves again
  dashT=Math.max(0,dashT-dt);
  p.fast=P1('boost')||!!keys.boostT||dashT>0;
  const lim=Math.max(1,room.c.G-width(p));
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
- if(p.mag&&!p.pulse&&!move)target=p.u/lim; // no drift after letting go while slowed
- else if(!move&&!pull&&ptrT!=null&&CTL.pointer()&&!LOCK.on()&&!stick.on)target=ptrT;
+ if(!move&&ptrT!=null&&!stick.on)target=ptrT; // where the mouse is, the paddle goes: also while the magnet is held
+ else if(p.mag&&!p.pulse&&!move)target=p.u/lim; // no drift after letting go while slowed
  p.tu=(stick.on||move||!CTL.pointer())?(sm.x=target,sm.v=0,target):smoothTarget(dt);
  const alt=!!(keys.pulse||P1('fire')),ptr=CTL.pointer();
- if(pull&&!p.pull&&lastPtr&&ptr&&!stick.on&&!LOCK.on())aimAt(p,lastPtr.x,lastPtr.y); // magnet on: aim snaps to the cursor
+ // Mouse aim: slide the mouse sideways from where you grabbed; the shot leans the same way (wheel fine-tunes)
+ if(pull&&ptr&&lastDev==='mouse'&&lastPtr&&!stick.on){magA??={x:VC.x,w:0};p.aim=Math.max(-1,Math.min(1,(VC.x-magA.x)/(Math.max(60,view?.span?.()||scale*230)*.7)+magA.w))}else magA=null;
  let fireNow=keys.fireTap||(alt&&!prevAlt);keys.fireTap=false;prevAlt=alt;
  // input buffer: a Fire pressed just before the magnet engages still fires
  // input buffer: Fire pressed while the magnet is still cooling down fires as soon as it engages
@@ -184,7 +190,7 @@ function input(dt){
  if(pull&&stick.on&&Math.abs(stick.x)>.12)p.aim=Math.max(-1,Math.min(1,stick.x));
  if(pull)p.aim=Math.max(-1,Math.min(1,p.aim+dt*(p.fast?.52:1.55)*(Number(P1('aimR'))-Number(P1('aimL')))));
  if(pull&&p.mag&&!p.pulse)assistAim(0,dt,INP.assist);
- if(!pull&&!p.mag&&((!lastPtr&&!LOCK.on())||!ptr))p.aim=0;
+ if(!pull&&!p.mag)p.aim=0;
  if(couchSeat!=null)input2(dt);
  if(typeof SOC!=='undefined')SOC.tick(dt);
 }
@@ -211,13 +217,14 @@ function events(){
   if(Net.role==='host'&&playing)netEvent(e);
   view?.fx?.(e);
   if(!playing)continue;
+  if(k.startsWith('mev')){mevUiEvent(e);if(k!=='mevb'&&k!=='mevh')x=null}
   feel(k,x,y,s,e);if(typeof SOC!=='undefined')SOC.ev(e);
   if(k==='out'){note=names[x]+' OUT';until=clock+2;sound(120,.4,35);continue}
   if(k==='lv'){note=WAVES[x%4];until=clock+2;banner={t:clock,title:'ROUND '+String(x).padStart(2,'0'),sub:WAVES[x%4]+' WAVE',col:'#71f6ff'};sound(400,.4,880);continue}
   if(k==='rend'){banner={t:clock,title:'ROUND '+String(x).padStart(2,'0')+' CLEAR',sub:room.P[0].lives>0?'UPGRADE INCOMING':'',col:'#c0ff38'};[523,659,784,1046].forEach((f,i)=>setTimeout(()=>sound(f,.18,f*1.01,'square',.03),i*90));continue}
   if(k==='phoenix'){note=names[s]+' REBORN';until=clock+2;sound(300,.6,1200,'triangle',.06)}
   let col=k==='boom'?'#ff253e':k==='wall'?'#ffffff':C[s]||'#b9edff',big=['bl','boom','g'].includes(k);
-  if(k!=='clack'&&k!=='ld')effects.push({x,y,col,big,t:clock,burst:k==='boom'});
+  if(k!=='clack'&&k!=='ld'&&!k.startsWith('mev'))effects.push({x,y,col,big,t:clock,burst:k==='boom'});
   arcadeImpact(k,x,s,e);
  }
  room.ev=[];

@@ -2,7 +2,7 @@
 // Holding the magnet slows you; every captured ball slows you more, and 5 balls pin you in place.
 const MAGMAX=5,magSlow=(p,n)=>(p.mag&&!p.pulse?.55*Math.max(0,1-n*cardHeavy(p)/MAGMAX):1)*cardSpd(p); // card effects: held-ball weight and move speed
 const $=id=>document.getElementById(id),panel=$('panel'),cfg={},defs={
-angle:['Camera elevation',32,90,1,35,'°'],move:['Paddle speed',120,1100,10,460,''],boost:['Boost speed',300,1700,10,1040,''],speed:['Ball speed',.5,2,.05,.85,'×'],wave:['Wave pace',.3,2,.05,1,'×'],rate:['Launch rate',.2,3,.1,1,'×'],power:['Blast power',.25,2,.05,1.5,'×'],hold:['Full charge',.3,4,.1,1.5,' s'],cool:['Power cooldown',0,10,.5,2,' s'],pulseHold:['Pulse charge',.1,2,.05,.4,' s'],pulsePow:['Pulse power',.25,2.5,.05,1,'×'],pulseRad:['Pulse radius',.5,2,.05,1,'×'],pulseCool:['Pulse cooldown',0,6,.25,1,' s'],kick:['Wall bounce kick',1,1.6,.01,1.33,'×'],rounds:['Rounds',1,15,1,5,''],bowlH:['Bowl height',60,320,5,150,''],pix:['Pixel size',1,6,1,1,' px']};
+angle:['Camera elevation',32,90,1,35,'°'],move:['Paddle speed',120,1100,10,460,''],boost:['Boost speed',300,1700,10,1040,''],speed:['Ball speed',.5,2,.05,.85,'×'],wave:['Wave pace',.3,2,.05,1,'×'],rate:['Launch rate',.2,3,.1,1,'×'],power:['Blast power',.25,2,.05,1.5,'×'],hold:['Full charge',.3,4,.1,1.5,' s'],cool:['Power cooldown',0,10,.5,2,' s'],pulseHold:['Pulse charge',.1,2,.05,.4,' s'],pulsePow:['Pulse power',.25,2.5,.05,1,'×'],pulseRad:['Pulse radius',.5,2,.05,1,'×'],pulseCool:['Pulse cooldown',0,6,.25,1,' s'],kick:['Wall bounce kick',1,1.6,.01,1.33,'×'],rounds:['Rounds',1,15,1,5,''],bowlH:['Bowl height',60,320,5,150,''],ultDur:['Ultimate shield time',2,15,.5,6,' s'],evDur:['Map event length',30,60,5,40,' s'],evRate:['Map event charge speed (0 = off)',0,5,.25,1,'×'],pix:['Pixel size',1,6,1,1,' px']};
 let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}')}catch{}
 function change(k,v){let a=defs[k];$(k).value=v;cfg[k]=+$(k).value;$(k+'Out').value=cfg[k]+a[5];try{localStorage.swarmRetro2=JSON.stringify(cfg)}catch{}}
 for(let [k,[name,min,max,step,v]] of Object.entries(defs)){
@@ -126,6 +126,7 @@ const RUN_MODS=[['none','Standard','No modifier'],...CARDS.filter(c=>c[5]?.k==='
 // Tier odds (common, rare, epic, legendary) by the round just cleared
 const ODDS=[[72,25,3,0],[50,36,12,2],[30,40,24,6],[16,38,36,10],[6,30,44,20],[0,22,46,32],[0,10,42,48]];
 const newMods=()=>({width:0,reach:0,charge:0,speed:0,cool:0,rico:0,pulseR:0,shot:0,bomb:0,seek:0,dmg:0,slow:0,phoenix:0,coin:0,rr:0,fr:0,ban:3,stk:0,px:0,icap:0});
+const shieldR=p=>width(p)*2.5; // ultimate shield radius: 2.5 paddle half-widths
 const padLim=p=>Math.max(1,room.c.G-width(p)-10); // paddle never clips into the corner posts / goal wall
 const width=p=>room.c.PW*Math.max(.4,1+p.m.width+cardWid(p)),reach=p=>width(p)+45+p.m.reach,pulseRange=p=>140*(1+p.m.pulseR)*(cfg.pulseRad||1),charge=p=>cfg.hold*Math.max(.25,1-p.m.charge),pulseCharge=p=>(cfg.pulseHold||.4)*Math.max(.25,1-p.m.charge);
 // Dynamic card effects that both host and guests compute from synced state (lives, taken, m, room.lv)

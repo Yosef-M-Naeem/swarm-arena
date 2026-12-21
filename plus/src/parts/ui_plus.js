@@ -265,7 +265,7 @@ const UIP=(()=>{
   '<li>'+pix('fire')+'<div><b>Fire</b><span>'+k('fire')+' while holding fires the balls where you aim. Without the magnet it fires a radial pulse that pushes nearby balls away.</span></div></li>'+
   '<li>'+pix('book')+'<div><b>Upgrade between rounds</b><span>Clear a round, then pick 1 of 3 cards. Rarer cards show up in later rounds.</span></div></li>'+
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
-  '<li>'+pix('star')+'<div><b>Combos</b><span>Chain returns and hits without being scored on to build your combo. A goal against you resets it.</span></div></li>'+'<li>'+pix('bolt')+'<div><b>Ultimate</b><span>Hits, saves and goals fill the bar over your meter. When it glows press '+k('ult')+' to blast every ball away from you. It is kept between rounds.</span></div></li>'+'<li>'+pix('fire')+'<div><b>Bomb</b><span>Pick up a bomb, then launch it with '+k('bomb')+'.</span></div></li></ol>'+puLegend()}
+  '<li>'+pix('star')+'<div><b>Combos</b><span>Chain returns and hits without being scored on to build your combo. A goal against you resets it.</span></div></li>'+'<li>'+pix('star')+'<div><b>Map events</b><span>Every hit, save and goal by anyone fills the shared event bar. When it is full the map strikes back: volcano, comets, sandstorm, deep freeze, hurricane, spider nest, low gravity or the mafia roulette.</span></div></li><li>'+pix('bolt')+'<div><b>Ultimate</b><span>Hits, saves and goals fill the bar over your meter. When it glows press '+k('ult')+' to raise a shield 2.5 times the size of your paddle. For 6 seconds every ball that touches it bounces back. The charge is kept between rounds.</span></div></li>'+'<li>'+pix('fire')+'<div><b>Bomb</b><span>Pick up a bomb, then launch it with '+k('bomb')+'.</span></div></li></ol>'+puLegend()}
  // ---------- what's new (built from plus/features/*.md at build time) ----------
  function newHTML(){const log=typeof PLUS_LOG!=='undefined'?PLUS_LOG:{};let tot=0;const parts=Object.entries(log).map(([a,l])=>{tot+=l.length;return [a,l]});
   return '<p class="hint">Swarm Arena PLUS · '+tot+' new features</p>'+parts.map(([a,l])=>'<details open><summary>'+ue(a)+' <small>'+l.length+'</small></summary><ul class="log">'+l.map(t=>'<li>'+ue(t)+'</li>').join('')+'</ul></details>').join('')}
@@ -420,6 +420,9 @@ const LOBBY=(()=>{
  (document.querySelector('#moreOpts .moBody')||$('desc'))[document.querySelector('#moreOpts .moBody')?'prepend':'before'](rf);rRender();
  $('rounds')?.addEventListener('input',rRender);
  // ---------- bowl height slider: first in the tuning list with a hint ----------
+ function evBtn(){const el=$('evRate');if(!el||$('evNow'))return;const b=document.createElement('button');b.id='evNow';b.type='button';b.textContent='START THE MAP EVENT NOW';b.style.cssText='display:block;width:100%;min-height:44px;margin:8px 0 14px;border:1px solid var(--line2);color:var(--ink);letter-spacing:.12em';
+  b.onclick=()=>{const ok=playing&&Net.role!=='client'&&MEV.force(room);b.textContent=ok?'STARTING…':Net.role==='client'?'ONLY THE HOST CAN DO THIS':playing?'WAIT FOR THE ROUND OR EVENT':'START A MATCH FIRST';setTimeout(()=>b.textContent='START THE MAP EVENT NOW',1600);if(ok){panel.close();if(paused)pause()}};el.closest('label').after(b)}
+ setTimeout(evBtn,0);
  function placeBowl(){const el=$('bowlH');if(!el)return false;const lab=el.closest('label');if(lab&&!lab.dataset.ui){lab.dataset.ui=1;lab.title='Height of the centre bowl launcher above the arena (higher = longer, slower drops)';$('sliders').prepend(lab)}return true}
  if(!placeBowl())setTimeout(placeBowl,500);
  // ---------- solo lobby overlay ----------

@@ -321,6 +321,20 @@ const EV_SFX={
  ult(x,s,e){const me=s===0,pan=auPanX(x);auDuck(.3,.5,1.2);SFX.thump(1);
   auVoice({w:'sine',f:70,f2:30,gl:.9,a:.01,d:1.1,v:.17,must:1});auVoice({w:'noise',a:.05,d:1,v:.05,lp:2600,lp2:180,gl:.9,pan,must:1,rv:.5});
   [57,64,69,76].forEach((m,j)=>auNote(m,.05+j*.05,.9,me?.026:.014,{w:'tri',rv:.5,ec:.2,pan}));if(me)auSay('ULTIMATE',{at:.4,pitch:96,force:1})},
+ shb(x,s){if(!auRate('shb',.05))return;const v=s===0?1:.4,pan=auPanX(x);auVoice({w:'metal',d:.12,v:.012*v,hp:4200,pan,rv:.25});auVoice({w:'tri',f:auMtof(76),f2:auMtof(88),gl:.05,d:.08,v:.03*v,pan})},
+ // map events: near, warning, start, end, roulette tick, tommy gun, volcano shot, hit, freeze, web
+ mevp(){auVoice({w:'sine',f:46,f2:38,gl:1.2,a:.3,d:1.4,v:.1,must:1});auNote(57,.2,.5,.018,{w:'tri',rv:.5})},
+ mevw(){auDuck(.3,1.2,1.4);[0,.5,1,1.5].forEach((at,j)=>auVoice({w:'p25',f:auMtof(j%2?64:69),at,a:.02,d:.42,v:.034,lp:2200,must:1,rv:.35}));auVoice({w:'sine',f:55,f2:40,gl:2,a:.1,d:2.2,v:.12,must:1});auSay(MEV.info(room).name,{at:1.1,pitch:100,force:1})},
+ mevs(x,s){SFX.thump(1);auVoice({w:'noise',a:.02,d:1,v:.045,lp:2400,lp2:200,gl:.9,must:1,rv:.5});[57,64,69].forEach((m,j)=>auNote(m,j*.06,.6,.025,{w:'p25',lp:2400,rv:.4}));if(room.biome==='City')auSay(s===0?'YOU ARE THE MAFIA':'YOU ARE A COP',{at:.35,force:1})},
+ meve(x,s,e){[e?.[4]?69:64,e?.[4]?76:60,e?.[4]?81:57].forEach((m,j)=>auNote(m,j*.11,.3,.028,{w:'tri',rv:.4,ec:.2}))},
+ mevt(){if(auRate('mevt',.03))auVoice({w:'metal',d:.05,v:.014,hp:3000,must:1})},
+ mevg(x,s){const v=s===0?1:.55,pan=auPanX(x);auVoice({w:'noise',d:.05,v:.07*v,bp:2600,bp2:900,gl:.05,pan,must:1});auVoice({w:'sine',f:170,f2:55,gl:.05,d:.09,v:.11*v,pan,must:1});auVoice({w:'metal',at:.09,d:.05,v:.005*v,hp:6000,pan})},
+ mevv(){auVoice({w:'sine',f:90,f2:36,gl:.35,d:.4,v:.12});auVoice({w:'noise',d:.3,v:.03,lp:900,lp2:200,gl:.3,rv:.3})},
+ mevh(x){const pan=auPanX(x);SFX.thump(.6);auVoice({w:'noise',d:.22,v:.05,bp:1400,bp2:300,gl:.2,pan,must:1});auNote(45,0,.2,.04,{w:'p25',lp:1200,pan})},
+ mevf(x,s){const v=s===0?1:.4,pan=auPanX(x);[93,88,84,79,76].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:j*.045,d:.4,v:.03*v,must:1,rv:.5,pan}));if(s===0)auSay('FROZEN',{at:.2,force:1})},
+ mevn(x){auVoice({w:'tri',f:auMtof(57),f2:auMtof(45),gl:.12,d:.14,v:.035,lp:1500,pan:auPanX(x)})},
+ mevb(x){const pan=auPanX(x);[64,69,74].forEach((m,j)=>auVoice({w:'p12',f:auMtof(m),at:j*.03,d:.08,v:.02,lp:4000,pan}))},
+ mevc(x){auVoice({w:'noise',a:.25,d:.6,v:.022,bp:900,bp2:4200,gl:.7,pan:auPanX(x),rv:.4})},
  use(x,s,e){const me=e?.[1]===0,v=me?1:.4,k=e?.[2];
   if(k==='bomb'){auVoice({w:'p25',f:auMtof(52),f2:auMtof(40),gl:.15,d:.18,v:.05*v,lp:1800,must:me});auVoice({w:'noise',d:.12,v:.02*v,bp:2500,must:me})}
   else{auNote(76,0,.08,.025*v,{w:'p12'});auNote(83,.06,.16,.022*v,{w:'p12',rv:.3})}},
@@ -806,7 +820,7 @@ function auJukebox(id){ // id from AUDIO_JUKEBOX, or null to stop and return to 
  if(auMus.force)auMus.kit=auMus.force.kit;else auMus.kit=auBiomeAu().kit;
  return auMus.force
 }
-const AUDIO_SFX_TEST=[['Pulse',()=>EV_SFX.pulse(0,0,['pulse',0,0,0,140,1])],['Ultimate',()=>EV_SFX.ult(0,0,['ult',0,0,0,300])],['Ultimate ready',()=>{hits.delete('ultR');EV_SFX.ultReady()}],['Bomb launch',()=>EV_SFX.use(0,0,['use',0,'bomb'])],['Boss wave',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('gi'):-1])],['Gold rush',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('au'):-1])],
+const AUDIO_SFX_TEST=[['Pulse',()=>EV_SFX.pulse(0,0,['pulse',0,0,0,140,1])],['Ultimate',()=>EV_SFX.ult(0,0,['ult',0,0,0,300])],['Event warning',()=>EV_SFX.mevw()],['Tommy gun',()=>[0,.12,.24].forEach(t=>setTimeout(()=>EV_SFX.mevg(0,0),t*1000))],['Ultimate ready',()=>{hits.delete('ultR');EV_SFX.ultReady()}],['Bomb launch',()=>EV_SFX.use(0,0,['use',0,'bomb'])],['Boss wave',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('gi'):-1])],['Gold rush',()=>EV_SFX.sw(0,-1,[0,0,0,-1,typeof BT_KEYS!=='undefined'?BT_KEYS.indexOf('au'):-1])],
  ['Pick-up appears',()=>EV_SFX.pu(100)],['Shield pick-up',()=>EV_SFX.pg(0,0,[0,0,0,0,typeof PU_KEYS!=='undefined'?PU_KEYS.indexOf('sh'):0])],['Freeze pick-up',()=>EV_SFX.pg(0,0,[0,0,0,0,typeof PU_KEYS!=='undefined'?PU_KEYS.indexOf('fz'):0])],
  ['Trick shot',()=>EV_SFX.tr(0,0,[0,0,0,0,1])],['Combo x3',()=>EV_SFX.cb(0,0,[0,0,0,0,3])],['Knockout',()=>EV_SFX.ko(0,0)],['Crown',()=>EV_SFX.crown(0,0)],['Coins',()=>EV_SFX.coin(0,0,[0,0,0,0,3])],
  ['Card evolution',()=>EV_SFX.cfx(0,0,[0,0,0,0,'evo'])],['Ice pillar',()=>arcadeImpact('wall',100,-1,['wall',100,0,-1,2])],['Paddle hit',()=>SFX.hit(0,0)],['Wall clunk',()=>SFX.wall(-200,false,1)],['Corner post',()=>SFX.wall(250,true,1.3)],

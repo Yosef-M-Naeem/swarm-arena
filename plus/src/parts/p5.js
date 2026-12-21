@@ -20,7 +20,7 @@ function paintField(){
  g.globalAlpha=1;
  // Aim guide: a thin dotted beam to the goal it will reach, with the first bounce previewed faintly
  let hero=room.P[0];
- if(hero.mag&&!hero.pulse&&hero.lives>0){
+ if((hero.mag&&!hero.pulse||MEV.isGun(room,0))&&hero.lives>0){
   let [x,y]=aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
   for(let seg=0;seg<2;seg++){
    const [u,v,index]=Engine.rayHit(room.c,x,y,dx,dy);
@@ -49,7 +49,7 @@ function frame(now){
   while(acc>=Engine.DT){Engine.step(room);acc-=Engine.DT;clock+=Engine.DT;
    for(let b of room.balls)if(!b.z){
     b.trail??=[];if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);
-    if(b.trail.length>16)b.trail.shift()
+    if(b.trail.length>MEV.trail(b))b.trail.shift()
    }
    if(room.ph==='over'||(playing&&room.ph==='inter'&&room.gate.has(0)&&room.timer<=.2))break}
   UIP.ev();events();
@@ -119,7 +119,7 @@ function frame(now){
    if(sub)hcap(sub,W/2,y+s*7/2+18,clear?UI.acc:UI.mute,'center',11);g.globalAlpha=1}}
   let p=room.P[0];
   $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  F bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
-  hopper();youMeter();UIP.draw();
+  hopper();youMeter();mevHud();UIP.draw();
  }
  if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options
  requestAnimationFrame(frame)}

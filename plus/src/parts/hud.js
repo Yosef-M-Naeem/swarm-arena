@@ -118,7 +118,7 @@ function hopper(){
  // keep clear of the top-right buttons (bigger text sizes): drop below them when the panel would overlap
  const nk=W+'x'+H+'x'+HUDZ;if(hud.nk!==nk){hud.nk=nk;const r=document.querySelector('nav')?.getBoundingClientRect();hud.nav=r&&r.width?r:null}
  if(!mobile&&hud.nav&&x+total>hud.nav.left-8)y0=Math.round(hud.nav.bottom+8);
- hplate(x,y0,total,h,hot?UI.warn+'99':UI.edge);
+ hud.btm=y0+h;hplate(x,y0,total,h,hot?UI.warn+'99':UI.edge);
  cols.forEach((c,i)=>{
   const cx2=x+pad+c.w/2;
   if(i){g.fillStyle=UI.edge;g.fillRect(Math.round(x),y0+8,1,h-16)}

@@ -57,3 +57,7 @@
 - Consumed: `pulse` (3D voxel shell + sound), `ult` (wide calm shell, ripple, low boom, "ULTIMATE"), `use` ([k,seat,kind]; small burst + sound), `bl` with e[5]==='r' is silent (pulse sound plays). Ult-ready: orbiting cubes on any ship with p.ult>=1; chime + "ULTIMATE READY" for you (`EV_SFX.ultReady`).
 - Bowl hover height read every frame from `room.c.BOWLZ` (in menus: `cfg.bowlH` for a live preview).
 - UI: `UIP.puLegend()` → HTML legend of PICKUPS with VISUAL icons; `LOBBY.open()` solo lobby, `LOBBY.rounds(n)` sets cfg.rounds. Solo PLAY is intercepted (capture listener on #go) to show the lobby first.
+## MAP EVENTS (mapev.js)
+- `MEV` engine API (tick, ball, goal, gun, isGun, move, hold, type, live, is, hidden, blind, force, info, pack, unpack); state in `room.me` {st:'idle'|'warn'|'spin'|'on', bar, t, dur, boss, hp, hpm, webs…}, synced as snapshot field `E`.
+- cfg: `evRate` (0 = off), `evDur`, `ultDur`. `MEV.force(room)` starts the map's event (host/solo).
+- `shb` · shield rebound; `mevw` warning, `mevs` start, `meve` end, `mevf` paddle frozen · handled by `mevUiEvent` and audio.js

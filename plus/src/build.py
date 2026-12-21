@@ -51,7 +51,7 @@ for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)
 css=r"""
 *{box-sizing:border-box;touch-action:none}
 :root{--bg:#07080e;--panel:#0d0f18ee;--line:#ffffff17;--line2:#ffffff30;--ink:#ece7da;--mute:#8a8ea1;--acc:#f0b44c;--cool:#8fc3d9;--lime:#f0b44c}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 Space,ui-monospace,monospace;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 Space,ui-monospace,monospace;overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}input,textarea{user-select:text;-webkit-user-select:text}
 canvas{position:fixed;inset:0;width:100%;height:100%}#stage{image-rendering:pixelated}
 button{cursor:pointer;color:inherit;font:inherit;border:0;background:none;padding:0}[hidden]{display:none!important}
 svg{width:18px;height:18px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter}
@@ -298,7 +298,7 @@ paint=ln(463,501).replace("line(-170,520,170,520,c,5);neon(-164,558,164,558,c,4)
 hud=ln(503,593)
 theme=ln(594,596).replace("cache=''});","cache='';ensureView()});")
 lic='\n'.join(L[1050:])
-js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),g1,P('audio.js'),P('p3.js'),P('controls.js'),P('hud.js'),P('p4.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('p5.js')])
+js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('mapev.js'),g1,P('audio.js'),P('p3.js'),P('controls.js'),P('hud.js'),P('p4.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('p5.js')])
 out=head+'\n'+three+'\n'+js+'\n'+lic
 open('Swarm_Arena.html','w',encoding='utf-8').write(out)
 open('check.js','w').write(js.replace('</script><script>','').replace('</script></html>',''))
