@@ -4182,6 +4182,9 @@ const SOC=(()=>{
  const seg=(k,vals,lab,sub)=>'<div class="ir"><span>'+lab+(sub?'<small>'+sub+'</small>':'')+'</span><div class="seg" data-k="'+k+'">'+vals.map(([v,t])=>'<button data-v="'+JSON.stringify(v).replace(/"/g,'&quot;')+'" class="'+(INP[k]===v?'on':'')+'">'+t+'</button>').join('')+'</div></div>';
  function inpHTML(){return '<h3>INPUT FEEL</h3>'+
   seg('assist',[[0,'OFF'],[1,'LOW'],[2,'MED'],[3,'HIGH']],'Aim assist','Gently pulls the aim toward the nearest goal')+
+  seg('lock',[[false,'OFF'],[true,'ON']],'Mouse lock','Lock the cursor in matches, Esc releases')+
+  '<div class="ir"><span>Mouse smoothing<small>0 = raw, higher = softer</small></span><span><input type="range" id="inpSm" data-k="smooth" data-m="100" min="0" max="95" step="5" value="'+Math.round(INP.smooth*100)+'" aria-label="Mouse smoothing"> <output>'+Math.round(INP.smooth*100)+'%</output></span></div>'+
+  '<div class="ir"><span>Locked mouse speed<small>Paddle speed while the mouse is locked</small></span><span><input type="range" id="inpSe" data-k="sens" data-m="100" min="30" max="300" step="10" value="'+Math.round(INP.sens*100)+'" aria-label="Locked mouse speed"> <output>'+Math.round(INP.sens*100)+'%</output></span></div>'+
   seg('toggle',[[false,'HOLD'],[true,'TOGGLE']],'Magnet button','Toggle: press once to pull, again to let go')+
   seg('rumble',[[0,'OFF'],[1,'LOW'],[2,'FULL']],'Rumble / vibration','Controller rumble and phone vibration')+
   '<div class="ir"><span>Stick dead zone<small>Ignore small stick drift</small></span><span><input type="range" id="inpDz" min="5" max="40" step="1" value="'+Math.round(INP.dz*100)+'" aria-label="Stick dead zone"> <output id="inpDzO">'+Math.round(INP.dz*100)+'%</output></span></div>'+
@@ -4194,7 +4197,7 @@ const SOC=(()=>{
  new MutationObserver(ensure).observe(pane,{childList:true});ensure();
  pane.addEventListener('click',e=>{const b=e.target.closest('#inpBox .seg button');if(!b)return;const k=b.parentNode.dataset.k;INP[k]=JSON.parse(b.dataset.v);saveINP();
   if(k==='toggle')magLatch=false;touchLayout();syncBar();$('inpBox').innerHTML=inpHTML()});
- pane.addEventListener('input',e=>{if(e.target.id!=='inpDz')return;INP.dz=e.target.value/100;saveINP();$('inpDzO').value=e.target.value+'%'});
+ pane.addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&t.dataset.m){INP[t.dataset.k]=t.value/t.dataset.m;saveINP();t.nextElementSibling.value=t.value+'%';return}if(t.id!=='inpDz')return;INP.dz=e.target.value/100;saveINP();$('inpDzO').value=e.target.value+'%'});
  // ---------- per-frame (from input) ----------
  function tick(){
   syncBar();
@@ -4591,6 +4594,8 @@ const UIP=(()=>{
   const win=room.win??-1,ord=[...order].sort((a,b)=>room.P[b].score-room.P[a].score);
   return '<h3>Match stats</h3><div class="tblWrap"><table class="ptab stab"><thead><tr><th>Player</th><th title="Knockouts">Kills</th><th title="Goals scored on others">Goals</th><th title="Goals conceded">Conceded</th><th>Power-ups</th><th>Hits</th><th>Saves</th><th>Score</th></tr></thead><tbody>'+
    ord.map(i=>{const o=st(i),cn=charName(i);return '<tr'+(i===0?' class="me"':'')+'><td><i style="background:'+C[i]+'"></i>'+(i===win?pix('crown','win')+' ':'')+ue(names[i])+(cn?'<small> · '+ue(cn)+'</small>':'')+'</td><td>'+v(o,'ko')+'</td><td>'+v(o,'gf','g')+'</td><td>'+v(o,'ga')+'</td><td>'+v(o,'pu')+'</td><td>'+v(o,'hits','h')+'</td><td>'+v(o,'saves','sv')+'</td><td><b>'+room.P[i].score+'</b></td></tr>'}).join('')+'</tbody></table></div>'+
+   (()=>{const A=[['ko','Slayer','Most kills'],['gf','Sniper','Most goals'],['saves','Wall','Most saves'],['pu','Collector','Most power-ups'],['hits','Busy hands','Most hits']];
+    return '<div class="awards">'+A.map(([k,t,d])=>{let b=-1,bv=0;for(const i of order){const x=v(st(i),k);if(x>bv){bv=x;b=i}}return b<0?'':'<span class="aw" title="'+d+'" style="--pc:'+C[b]+'"><small>'+t+'</small><b>'+ue(names[b])+'</b> '+bv+'</span>'}).join('')+'</div>'})()+
    (win>=0?'<p class="pb">'+pix('trophy')+' Winner: <b style="color:'+C[win]+'">'+ue(names[win])+'</b> · '+room.P[win].score+' points'+((room.rounds||cfg.rounds)?' after '+Math.min(room.lv,room.rounds||cfg.rounds)+' rounds':'')+'</p>':'')}
  // power-up legend (help + pause): VISUALS' ICONS[kind] when present, else a coloured letter tile
  function puIcon(k,d){try{if(typeof iconDraw==='function'){const c=document.createElement('canvas');c.width=c.height=32;if(iconDraw(k,c.getContext('2d'),16,16,4,1)!==false)return '<img alt="" src="'+c.toDataURL()+'">'}}catch{}try{const I=window.ICONS||(typeof ICONS_PU!=='undefined'?ICONS_PU:null),ic=I&&I[k];
@@ -4910,6 +4915,8 @@ const LOBBY=(()=>{
   new MutationObserver(()=>{if(!pm.hidden)box.innerHTML=UIP.puLegend()}).observe(pm,{attributes:true,attributeFilter:['hidden']})}
  return {open:()=>{dlg.hidden=false;soloRender()},get col(){return curMap()},rounds:setR}
 })();
+
+(()=>{const st=document.createElement('style');st.textContent='.awards{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.awards .aw{border:2px solid var(--pc);padding:4px 8px;font-size:12px}.awards .aw small{display:block;opacity:.7;font-size:10px;letter-spacing:.08em;text-transform:uppercase}#lobby .swatches{display:flex!important;grid-template-columns:none!important}#lobby .swatches>button{max-width:44px!important;max-height:44px!important;aspect-ratio:1}';document.head.appendChild(st)})();
 
 
 function paintField(){

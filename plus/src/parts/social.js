@@ -285,6 +285,9 @@ const SOC=(()=>{
  const seg=(k,vals,lab,sub)=>'<div class="ir"><span>'+lab+(sub?'<small>'+sub+'</small>':'')+'</span><div class="seg" data-k="'+k+'">'+vals.map(([v,t])=>'<button data-v="'+JSON.stringify(v).replace(/"/g,'&quot;')+'" class="'+(INP[k]===v?'on':'')+'">'+t+'</button>').join('')+'</div></div>';
  function inpHTML(){return '<h3>INPUT FEEL</h3>'+
   seg('assist',[[0,'OFF'],[1,'LOW'],[2,'MED'],[3,'HIGH']],'Aim assist','Gently pulls the aim toward the nearest goal')+
+  seg('lock',[[false,'OFF'],[true,'ON']],'Mouse lock','Lock the cursor in matches, Esc releases')+
+  '<div class="ir"><span>Mouse smoothing<small>0 = raw, higher = softer</small></span><span><input type="range" id="inpSm" data-k="smooth" data-m="100" min="0" max="95" step="5" value="'+Math.round(INP.smooth*100)+'" aria-label="Mouse smoothing"> <output>'+Math.round(INP.smooth*100)+'%</output></span></div>'+
+  '<div class="ir"><span>Locked mouse speed<small>Paddle speed while the mouse is locked</small></span><span><input type="range" id="inpSe" data-k="sens" data-m="100" min="30" max="300" step="10" value="'+Math.round(INP.sens*100)+'" aria-label="Locked mouse speed"> <output>'+Math.round(INP.sens*100)+'%</output></span></div>'+
   seg('toggle',[[false,'HOLD'],[true,'TOGGLE']],'Magnet button','Toggle: press once to pull, again to let go')+
   seg('rumble',[[0,'OFF'],[1,'LOW'],[2,'FULL']],'Rumble / vibration','Controller rumble and phone vibration')+
   '<div class="ir"><span>Stick dead zone<small>Ignore small stick drift</small></span><span><input type="range" id="inpDz" min="5" max="40" step="1" value="'+Math.round(INP.dz*100)+'" aria-label="Stick dead zone"> <output id="inpDzO">'+Math.round(INP.dz*100)+'%</output></span></div>'+
@@ -297,7 +300,7 @@ const SOC=(()=>{
  new MutationObserver(ensure).observe(pane,{childList:true});ensure();
  pane.addEventListener('click',e=>{const b=e.target.closest('#inpBox .seg button');if(!b)return;const k=b.parentNode.dataset.k;INP[k]=JSON.parse(b.dataset.v);saveINP();
   if(k==='toggle')magLatch=false;touchLayout();syncBar();$('inpBox').innerHTML=inpHTML()});
- pane.addEventListener('input',e=>{if(e.target.id!=='inpDz')return;INP.dz=e.target.value/100;saveINP();$('inpDzO').value=e.target.value+'%'});
+ pane.addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&t.dataset.m){INP[t.dataset.k]=t.value/t.dataset.m;saveINP();t.nextElementSibling.value=t.value+'%';return}if(t.id!=='inpDz')return;INP.dz=e.target.value/100;saveINP();$('inpDzO').value=e.target.value+'%'});
  // ---------- per-frame (from input) ----------
  function tick(){
   syncBar();

@@ -141,6 +141,8 @@ const UIP=(()=>{
   const win=room.win??-1,ord=[...order].sort((a,b)=>room.P[b].score-room.P[a].score);
   return '<h3>Match stats</h3><div class="tblWrap"><table class="ptab stab"><thead><tr><th>Player</th><th title="Knockouts">Kills</th><th title="Goals scored on others">Goals</th><th title="Goals conceded">Conceded</th><th>Power-ups</th><th>Hits</th><th>Saves</th><th>Score</th></tr></thead><tbody>'+
    ord.map(i=>{const o=st(i),cn=charName(i);return '<tr'+(i===0?' class="me"':'')+'><td><i style="background:'+C[i]+'"></i>'+(i===win?pix('crown','win')+' ':'')+ue(names[i])+(cn?'<small> · '+ue(cn)+'</small>':'')+'</td><td>'+v(o,'ko')+'</td><td>'+v(o,'gf','g')+'</td><td>'+v(o,'ga')+'</td><td>'+v(o,'pu')+'</td><td>'+v(o,'hits','h')+'</td><td>'+v(o,'saves','sv')+'</td><td><b>'+room.P[i].score+'</b></td></tr>'}).join('')+'</tbody></table></div>'+
+   (()=>{const A=[['ko','Slayer','Most kills'],['gf','Sniper','Most goals'],['saves','Wall','Most saves'],['pu','Collector','Most power-ups'],['hits','Busy hands','Most hits']];
+    return '<div class="awards">'+A.map(([k,t,d])=>{let b=-1,bv=0;for(const i of order){const x=v(st(i),k);if(x>bv){bv=x;b=i}}return b<0?'':'<span class="aw" title="'+d+'" style="--pc:'+C[b]+'"><small>'+t+'</small><b>'+ue(names[b])+'</b> '+bv+'</span>'}).join('')+'</div>'})()+
    (win>=0?'<p class="pb">'+pix('trophy')+' Winner: <b style="color:'+C[win]+'">'+ue(names[win])+'</b> · '+room.P[win].score+' points'+((room.rounds||cfg.rounds)?' after '+Math.min(room.lv,room.rounds||cfg.rounds)+' rounds':'')+'</p>':'')}
  // power-up legend (help + pause): VISUALS' ICONS[kind] when present, else a coloured letter tile
  function puIcon(k,d){try{if(typeof iconDraw==='function'){const c=document.createElement('canvas');c.width=c.height=32;if(iconDraw(k,c.getContext('2d'),16,16,4,1)!==false)return '<img alt="" src="'+c.toDataURL()+'">'}}catch{}try{const I=window.ICONS||(typeof ICONS_PU!=='undefined'?ICONS_PU:null),ic=I&&I[k];
@@ -460,3 +462,5 @@ const LOBBY=(()=>{
   new MutationObserver(()=>{if(!pm.hidden)box.innerHTML=UIP.puLegend()}).observe(pm,{attributes:true,attributeFilter:['hidden']})}
  return {open:()=>{dlg.hidden=false;soloRender()},get col(){return curMap()},rounds:setR}
 })();
+
+(()=>{const st=document.createElement('style');st.textContent='.awards{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.awards .aw{border:2px solid var(--pc);padding:4px 8px;font-size:12px}.awards .aw small{display:block;opacity:.7;font-size:10px;letter-spacing:.08em;text-transform:uppercase}#lobby .swatches{display:flex!important;grid-template-columns:none!important}#lobby .swatches>button{max-width:44px!important;max-height:44px!important;aspect-ratio:1}';document.head.appendChild(st)})();
