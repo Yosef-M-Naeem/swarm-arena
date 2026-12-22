@@ -26,7 +26,7 @@ const PALETTES={
   sun:0xfffaf0,sunI:1.2,hemiS:0xc0c4d0,hemiG:0x141418,hemiI:.6,stars:1,sunS:0,name:'Moon Base',sky:'#c8ccd8'}};
 // ---------- VISUALS options, skins registry, settings group, photo/replay/camera keys ----------
 const SKINS={
- paddle:[{id:'classic',name:'Classic',desc:'Twin-engine racer'},{id:'shuttle',name:'Shuttle',desc:'Round nose, tall tail fin'},{id:'hover',name:'Hover sled',desc:'Flat sled with side pods'},{id:'retro',name:'Retro bar',desc:'The 1972 paddle'},{id:'hauler',name:'Hauler',desc:'Chunky cargo tug'}],
+ paddle:[{id:'classic',name:'Classic',desc:'Twin-engine racer'},{id:'shuttle',name:'Shuttle',desc:'Round nose, tall tail fin'},{id:'hover',name:'Hover sled',desc:'Flat sled with side pods'},{id:'retro',name:'Retro bar',desc:'The 1972 paddle'},{id:'hauler',name:'Hauler',desc:'Chunky cargo tug'},{id:'custom',name:'My ship',desc:'Your own design',lv:1}],
  ball:[{id:'classic',name:'Classic',desc:'Faceted pixel ball'},{id:'cube',name:'Voxel cube',desc:'A rolling die'},{id:'gem',name:'Gem',desc:'Cut octahedron'},{id:'ringed',name:'Ringed planet',desc:'Tiny world with a ring'},{id:'orb',name:'Rough orb',desc:'Big low-poly facets'}]};
 const VFX=(()=>{
  const D={quality:'auto',cam:'fixed',palette:'normal',motion:'auto',shake:1,hitstop:1,cycle:1,weather:1,replay:1,paddle:'classic',ball:'classic'};
@@ -59,7 +59,7 @@ const VFX=(()=>{
   host.querySelectorAll('select').forEach(s=>s.onchange=()=>api.set(s.dataset.k,s.value));sync()}
  const api={opt,SKINS,reduced,quality,toast,mount,photoOn:false,photoCam:{yaw:0,pitch:0,zoom:1},filter:0,wantShot:false,replayReq:false,
   set(k,v){if(!(k in D))return;opt[k]=typeof D[k]==='number'?+v:v;try{localStorage.swarmVfx=JSON.stringify(opt)}catch{}
-   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}sync()},
+   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();sync()},
   photo(on=!api.photoOn){if(!view)return;api.photoOn=on;document.body.classList.toggle('vfxPhoto',on);api.photoCam={yaw:0,pitch:0,zoom:1};
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
    const h=el('vfxHint');h.hidden=!on;h.textContent='PHOTO MODE · drag to orbit · wheel to zoom · F filter · S save PNG · O / Esc or tap here to exit';h.onclick=()=>api.photo(false);},
@@ -118,7 +118,9 @@ let pixSize=2; // size of one art pixel in CSS px (worldOverlay snaps trails to 
 function retroView(){
  let BOWLZ=room.c.BOWLZ||150;
  const stage=$('stage'),c=room.c,N=room.N,TH=tau/N,BR=c.BR,G=c.G,LS=c.L,PY=c.PY,RIM=c.rim,SN=c.sn,CS=c.cs,TAN=Math.tan(TH/2),BOWL=c.BOWL||46,clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
- const fl=(x,z)=>{let m=-1e9;for(let s=0;s<N;s++){const l=-x*SN[s]+z*CS[s];if(l>m)m=l}return 34*Math.pow(clamp((m-(A-RIM))/RIM,0,1),2)};
+ // the black hole bends the floor itself: a gravity well (WELL deep, WELLW wide) that every height lookup and the floor shader share
+ const WELL=82,WELLW=12500,wl={x:0,z:0,k:0};
+ const fl=(x,z)=>{let m=-1e9;for(let s=0;s<N;s++){const l=-x*SN[s]+z*CS[s];if(l>m)m=l}let h=34*Math.pow(clamp((m-(A-RIM))/RIM,0,1),2);if(wl.k>0)h-=wl.k*WELL*Math.exp(-((x-wl.x)**2+(z-wl.z)**2)/WELLW);return h};
  const toW=(s,x,y)=>[x*CS[s]-y*SN[s],x*SN[s]+y*CS[s]];
  const BIOME=PALETTES[themeKey()]?themeKey():'Space',PAL=PALETTES[BIOME],KIND=PAL.kind,col=h=>new THREE.Color(h);
  // player colours, calmed for 3D: same hue, saturation capped, lightness evened out
@@ -213,7 +215,7 @@ function retroView(){
  // ---------- arena floor: biome material (stone+moss / metal / sandstone / ice), painted lines, goal strips ----------
  const floorU={uTime:{value:0},uSeatC:{value:PC.slice(0,8)},uAlive:{value:new Array(8).fill(1)},uSide:{value:new Array(8).fill(0)},uAim:{value:new Array(8).fill(0)},
   uN:{value:N},uAp:{value:A},uG:{value:G},uBowl:{value:BOWL},uRip:{value:Array.from({length:6},()=>new THREE.Vector4(0,0,-99,0))},uRipC:{value:Array.from({length:6},()=>new THREE.Color())},
-  uSweep:{value:-1},uDanger:{value:0},uFloor:{value:col(PAL.floor)},uF2:{value:col(PAL.f2)},uAcc:{value:col(PAL.a)}};
+  uHole:{value:new THREE.Vector4(0,0,0,1)},uSweep:{value:-1},uDanger:{value:0},uFloor:{value:col(PAL.floor)},uF2:{value:col(PAL.f2)},uAcc:{value:col(PAL.a)}};
  const FLOORK=[
   // jungle: rough stone slabs, moss creeping out of the joints
   `vec2 tile=floor(p/36.),gv=abs(fract(p/36.)-.5);float gr=step(.44,max(gv.x,gv.y));
@@ -252,18 +254,29 @@ function retroView(){
  const floorMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:KIND===3?.55:.92,metalness:0});
  floorMat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,floorU);
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=transformed;'+(KIND===1?`{vec2 q=transformed.xz-uHole.xy;transformed.y-=uHole.z*${WELL.toFixed(1)}*exp(-dot(q,q)/${WELLW.toFixed(1)});}`:''));
+  if(KIND===1)sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uHole;').replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+   {vec2 q=position.xz-uHole.xy;q*=uHole.z*${(2*WELL/WELLW).toFixed(6)}*exp(-dot(q,q)/${WELLW.toFixed(1)});objectNormal=normalize(objectNormal+vec3(-q.x,0.,-q.y));}`);
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
   varying vec3 vW;uniform float uTime,uN,uAp,uG,uBowl,uSweep,uDanger;uniform vec3 uSeatC[8],uRipC[6],uFloor,uF2,uAcc;uniform float uAlive[8],uSide[8],uAim[8];uniform vec4 uRip[6];
   float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   ${NOISE}
+  ${KIND===1?`uniform vec4 uHole;
+  // the accretion disc is part of the floor: hot gas streaming down the walls of the well
+  vec4 gasDisc(vec2 p){vec2 q=p-uHole.xy;float r=length(q)/${MEV.HR.toFixed(1)},a=atan(q.y,q.x),k=(r-1.05)/2.7;if(uHole.z<.02||k<0.||k>1.)return vec4(0.);
+   float sp=uTime*uHole.w*(3./r),n=vn(vec2(r*7.-uTime*-1.2,(cos(a-sp)*2.4+3.)*1.4))*.55+vn(vec2(r*13.-uTime*-1.2,sin(a-sp)*3.+5.))*.45;
+   float h=(1.-k)*(.4+.85*n)*(.8+.3*cos(a+3.14));h=floor(h*7.+.5)/7.;
+   vec3 c=mix(vec3(.5,.17,.09),mix(vec3(.95,.6,.3),vec3(1.,.93,.8),smoothstep(.55,1.,h)),smoothstep(.1,.6,h));
+   return vec4(c*(.75+.4*h),smoothstep(0.,.04,k)*(1.-smoothstep(.35,1.,k+n*.35))*(.5+.6*n)*uHole.z);}`:''}
   void seat(vec2 p,out vec2 l,out vec3 sc,out float al,out float sd,out float am){
    float th=6.2831853/uN,a=atan(-p.x,p.y),sf=floor(a/th+.5),si=mod(sf+uN,uN),an=sf*th,s=sin(an),c=cos(an);
    l=vec2(p.x*c+p.y*s,-p.x*s+p.y*c);sc=vec3(0.);al=0.;sd=0.;am=0.;
    for(int i=0;i<8;i++){if(abs(float(i)-si)<.5){sc=uSeatC[i];al=uAlive[i];sd=uSide[i];am=uAim[i];}}}`)
   .replace('#include <color_fragment>',`#include <color_fragment>
    {vec2 p=vW.xz,l;vec3 sc;float al,sd,am;seat(p,l,sc,al,sd,am);float r=length(p),th=6.2831853/uN;
+    ${KIND===1?`vec2 p0=p,hq=p-uHole.xy;float hr=length(hq),he=uHole.z*exp(-hr*hr/14000.),ha=1.9*he*uHole.w;p=uHole.xy+mat2(cos(ha),-sin(ha),sin(ha),cos(ha))*hq*(1.+.45*he);`:''}
     ${FLOORK}
+    ${KIND===1?`p=p0;base*=1.-.8*uHole.z*(1.-smoothstep(40.,190.,hr));vec4 gd=gasDisc(p);base*=1.-min(1.,gd.a);`:''}
     base=mix(base,base*.8+sc*.09,smoothstep(uAp-140.,uAp-40.,l.y)*al);
     base+=uAcc*.14*step(abs(r-uBowl-16.),1.6);
     float spoke=step(abs(abs(l.x)-l.y*tan(th*.5)),1.8)*step(uBowl+40.,r)*step(r,uAp-20.);base+=vec3(.04)*spoke;
@@ -273,6 +286,7 @@ function retroView(){
    {vec2 p=vW.xz,l;vec3 sc;float al,sd,am;seat(p,l,sc,al,sd,am);float r=length(p);
     vec3 e=sc*step(uAp-7.,l.y)*step(abs(l.x),uG)*al*(.42+sd*.5+am*.35);
     e+=sc*am*al*.07*smoothstep(uAp-170.,uAp-10.,l.y)*step(abs(l.x),uG);
+    ${KIND===1?`vec4 gd=gasDisc(p);e=mix(e,gd.rgb,min(1.,gd.a));`:''}
     vec2 gv=abs(fract(p/32.)-.5);float gl=step(.455,max(gv.x,gv.y));
     e+=vec3(.55,.08,.06)*gl*uDanger*(.10+.05*sin(uTime*2.4));
     for(int i=0;i<6;i++){vec4 q=uRip[i];float age=uTime-q.z;if(age<0.||age>.7)continue;float d=abs(length(p-q.xy)-age*q.w);e+=uRipC[i]*step(d,3.)*(1.-age/.7)*.32;}
@@ -343,7 +357,7 @@ function retroView(){
  for(let s=0;s<N;s++){
   const g=new THREE.Group();g.rotation.y=-s*TH;world.add(g);const sc=PC[s];
   const pal={w:{c:col(0xecebe6)},l:{c:col(0xc8c8cc)},k:{c:col(0x2a2c38)},p:{c:sc},d:{c:sc.clone().multiplyScalar(.62)},c:{c:col(0x253b5a)},e:{c:sc.clone().lerp(col(0xffffff),.45),glow:1}};
-  const ship=voxMesh(voxF(23,5,7,s===0?SHIPS[VFX.opt.paddle]||shipF:shipF,110/23,4.5,5,pal),g);
+  const ship=voxMesh(voxF(23,5,7,(q=>q[0]==='#'?SHIP.fn(q):SHIPS[q]||shipF)(SHIP.of(s)),110/23,4.5,5,pal),g);
   const gateM=new THREE.MeshBasicMaterial({color:sc});const gate=new THREE.Mesh(gateGeo,gateM);gate.scale.set(2*G,1,1);gate.position.set(0,fl(0,A)+2,A);g.add(gate);gate.scale.y=.001;
   // goal strip as 12 bricks that crack off as lives drop and pop back when healed
   const segM=new THREE.InstancedMesh(new THREE.BoxGeometry(2*G/GSEG-2,6,5),new THREE.MeshBasicMaterial(),GSEG);segM.frustumCulled=false;g.add(segM);
@@ -740,9 +754,10 @@ function retroView(){
 
  // ---------- camera fit ----------
  const vec=new THREE.Vector3();
- function project(x,y,h){vec.set(x,h,y).project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
+ function project(x,y,h){vec.set(x,h,y).applyMatrix4(world.matrixWorld).project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
  let size='',camPos=new THREE.Vector3(),look=new THREE.Vector3();
  function fit(){
+  world.quaternion.identity();world.position.set(0,0,0);world.updateMatrixWorld(true);
   renderer.setPixelRatio(Math.min(QL==='high'?2:1.5,d));renderer.setSize(W,H,false);
   camera.aspect=W/H;camera.clearViewOffset();
   const a=(deep?Math.max(18,cfg.angle*.55):cfg.angle)*Math.PI/180;camera.fov=deep?66:45;camera.updateProjectionMatrix();
@@ -871,24 +886,17 @@ function retroView(){
   const fl2=new THREE.Mesh(new THREE.BoxGeometry(18,10,2),new THREE.MeshBasicMaterial({color:PAL.a}));fl2.position.set(9,118,0);ship.add(fl2);ship.visible=false;
   const n=Math.round(150*QK);rainM=inst(new THREE.BoxGeometry(26,1.8,1.8),new THREE.MeshBasicMaterial({color:0xdaf2f6}),n);for(let j=0;j<n;j++)rainS.push({x:(Math.random()-.5)*2*A,z:(Math.random()-.5)*2*A,y:Math.random()*120})}
  // black hole (Space): a pure black sphere, a thin photon ring, the far side of the disc bent over the top, and a spinning disc of gas
- let hole=null,holeK=0,infall=null,infS=[];
+ let tiltW=0,tiltA=0,hole=null,holeK=0,infall=null,infS=[];
  if(KIND===1){
   const HR=MEV.HR,HN=`float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}`;
   hole=new THREE.Group();world.add(hole);hole.u={uT:{value:0},uK:{value:0}};
   hole.add(hole.ball=new THREE.Mesh(new THREE.SphereGeometry(HR,28,18),new THREE.MeshBasicMaterial({color:0x000000})));
   const gas=`vec3 gas(float h){return mix(vec3(.55,.2,.1),mix(vec3(.95,.62,.32),vec3(1.,.93,.8),smoothstep(.55,1.,h)),smoothstep(.1,.6,h));}`;
-  const disc=hole.disc=new THREE.Mesh(new THREE.RingGeometry(HR*1.32,HR*3.1,72,1),new THREE.ShaderMaterial({uniforms:hole.u,transparent:true,depthWrite:false,side:THREE.DoubleSide,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec2 vP;uniform float uT,uK;${HN}${gas}void main(){float r=length(vP)/${HR.toFixed(1)},a=atan(vP.y,vP.x),q=(r-1.32)/1.78;float sp=uT*(2.6/r);
-    float n=n2(vec2(r*9.,(cos(a-sp)*2.4+3.)*1.3))*.55+n2(vec2(r*17.,(sin(a-sp)*3.+5.)))*.45;float dop=.72+.38*cos(a+3.14);float h=(1.-q)*(.45+.75*n)*dop;h=floor(h*7.+.5)/7.;
-    float al=smoothstep(0.,.05,q)*(1.-smoothstep(.55,1.,q+n*.25))*(.55+.45*n);gl_FragColor=vec4(gas(h)*(.9+.35*h),al*uK);}`}));
-  disc.rotation.x=-Math.PI/2-.4;hole.add(disc); // leaned so the camera sees it almost edge-on, crossing in front of the sphere
   const halo=hole.halo=new THREE.Mesh(new THREE.PlaneGeometry(HR*4,HR*4),new THREE.ShaderMaterial({uniforms:hole.u,transparent:true,depthWrite:false,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:`varying vec2 vP;uniform float uT,uK;${HN}${gas}void main(){float r=length(vP)/${HR.toFixed(1)},a=atan(vP.y,vP.x);if(r<1.)discard;float up=.45+.55*smoothstep(-.9,.9,sin(a));
     float ring=1.-smoothstep(.0,.05,abs(r-1.05));float n=n2(vec2(r*12.,cos(a+uT*.5)*3.+4.));float arc=smoothstep(1.06,1.14,r)*(1.-smoothstep(1.22,1.62,r+n*.12))*up*(.55+.45*n);float h=floor((arc*.95+ring)*7.+.5)/7.;
     float al=max(ring*.95,arc*.85);if(al<.03)discard;gl_FragColor=vec4(gas(h)*(.9+.3*h),al*uK);}`}));hole.add(halo);
-  const sh=hole.shade=new THREE.Mesh(new THREE.CircleGeometry(HR*3.4,40),new THREE.ShaderMaterial({uniforms:hole.u,transparent:true,depthWrite:false,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec2 vP;uniform float uT,uK;void main(){float r=length(vP)/${(HR*3.4).toFixed(1)},a=atan(vP.y,vP.x);float sw=step(.86,fract(a/6.2831853*5.+pow(r,.5)*2.6+uT*.35))*smoothstep(.2,.5,r)*(1.-smoothstep(.75,1.,r));gl_FragColor=vec4(mix(vec3(.01,.01,.03),vec3(.75,.5,.32),sw*.7),(1.-smoothstep(.15,1.,r))*.75*uK+sw*.3*uK);}`}));
-  sh.rotation.x=-Math.PI/2;world.add(sh);hole.visible=sh.visible=false;
+  hole.visible=false;
   infall=inst(new THREE.BoxGeometry(5,5,5),new THREE.MeshBasicMaterial(),60);for(let j=0;j<60;j++){infS.push({a:Math.random()*tau,r:.3+Math.random()*.7,s:.4+Math.random()*.6});infall.setColorAt(j,tc.set([0xf2c48a,0xf4f0e6,0xb48ae8,0xe08a4a][j%4]))}infall.visible=false}
  function mevFx(e){const [k,x,y,s]=e,h=4;
   if(k==='mevh'){volcHit=1;debris(x,fl(x,y)+16,y,16,KIND===4?[0xff9a4a,0xffc860,0x3a3030]:[PCs[s]||0xffffff,0xf4f0e6],190,260,5,1.1);ripple(x,y,PCs[s]||'#ffffff',420);shake=Math.max(shake,.18)}
@@ -907,7 +915,7 @@ function retroView(){
   const m=room.me||{st:'idle',bar:0,webs:[]},on=m.st==='on',ease=(v,t,k)=>v+(t-v)*Math.min(1,dt*k);volcHit=Math.max(0,volcHit-dt*3);
   // charge ring (hidden under the volcano)
   const f=m.st==='idle'?m.bar:on?m.t/Math.max(1,m.dur):1,off=!playing||room.mode==='potato'||(KIND===4&&on);crM.visible=!off;
-  if(!off){for(let j=0;j<CRN;j++){const a=-Math.PI/2+j/CRN*tau,l=j/CRN<f,al=m.st==='warn'?.6+.4*Math.sin(T*7-j*.3):m.bar>.75?.75+.25*Math.sin(T*4+j*.4):.8;dm.position.set(Math.cos(a)*104,l?3:1.4,Math.sin(a)*104);dm.rotation.set(0,Math.PI/2-a,0);dm.scale.set(1,1,1);dm.updateMatrix();crM.setMatrixAt(j,dm.matrix);crM.setColorAt(j,tc.copy(EVC).multiplyScalar(l?al:.16))}crM.instanceMatrix.needsUpdate=crM.instanceColor.needsUpdate=true}
+  if(!off){for(let j=0;j<CRN;j++){const a=-Math.PI/2+j/CRN*tau,l=j/CRN<f,al=m.st==='warn'?.6+.4*Math.sin(T*7-j*.3):m.bar>.75?.75+.25*Math.sin(T*4+j*.4):.8;{const cx=Math.cos(a)*104,cz=Math.sin(a)*104;dm.position.set(cx,(l?3:1.4)+(wl.k>0?fl(cx,cz):0),cz)}dm.rotation.set(0,Math.PI/2-a,0);dm.scale.set(1,1,1);dm.updateMatrix();crM.setMatrixAt(j,dm.matrix);crM.setColorAt(j,tc.copy(EVC).multiplyScalar(l?al:.16))}crM.instanceMatrix.needsUpdate=crM.instanceColor.needsUpdate=true}
   // small biome hints while the bar is nearly full
   if(playing&&dt>0&&(m.st==='warn'||m.st==='idle'&&m.bar>.6)&&(puffT-=dt)<=0){puffT=m.st==='warn'?.12:1.2-m.bar;const a=Math.random()*tau,r=60+Math.random()*(A-120);debris(Math.cos(a)*r,3,Math.sin(a)*r,2,KIND===3?[0xffffff,0xbfe8f8]:[EVC.getHex(),0xf4f0e6],24,KIND===4?210:110,3.5,1.2,KIND===3?.15:.4)}
   // shields
@@ -927,10 +935,10 @@ function retroView(){
    const hp=m.hpm?m.hp/m.hpm:1;lavaM.color.set(0xff8a3a).multiplyScalar(.75+.2*Math.sin(T*3)).lerp(Kffffff,volcHit*.6);volc.scale.set(1,on?.72+.28*hp:1,1);
    if(on&&(orbT-=dt)<=0&&dt>0){orbT=.16;debris(0,118*volc.scale.y,0,1,[0x5a5254,0x6a6062],20,120,8,2.2,-.12,1.4)}
    rig.position.y+=bowlUp*bowlUp*900;rig.visible=bowlUp<.97;for(const r of ag)r.visible=bowlUp<.3;shadowBlob.visible=bowlUp<.5}
-  if(hole){const S=m.spd;holeK=ease(holeK,on&&S&&m.t>.5?1:0,on?1.6:4);const vis=holeK>.02;hole.visible=hole.shade.visible=infall.visible=vis;bowlUp=ease(bowlUp,on||m.st==='warn'&&m.t<1.6?1:0,1.6);rig.position.y+=bowlUp*bowlUp*900;rig.visible=bowlUp<.97;for(const r of ag)r.visible=bowlUp<.3;shadowBlob.visible=bowlUp<.5;
-   if(vis){if(S){const f=hole.init?Math.min(1,dt*14):1;hole.position.x+=(S.x-hole.position.x)*f;hole.position.z+=(S.y-hole.position.z)*f;hole.init=true}const hx=hole.position.x,hz=hole.position.z,fy=fl(hx,hz);hole.position.y=fy+MEV.HR+16+Math.sin(T*1.1)*3;hole.scale.setScalar(Math.max(.01,holeK));
-    hole.u.uT.value=T;hole.u.uK.value=holeK;hole.halo.quaternion.copy(camera.quaternion);hole.shade.position.set(hx,fy+5,hz);
-    infS.forEach((o,j)=>{o.r-=dt*o.s*(.25+.12/o.r);o.a+=dt*(m.dir||1)*(1.1/o.r);if(o.r<.22){o.r=1;o.a=Math.random()*tau}const rr=o.r*230;dm.position.set(hx+Math.cos(o.a)*rr,fy+8+(1-o.r)*40,hz+Math.sin(o.a)*rr);dm.rotation.set(0,-o.a,0);dm.scale.set(.6,.6,1+1.6*(1-o.r)).multiplyScalar(holeK*Math.min(1,(1-o.r)*6));dm.updateMatrix();infall.setMatrixAt(j,dm.matrix)});infall.instanceMatrix.needsUpdate=true}else hole.init=false}
+  if(hole){const S=m.spd;holeK=ease(holeK,on&&S&&m.t>.5?1:0,on?1.6:4);const vis=holeK>.02;hole.visible=infall.visible=vis;floorU.uHole.value.set(wl.x,wl.z,wl.k=vis?holeK:0,m.dir||1);
+   if(vis){if(S){const f=hole.init?Math.min(1,dt*14):1;hole.position.x+=(S.x-hole.position.x)*f;hole.position.z+=(S.y-hole.position.z)*f;hole.init=true}const hx=wl.x=hole.position.x,hz=wl.z=hole.position.z;floorU.uHole.value.x=hx;floorU.uHole.value.y=hz;hole.position.y=-6-60*(1-holeK)+Math.sin(T*1.1)*2;hole.scale.setScalar(Math.max(.01,holeK));
+    hole.u.uT.value=T;hole.u.uK.value=holeK;hole.halo.quaternion.copy(camera.quaternion);
+    infS.forEach((o,j)=>{o.r-=dt*o.s*(.25+.12/o.r);o.a+=dt*(m.dir||1)*(1.1/o.r);if(o.r<.22){o.r=1;o.a=Math.random()*tau}const rr=o.r*230;const ix=hx+Math.cos(o.a)*rr,iz=hz+Math.sin(o.a)*rr;dm.position.set(ix,fl(ix,iz)+4,iz);dm.rotation.set(0,-o.a,0);dm.scale.set(.6,.6,1+1.6*(1-o.r)).multiplyScalar(holeK*Math.min(1,(1-o.r)*6));dm.updateMatrix();infall.setMatrixAt(j,dm.matrix)});infall.instanceMatrix.needsUpdate=true}else hole.init=false}
   if(webM){const ws=on?m.webs:[];for(let i=0;i<4;i++){const w=ws[i],full=w&&w.n>=3;for(let j=0;j<28;j++){const k=i*28+j;if(!w||w.off>0){hideI(webM,k);continue}const wob=full?Math.sin(T*30+j)*1.5:0;
      if(j<8){const a=j/8*tau;dm.position.set(w.x+Math.cos(a)*w.r*.55,4+wob,w.y+Math.sin(a)*w.r*.55);dm.rotation.set(0,-a,0);dm.scale.set(w.r*1.1,1,1)}
      else{const q=j-8,ring=q<8?1:q<16?.66:.36,nq=q<16?8:4,a=(q%8+.5)/nq*tau,rr=w.r*ring;dm.position.set(w.x+Math.cos(a)*rr*.93,4.5+wob,w.y+Math.sin(a)*rr*.93);dm.rotation.set(0,-a+Math.PI/2,0);dm.scale.set(rr*(nq===8?.78:1.45),1,1)}
@@ -939,7 +947,8 @@ function retroView(){
   if(stormM){stormK=ease(stormK,on?1:0,1.5);stormM.visible=stormK>.02;const a0=m.ang||0,dr=m.dir||1;
    for(const q of stormD){q.visible=stormK>.02;q.material.opacity=q.userData.o*stormK;q.rotation.y=-a0-Math.PI/2;}
    if(stormM.visible){stormS.forEach((o,j)=>{o.a+=dr*o.sp*dt;if(o.a>1.22)o.a-=2.44;if(o.a<-1.22)o.a+=2.44;const e=Math.min(1,(1.22-Math.abs(o.a))*4),a=a0+o.a;dm.position.set(Math.cos(a)*o.r,o.y+Math.sin(T*1.7+o.ph)*9,Math.sin(a)*o.r);dm.rotation.set(o.ph,T*.8+o.ph,0);dm.scale.setScalar(Math.max(.01,o.s*e*stormK));dm.updateMatrix();stormM.setMatrixAt(j,dm.matrix)});stormM.instanceMatrix.needsUpdate=true}}
-  if(ship){ship.visible=on;rainM.visible=on;if(on){const sx=Math.cos(m.ang||0),sz=Math.sin(m.ang||0),w=m.sw||0;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.42);ship.rotation.y=-Math.atan2(sz,sx)+Math.PI/2;
+  if(ship){tiltW=ease(tiltW,on?m.sw||0:0,on?7:2);if(on)tiltA=m.ang||0;const ta=tiltW*(RED?.03:.14);world.quaternion.setFromAxisAngle(axis.set(Math.sin(tiltA),0,-Math.cos(tiltA)),ta);world.position.y=on||Math.abs(tiltW)>.01?Math.sin(T*1.5)*(RED?2:9)*Math.min(1,Math.abs(tiltW)*3+.2):0;
+   ship.visible=on;rainM.visible=on;if(on){const sx=Math.cos(m.ang||0),sz=Math.sin(m.ang||0),w=m.sw||0;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.26);ship.rotation.y=-Math.atan2(sz,sx)+Math.PI/2;
     rainS.forEach((o,j)=>{const v=w*760;o.x+=sx*v*dt;o.z+=sz*v*dt;o.y-=60*dt;if(o.y<2)o.y=120;if(Math.hypot(o.x,o.z)>A*1.05){const a=Math.random()*tau,r=Math.sqrt(Math.random())*A;o.x=Math.cos(a)*r;o.z=Math.sin(a)*r}dm.position.set(o.x,Math.max(4,fl(o.x,o.z)+4)+o.y*.5,o.z);dm.rotation.set(0,-Math.atan2(sz,sx),0);dm.scale.set(.15+Math.abs(w)*1.3,1,1);dm.updateMatrix();rainM.setMatrixAt(j,dm.matrix)});rainM.instanceMatrix.needsUpdate=true}}
   // comets and fireballs shed sparks, also while still in the air
   if(on&&dt>0&&(KIND===7||KIND===4))for(const b of SB)if(b.t==='co'||b.t==='fb'||b.t==='mr'&&b.z)if(Math.random()<dt*(b.t==='co'?38:14))debris(b.x,fl(b.x,b.y)+(b.z||0)+BR,b.y,1,b.t==='co'?[b.last>=0?PCs[b.last]:0xcfe8ff,0xf4f0e6]:[0xff9a4a,0xffc860],26,30,b.t==='co'?5:4,.55,.05)

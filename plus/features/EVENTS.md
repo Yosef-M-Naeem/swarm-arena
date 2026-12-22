@@ -65,3 +65,6 @@
 - `g` · e[4] whole lives lost (can be 0), e[6] fraction of a life (1/3 or .5); `p.chip` holds the fractions, synced as snapshot X[16]
 - Items: `p.inv` of 'bomb'|'freeze'|'wide' (3 at most), used through `Engine.useItem(room,seat,kind)`; guests send `I:[n,kind]` in their input
 - Net: slow lane {p:patch}, fast lane {n,e,q} (snapshots `s`,`E`, input `i`); see Links.peer in p6.js. Own TURN server goes in `ICE_EXTRA`.
+- Waves: `MEV.waveBalls(r)` = balls the next wave waits for (event balls carry `ev:1`), `MEV.full(r)` = event cap `cfg.evMax` reached, `r.stale` = seconds since the last pour (speeds leftovers up)
+- Ships: `SHIP.of(i)` = skin id or '#…' design of view seat i; guests send `shp`, the host shares them as `lob.sh`
+- p4: `wl` is the black hole's gravity well; `fl(x,z)` and the floor shader both include it. `world` tilts on Ocean, `project()` follows.

@@ -34,6 +34,7 @@ document.head.insertAdjacentHTML('beforeend','<style id="cardsCss">'+
  '#runField select{font:600 12px Space,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:#0b0d15cc;border:1px solid var(--line2);border-radius:2px;padding:0 8px;height:34px;cursor:pointer;max-width:100%}'+
  '#runField select:hover,#runField select:focus-visible{border-color:var(--ink);outline:0}#runField select option{background:#11131d;color:var(--ink)}#runField select:disabled{opacity:.45}'+
  '#runDesc{display:block;font-size:11px;letter-spacing:.04em;color:var(--mute);margin-top:4px;line-height:1.35}'+
+ '#draft.shopStep #cards,#draft.shopStep .hint,#draft:not(.shopStep) #cardShop{display:none}#draft.shopStep[open]{display:flex;flex-direction:column}#draftTimer{width:100%}#draft.shopStep #cardShop{order:1;margin:18px 0}#draft.shopStep #cardBar{order:2;margin:0 0 6px}#draft.shopStep #cardShop button{flex:1 1 200px;max-width:none;min-height:96px;padding:14px}#cardBar #cbGo{background:var(--acc);color:#0b0c14;border-color:var(--acc);min-width:200px}#cbGo kbd{color:var(--ink)}'+
  '@media(max-aspect-ratio:9/10){#cardShop button{max-width:none;flex:1 1 40%}}'+
  '</style>');
 
@@ -85,7 +86,7 @@ function cxRoundStart(r){
  CXdirty=true}
 function cxNear(r,x,y,s,max=40){let best=null,bd=max;for(const b of r.balls){if(b.z>0||(s!=null&&b.last!==s))continue;const d=Math.hypot(b.x-x,b.y-y);if(d<bd){bd=d;best=b}}return best}
 function cxHot(r,b,p,s){if(!b)return;b.hot=3;b.xd=Math.max(b.xd||0,p.m.dmg||0);cxFx(r,s,'crit',b.x,b.y)}
-function cxSplit(r,b,s){if(!b||r.balls.length>60)return;const a=.32,c=Math.cos(a),n=Math.sin(a),{vx,vy}=b;
+function cxSplit(r,b,s){if(!b||r.balls.length>60||MEV.full(r))return;const a=.32,c=Math.cos(a),n=Math.sin(a),{vx,vy}=b;
  b.vx=vx*c-vy*n;b.vy=vx*n+vy*c;
  r.balls.push({id:r.nid++,x:b.x,y:b.y,z:0,vz:0,vx:vx*c+vy*n,vy:-vx*n+vy*c,hot:b.hot||0,xd:b.xd||0,last:b.last,prev:b.prev,cap:-1,surge:.4,trail:[]});
  cxFx(r,s,'split',b.x,b.y)}
@@ -144,7 +145,7 @@ Engine.startGame=function(r){
  r.ev=r.ev.filter(e=>e[0]!=='cfx');
 };
 // ---------- draft actions: reroll, banish, skip, buy (host-authoritative) ----------
-let CXB=false,CXN=Math.floor(Math.random()*1e6),CXV=null;const CXseen={};
+let CXS='cards',CXB=false,CXN=Math.floor(Math.random()*1e6),CXV=null;const CXseen={};
 function cxOffers(s){return s===0?offers:Net.offers?.[s]}
 function cardAct(s,act,arg){
  const p=room.P[s];if(!p||room.ph!=='inter'||!room.gate.has(s))return false;
@@ -191,33 +192,38 @@ function cxDecor(){
  const d=$('draft');if(!d?.open)return;const p=room.P[0],v=cxView(),coin=p.m.coin||0,pau=cxPauper(p)&&Net.role!=='client';
  offers.forEach(i=>CODEX.mark(i,0));(v.shop||[]).forEach(i=>i>=0&&CODEX.mark(i,0));
  $('cards').classList.toggle('banish',CXB);
+ const shop=CXS==='shop';d.classList.toggle('shopStep',shop);d.querySelector('h2').textContent=shop?'SHOP':'CHOOSE AN UPGRADE';
+ $('reason').textContent='ROUND '+String(room.lv).padStart(2,'0')+' CLEAR   /   '+(shop?'1 OF 2 · SPEND YOUR COINS':'2 OF 2 · PICK ONE');
  let cash=$('cardCash');if(!cash){$('reason').insertAdjacentHTML('afterend','<div id="cardCash"></div>');cash=$('cardCash')}
  const mod=Net.role==='client'?'':(RUN.mod!=='none'?' · '+(CARDS.find(c=>c[5]?.id===RUN.mod)?.[0]||'')+(RUN.pick==='daily'?' (daily)':''):'');
  cash.innerHTML=(v.cash?.length?v.cash.map(([l,n])=>'<i>+'+n+'</i> '+l).join(' · ')+' &nbsp;/&nbsp; ':'')+(Net.role==='client'?'':'seed <i>'+RUN.seed+'</i>')+mod;
  let bar=$('cardBar');if(!bar){$('cards').insertAdjacentHTML('afterend','<div id="cardBar"></div><div id="cardShop"></div>');bar=$('cardBar')}
  const rc=cxRerollCost(p),ban=p.m.ban||0;
  bar.innerHTML='<span class="coins" title="Coins">'+cxCoinIcon+' '+coin+'</span>'+
+  (shop?'<button id="cbGo"><kbd>Enter</kbd>Next: cards</button>':((v.shop||[]).length?'<button id="cbShop">Back to shop</button>':'')+
   '<button id="cbRe"'+(coin<rc?' disabled':'')+'><kbd>R</kbd>Reroll · '+(rc?rc+'c':'free')+'</button>'+
   '<button id="cbBan"'+(ban<=0?' disabled':'')+' class="'+(CXB?'on':'')+'" aria-pressed="'+CXB+'"><kbd>B</kbd>'+(CXB?'Pick a card to banish':'Banish · '+ban+' left')+'</button>'+
-  '<button id="cbSkip"><kbd>S</kbd>Skip'+(pau?'':' · +'+roundCoin(room.lv)+'c')+'</button>';
- $('cbRe').onclick=()=>cxDo('rr');$('cbBan').onclick=()=>{CXB=!CXB;cxDecor()};$('cbSkip').onclick=()=>cxDo('skip');
+  '<button id="cbSkip"><kbd>S</kbd>Skip'+(pau?'':' · +'+roundCoin(room.lv)+'c')+'</button>');
+ if(shop)$('cbGo').onclick=cxNext;else{if($('cbShop'))$('cbShop').onclick=()=>{CXS='shop';CXB=false;cxDecor()};$('cbRe').onclick=()=>cxDo('rr');$('cbBan').onclick=()=>{CXB=!CXB;cxDecor()};$('cbSkip').onclick=()=>cxDo('skip')}
  const sh=v.shop||[];
- $('cardShop').innerHTML=sh.length?'<span>SHOP</span>'+sh.map((it,k)=>{const sold=v.bought.includes(k),c=cxPrice(p,it),nm=it<0?'Patch Up':CARDS[it][0],tx=it<0?'Restore 1 life':CARDS[it][1];
-  return '<button data-k="'+k+'"'+(sold||coin<c||(it<0&&p.lives>=9)?' disabled':'')+'><b><kbd>'+'QWE'[k]+'</kbd>'+nm+' · <u>'+(sold?'sold':c+'c')+'</u></b><em>'+tx+'</em></button>'}).join(''):'';
+ $('cardShop').innerHTML=sh.length?sh.map((it,k)=>{const sold=v.bought.includes(k),c=cxPrice(p,it),nm=it<0?'Patch Up':CARDS[it][0],tx=it<0?'Restore 1 life':CARDS[it][1];
+  return '<button data-k="'+k+'"'+(sold||coin<c||(it<0&&p.lives>=9)?' disabled':'')+'><b><kbd>'+(k+1)+'</kbd>'+nm+' · <u>'+(sold?'sold':c+'c')+'</u></b><em>'+tx+'</em></button>'}).join(''):'';
  $('cardShop').querySelectorAll('button').forEach(b=>b.onclick=()=>cxDo('buy',+b.dataset.k));
  const hint=d.querySelector('.hint');if(hint&&!hint.dataset.cx){hint.dataset.cx=1;hint.insertAdjacentHTML('beforeend','<span>·</span><span>3 cards of one type = set bonus</span>')}}
 const cxShow0=showDraft;
-showDraft=function(lv){CXB=false;cxShow0(lv);cxDecor()};
+const cxNext=()=>{if(CXS!=='shop')return;CXS='cards';cxDecor();cxBeep('join');$('cards').querySelector('button')?.focus({preventScroll:true})};
+showDraft=function(lv){CXB=false;CXS=(cxView().shop||[]).length?'shop':'cards';cxShow0(lv);cxDecor()};
 const cxPick0=pick;
-pick=function(j){if(!$('draft').open||offers[j]==null)return;if(CXB){CXB=false;cxDo('ban',j);return}CODEX.mark(offers[j],1);cxPick0(j)};
+pick=function(j){if(!$('draft').open||offers[j]==null)return;if(CXS==='shop'){if((cxView().shop||[])[j]!=null)cxDo('buy',j);return}if(CXB){CXB=false;cxDo('ban',j);return}CODEX.mark(offers[j],1);cxPick0(j)};
 addEventListener('keydown',e=>{
  if(!$('draft')?.open||e.repeat||CTL?.capturing)return;const k=e.key.toLowerCase();
- if(k==='4')pick(3);else if(k==='r')cxDo('rr');else if(k==='s')cxDo('skip');else if(k==='b'){if((room.P[0].m.ban||0)>0){CXB=!CXB;cxDecor()}}
- else if('qwe'.includes(k)&&k)cxDo('buy','qwe'.indexOf(k))});
-// controller in the draft: X reroll, Y skip, Back banish, LB / RB buy shop item 1 / 2
+ if(CXS==='shop'){if(k==='enter'||k===' ')cxNext();return}
+ if(k==='4')pick(3);else if(k==='r')cxDo('rr');else if(k==='s')cxDo('skip');else if(k==='b'){if((room.P[0].m.ban||0)>0){CXB=!CXB;cxDecor()}}});
+// controller in the draft: A next (shop), X reroll, Y skip, Back banish
 setInterval(()=>{if(!$('draft')?.open)return;const gp=[...(navigator.getGamepads?.()||[])].find(Boolean);if(!gp)return;
  const pr=gp.buttons.map(b=>b.pressed),was=cxPad||[];cxPad=pr;const hit=i=>pr[i]&&!was[i];
- if(hit(2))cxDo('rr');if(hit(3))cxDo('skip');if(hit(8)&&(room.P[0].m.ban||0)>0){CXB=!CXB;cxDecor()}if(hit(4))cxDo('buy',0);if(hit(5))cxDo('buy',1)},70);
+ if(CXS==='shop'){if(hit(0))cxNext();return}
+ if(hit(2))cxDo('rr');if(hit(3))cxDo('skip');if(hit(8)&&(room.P[0].m.ban||0)>0){CXB=!CXB;cxDecor()}},70);
 let cxPad=null;
 // ---------- online: guests send {cx:[lv,seq,act,arg]}; host replies through dr (shop/foil/bought ride along) + M ----------
 const cxHI0=hostInput;

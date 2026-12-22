@@ -18,7 +18,7 @@ const UIP=(()=>{
   alien:'..#..#.. ...##... .######. ##.##.## ######## #.####.# #.#..#.# ...##...',rocket:'...##... ..####.. ..#..#.. ..####.. ..####.. .######. ##.##.## #..##..#',
   leaf:'.....### ...##### ..###### .######. .#####.. .####... #....... ........',cactus:'...##... .#.##... .#.##.#. .####.#. ...####. ...##... ...##... ..####..',
   snow:'...##... .#.##.#. ..####.. ######## ######## ..####.. .#.##.#. ...##...',crown:'........ #..##..# ##.##.## ######## ######## .######. .######. ........',
-  trophy:'######## ######## .######. ..####.. ...##... ...##... ..####.. .######.',chart:'.......# .....#.# ...#.#.# .#.#.#.# .#.#.#.# .#.#.#.# ######## ........',
+  ship:'........ ...##... ..####.. .######. ######## ##.##.## #......# ........',trophy:'######## ######## .######. ..####.. ...##... ...##... ..####.. .######.',chart:'.......# .....#.# ...#.#.# .#.#.#.# .#.#.#.# .#.#.#.# ######## ........',
   book:'######## #..##..# #..##..# #..##..# #..##..# #..##..# ######## ...##...',note:'...##### ...##### ...#...# ...#...# .###.### ####.### ####.### .##..##.',
   question:'.######. ##....## .....##. ....##.. ...##... ........ ...##... ........',plus:'...##... ...##... ...##... ######## ######## ...##... ...##... ...##...',
   user:'..####.. ..####.. ..####.. ........ .######. ######## ######## ########',eye:'........ ..####.. .#....#. #..##..# #..##..# .#....#. ..####.. ........',
@@ -38,7 +38,7 @@ const UIP=(()=>{
  const AVATARS=[['star',1],['heart',1],['bolt',1],['ball',1],['ghost',2],['cat',3],['robot',4],['alien',5],['rocket',6],['leaf',8],['cactus',10],['snow',12],['crown',15],['skull',20]];
  const COLOURS=[['#bcff32',1,'Lime'],['#f4f1e8',1,'Chalk'],['#8dffc0',1,'Mint'],['#ffbfa0',3,'Peach'],['#dcc2ff',5,'Lilac'],['#e8d6a8',7,'Sand'],['#9fd8ff',9,'Sky'],['#ffd86a',12,'Gold']];
  const skins=()=>{try{if(typeof SKINS==='undefined')return [];const o=[];
-  for(const [kind,first] of [['paddle',1],['ball',2]])(SKINS[kind]||[]).forEach((s,i)=>o.push({id:kind+':'+s.id,kind,sid:s.id,name:s.name,desc:s.desc||'',lv:i?first+i*2:1}));return o}catch{return []}};
+  for(const [kind,first] of [['paddle',1],['ball',2]])(SKINS[kind]||[]).forEach((s,i)=>o.push({id:kind+':'+s.id,kind,sid:s.id,name:s.name,desc:s.desc||'',lv:s.lv||(i?first+i*2:1)}));return o}catch{return []}};
  const skinOn=s=>typeof VFX!=='undefined'?VFX.opt[s.kind]===s.sid:false;
  // ---------- achievements ----------
  const CNT=()=>(typeof CARDS!=='undefined'?CARDS.length:25);
@@ -182,10 +182,10 @@ const UIP=(()=>{
   open('results',h,'<button class="ghost" data-x="menu">Menu</button><button class="primary sm" data-x="again">PLAY AGAIN</button>')}
  // ---------- sheet (one dialog for every screen) ----------
  const sheet=$('sheet'),body=$('shBody'),foot=$('shFoot');
- const SCREENS=[['profile','user','Profile'],['awards','trophy','Awards'],['stats','chart','Stats'],['codex','book','Codex'],['sound','note','Sound'],['help','question','How to play'],['new','plus','What\'s new']];
+ const SCREENS=[['profile','user','Profile'],['ship','ship','Ship'],['awards','trophy','Awards'],['stats','chart','Stats'],['codex','book','Codex'],['sound','note','Sound'],['help','question','How to play'],['new','plus','What\'s new']];
  let cur='',opener=null;
  function open(id,html,ft){cur=id;const t=SCREENS.find(s=>s[0]===id);
-  $('shTitle').textContent=id==='results'?'MATCH RESULTS':id==='modes'?'GAME MODE':t?t[2].toUpperCase():'';
+  $('shTitle').textContent=id==='ship'?'DESIGN YOUR SHIP':id==='results'?'MATCH RESULTS':id==='modes'?'GAME MODE':t?t[2].toUpperCase():'';
   $('shNav').innerHTML=id==='results'?'':SCREENS.map(([k,ic,n])=>'<button data-go="'+k+'" class="'+(k===id?'on':'')+'" '+(k===id?'aria-current="page"':'')+'>'+pix(ic)+'<span>'+n+'</span></button>').join('');
   $('shNav').hidden=id==='results';body.innerHTML=html;foot.innerHTML=ft||'';foot.hidden=!ft;body.scrollTop=0;
   if(!sheet.open){opener=document.activeElement;clearInput();sheet.showModal()}
@@ -206,7 +206,7 @@ const UIP=(()=>{
   else if(x==='reset'){if(b.dataset.arm){localStorage.removeItem('swarmPlusProfile');location.reload()}else{b.dataset.arm=1;b.textContent='Press again to erase everything'}}
   else if(x.startsWith('mode:')){setMode(x.slice(5));show('modes')}else if(x.startsWith('diff:')){setDiff(x.slice(5));show('modes')}});
  const lock=(t,id)=>{const a=AVATARS.find(a=>a[0]===id);return !a||a[1]>lvInfo().lv};
- function show(id){const f={profile:profileHTML,awards:awardsHTML,stats:statsHTML,codex:codexHTML,sound:soundHTML,help:helpHTML,new:newHTML,modes:modesHTML}[id];if(f)open(id,f());
+ function show(id){const f={profile:profileHTML,awards:awardsHTML,stats:statsHTML,codex:codexHTML,sound:soundHTML,help:helpHTML,new:newHTML,modes:modesHTML,ship:SHIP.html}[id];if(f)open(id,f());if(id==='ship')SHIP.mount();
   if(id==='codex'){S.codexOpen=1}if(id==='new')S.newOpen=1}
  // ---------- screens ----------
  function profileHTML(){const L=lvInfo(),un=Object.keys(P.ach).map(id=>ACH.find(a=>a[0]===id)?.[1]).filter(Boolean);
@@ -217,6 +217,7 @@ const UIP=(()=>{
   h+='<h3>Colour</h3><div class="pick">'+COLOURS.map(([c,l,n])=>{const lk=l>L.lv;return '<button data-x="col:'+c+'" class="sw'+(P.col===c?' on':'')+(lk?' locked':'')+'" style="--sw:'+c+'" aria-pressed="'+(P.col===c)+'" aria-label="'+n+(lk?' — unlocks at level '+l:'')+'">'+(lk?pix('lock')+'<small>LV '+l+'</small>':'<i></i>')+'</button>'}).join('')+'</div><p class="hint">Your colour is used for your paddle in solo matches (colour-blind mode overrides it).</p>';
   const sk=skins();for(const [kind,lab] of [['paddle','Ship skin'],['ball','Ball skin']]){const l=sk.filter(s=>s.kind===kind);if(!l.length)continue;
    h+='<h3>'+lab+'</h3><div class="pick wide">'+l.map(s=>{const lk=s.lv>L.lv,on=skinOn(s);return '<button data-x="skin:'+ue(s.id)+'" class="'+(on?'on':'')+(lk?' locked':'')+'" aria-pressed="'+on+'" title="'+ue(s.desc)+'">'+(lk?pix('lock'):'')+'<span>'+ue(s.name)+'</span>'+(lk?'<small>LV '+s.lv+'</small>':'<small>'+ue(s.desc)+'</small>')+'</button>'}).join('')+'</div>'}
+  h+='<button class="ghost" data-go="ship">Design your own ship</button>';
   h+='<h3>Data</h3><button class="ghost" data-x="reset">Reset profile</button>';return h}
  sheet.addEventListener('change',e=>{if(e.target.id==='pTitle'){P.title=e.target.value;save();chip()}});
  sheet.addEventListener('input',e=>{if(e.target.id==='pName'){const v=String(e.target.value).toUpperCase().replace(/[^A-Z0-9 _-]/g,'').slice(0,8);if(v!==e.target.value)e.target.value=v;P.name=v.trim();save();chip();if($('nick')&&P.name)$('nick').value=P.name}});
@@ -284,10 +285,11 @@ const UIP=(()=>{
  function chip(){const L=lvInfo(),ml=modeList(),m=ml.find(x=>String(x.id)===curMode());
   $('profChip').innerHTML='<span class="av" style="--pc:'+P.col+'">'+pix(P.av)+'</span><span class="pn"><b>'+ue(P.name||'PLAYER')+'</b><small>LV '+L.lv+'<span class="tt"> · '+ue(P.title||'Rookie')+'</span></small><i class="xpb"><i style="width:'+Math.round(100*L.into/L.next)+'%"></i></i></span>';
   $('profChip').setAttribute('aria-label','Profile: '+(P.name||'Player')+', level '+L.lv);
-  const hb=[['controls','gear','Keys','Controls'],['awards','trophy','Awards','Achievements'],['stats','chart','Stats','Lifetime stats'],['codex','book','Cards','Card codex'],['sound','note','Sound','Sound test'],['help','question','Help','How to play'],['access','eye','Access','Accessibility'],['new','plus','New','What\'s new']];
+  $('shipBtn').innerHTML=pix('ship')+'<span>Design ship</span>';
+  const hb=[['ship','ship','Ship','Design your ship'],['controls','gear','Keys','Controls'],['awards','trophy','Awards','Achievements'],['stats','chart','Stats','Lifetime stats'],['codex','book','Cards','Card codex'],['sound','note','Sound','Sound test'],['help','question','Help','How to play'],['access','eye','Access','Accessibility'],['new','plus','New','What\'s new']];
   if($('modeBtn'))$('modeBtn').innerHTML=pix('flag')+'<span>'+ue(m?m.name:'Classic')+'</span><small>change</small>';
   $('hub').innerHTML=hb.map(([k,ic,n,t])=>'<button data-hub="'+k+'" title="'+ue(t)+'" aria-label="'+ue(t)+'">'+pix(ic)+'<span aria-hidden="true">'+ue(n)+'</span></button>').join('')}
- $('profChip').onclick=()=>show('profile');
+ $('profChip').onclick=()=>show('profile');$('shipBtn').onclick=()=>show('ship');
  $('hub').onclick=e=>{const b=e.target.closest('[data-hub]');if(!b)return;const k=b.dataset.hub;if(k==='access'){openA11y()}else if(k==='controls')CTL.open('ctl');else show(k)};
  // ---------- accessibility ----------
  const ORIG=[...C0],CB=['#f0e442','#56b4e9','#e69f00','#cc79a7','#009e73','#f2f2f2','#d55e00','#4f8fe0'];

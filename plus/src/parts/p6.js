@@ -70,8 +70,9 @@ function applyIdentity(){
  const N=room.N,my=Net.role==='client'?(Net.seat||0):0,nm=[...N0],before=C.join()+names.join();
  if(Net.role)for(const [s,n] of Object.entries(Net.humans))nm[s]=n;
  nm[my]=N0[0];
+ const sh=Array.from({length:N},(_,i)=>SHIP.of(i)).join(),shW=applyIdentity.sh!==sh;applyIdentity.sh=sh;
  fillColours();for(let i=0;i<8;i++){C[i]=i<N?C0[colPick.col[(i+my)%N]??(i+my)%N]:C0[i];names[i]=i<N?nm[(i+my)%N]:nm[i]}
- if(C.join()+names.join()!==before){sceneKey='';ensureView()}
+ if(C.join()+names.join()!==before||shW){sceneKey='';ensureView()}
 }
 // Lobby colours, first come first served (seat -> index into C0). Bots get what is left.
 const colPick={want:{},col:[],mine:null};try{const v=localStorage.swarmCol;if(v!=null&&v!=='')colPick.mine=+v;if(colPick.mine>=0)colPick.want[0]=colPick.mine}catch{}
@@ -128,7 +129,7 @@ async function netOpen(asHost,forced){ // forced: lobby code chosen by host migr
  if(Net.code!==code){link.close();return}
  Net.link=link;
  if(asHost){netSet({h:1,nick:myNick()});netLobby();setStatus('Share the code. Friends pick ONLINE, type it and press JOIN.')}
- else{netSet({g:1,nick:myNick(),cp:colPick.mine});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
+ else{netSet({g:1,nick:myNick(),cp:colPick.mine,shp:SHIP.mine()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
  renderLobby()
 }
 function netPeers(list){
@@ -141,8 +142,9 @@ function netPeers(list){
 const takenSeats=()=>Object.values(Net.assign);
 function seatOrder(){const N=room.N;return [...Array(N).keys()].filter(i=>i&&!(count===2&&i%2)).sort((a,b)=>Math.abs(a-N/2)-Math.abs(b-N/2))}
 function netLobby(){
+ Net.ships=Object.fromEntries(Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic']));
  Net.humans={0:myNick()};for(const [id,s] of Object.entries(Net.assign))Net.humans[s]=Net.nicks[id]||'P'+(s+1);
- netSet({lob:{n:count,th:themeKey(),hu:Object.entries(Net.humans).map(([s,n])=>[+s,n]),co:Object.entries(colPick.want).map(([s,i])=>[+s,i]),ru:RULES.pack(),as:Object.entries(Net.assign),no:Object.entries(Net.refuse)}});
+ netSet({lob:{n:count,th:themeKey(),hu:Object.entries(Net.humans).map(([s,n])=>[+s,n]),co:Object.entries(colPick.want).map(([s,i])=>[+s,i]),sh:[[0,SHIP.mine()],...Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic'])],ru:RULES.pack(),as:Object.entries(Net.assign),no:Object.entries(Net.refuse)}});
  applyIdentity();renderLobby()
 }
 function netReseat(){
@@ -159,6 +161,7 @@ function hostPeers(list){
  for(const g of guests){
   const nick=cleanNick(g.st.nick);
   if(Net.nicks[g.id]!==nick){Net.nicks[g.id]=nick;changed=true}
+  if(!playing&&SHIP.valid(g.st.shp)&&(Net.shipBy??={})[g.id]!==g.st.shp){Net.shipBy[g.id]=g.st.shp;changed=true}
   let s=Net.assign[g.id];
   if(s==null&&!Net.refuse[g.id]){
    changed=true;
@@ -183,7 +186,7 @@ function netMods(){const M=room.P.map(p=>[MK.map(k=>r3(+p.m[k]||0)),[...p.taken]
 function netStart(){
  for(const s of takenSeats())room.seats[s]={remote:1};
  Net.lastIn={};Net.offers={};Net.offerLv={};Net.recent=[];Net.acc=1;Net.modsLv=-1;
- const cf={};for(const k of ['move','boost','speed','wave','rate','power','hold','cool','kick','pulseHold','pulsePow','pulseRad','pulseCool','rounds','bowlH','ultDur','evDur','evRate','draftT'])cf[k]=cfg[k];
+ const cf={};for(const k of ['move','boost','speed','wave','rate','power','hold','cool','kick','pulseHold','pulsePow','pulseRad','pulseCool','rounds','bowlH','ultDur','evDur','evRate','evMax','draftT'])cf[k]=cfg[k];
  cf.ru=RULES.pack();netSet({ep:++Net.epN,cf,dr:null,E:[],s:null,M:null});
 }
 function netEnd(){if(Net.role==='host')netSet({ep:0,s:null,E:[],dr:null})}
@@ -225,6 +228,7 @@ function guestPeers(list){
   const as=(lob.as||[]).find(x=>x[0]===Net.myId),seat=as?+as[1]:null;
   if(!playing){if(lob.th!==themeKey()&&PALETTES[lob.th]){$('realm').value=lob.th;sceneKey=''}if(lob.n!==count&&[2,4,6,8].includes(lob.n))selectCount(lob.n,true)}
   Net.humans=Object.fromEntries((lob.hu||[]).map(([s,n])=>[s,cleanNick(n)]));colPick.want=Object.fromEntries((lob.co||[]).filter(x=>Array.isArray(x)).map(([s,i])=>[+s,+i]));
+  Net.ships=Object.fromEntries((lob.sh||[]).filter(x=>Array.isArray(x)&&SHIP.valid(x[1])).map(([s,v])=>[+s,v]));
   if(seat!==Net.seat&&seat!=null)setStatus('Joined! Waiting for the host to start…');
   if(!playing)Net.seat=seat;
   applyIdentity();ensureView();renderLobby()}

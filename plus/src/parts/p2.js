@@ -43,10 +43,10 @@ const GAME_MODES=[
  {id:'daily',name:'Daily Challenge',desc:'Today\'s seed picks the arena, two twists and every roll. Same for everyone.'},
  {id:'practice',name:'Practice',desc:'No bots, lives never drop. Try every ball type, pick-up and hazard.'}];
 const BOT_LEVELS=[
- {id:'easy',name:'Easy',desc:'Slow, forgiving bots that rarely shoot.',spd:.72,err:55,fire:.45,bank:0,react:.3},
- {id:'normal',name:'Normal',desc:'The classic bots.',spd:1,err:25,fire:1,bank:0,react:0},
- {id:'hard',name:'Hard',desc:'Quick bots that read wall bounces and shoot often.',spd:1.16,err:12,fire:1.6,bank:1,react:0},
- {id:'nightmare',name:'Nightmare',desc:'Near-perfect reads, full-charge corner shots, they hunt the leader.',spd:1.36,err:4,fire:2.4,bank:2,react:0}];
+ {id:'easy',name:'Easy',desc:'Slow, forgiving bots that rarely shoot.',spd:.5,err:105,fire:.15,bank:0,react:.45,ult:.1},
+ {id:'normal',name:'Normal',desc:'Relaxed bots that miss now and then.',spd:.68,err:70,fire:.4,bank:0,react:.22,ult:.3},
+ {id:'hard',name:'Hard',desc:'Quicker bots that shoot back.',spd:.88,err:40,fire:.85,bank:0,react:.08,ult:.7},
+ {id:'nightmare',name:'Nightmare',desc:'Good reads, full-charge corner shots, they hunt the leader.',spd:1.12,err:14,fire:1.6,bank:1,react:0,ult:1}];
 const PERSONAS=[
  {id:'vulture',name:'Vulture',desc:'Shoots at whoever has the fewest lives',fire:1,hold:[.35,1.1]},
  {id:'brawler',name:'Brawler',desc:'Shoots often, at the leader',fire:1.7,hold:[.2,.6]},
@@ -110,8 +110,8 @@ const Engine = (() => {
     o.SP = Math.sqrt(o.L / 215); o.PW = 55 * o.SP; return o; };
   const BASE = { A: 520, BR: 10, LIVES: 6, MR: 125, drop: 190, rim: 160, botBase: 318, gap: 0.40,
       base: lv => Math.min(330 + 26 * lv, 640) * cfg.speed, BOWL: 46, BOWLZ: 150,
-      // The centre bowl pushes balls out in waves: 1, 2, 4, 6, then the rest of the round in waves of up to 7.
-      waves: lv => { const w = [1, 2, 4, 6]; let extra = Math.round(.57 * Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2)); while (extra > 0) { const n = Math.min(7, extra);
+      // The centre bowl pushes balls out in waves: 1, 2, 3, 3, then the rest of the round in waves of up to 5. A wave starts when the last one is gone.
+      waves: lv => { const w = [1, 2, 3, 3]; let extra = Math.round(.4 * Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2)); while (extra > 0) { const n = Math.min(5, extra);
         w.push(n); extra -= n; } return w; } };
   const CFGS = {}; for (const n of [4, 6, 8]) CFGS[n] = mk({ ...BASE, N: n });
   const toL = (c, s, x, y) => [x * c.cs[s] + y * c.sn[s], -x * c.sn[s] + y * c.cs[s]];
@@ -164,11 +164,11 @@ const Engine = (() => {
   const hzPos = (r, h) => h.o ? [Math.cos(h.a + h.w * r.gt) * h.o, Math.sin(h.a + h.w * r.gt) * h.o] : [h.x, h.y];
   function setup(r) {
     r.solo=0; r.fuse=0; r.waves = r.c.waves(r.lv); r.wk = r.waves.map(() => 0);
-    if (r.mode === 'potato') { r.waves = Array(Math.round(.57 * (3 + Math.min(r.lv, 5)))).fill(1); r.wk = r.waves.map(() => 'pot'); }
+    if (r.mode === 'potato') { r.waves = Array(Math.round(.4 * (3 + Math.min(r.lv, 5)))).fill(1); r.wk = r.waves.map(() => 'pot'); }
     else if (r.lv >= 2) {
       const ins = (at, n, k) => { at = Math.min(at, r.waves.length); r.waves.splice(at, 0, n); r.wk.splice(at, 0, k); };
-      if (r.lv % 4 === 2) ins(3, 9, 'mi');           // swarm wave
-      if (r.lv % 4 === 3) ins(2, 3, 'au');            // gold rush
+      if (r.lv % 4 === 2) ins(3, 6, 'mi');           // swarm wave
+      if (r.lv % 4 === 3) ins(2, 2, 'au');            // gold rush
       if (r.lv % 4 === 0 || twist(r, 'giants')) ins(99, 1, 'gi'); // boss
     }
     c0BowlZ(r);
@@ -251,12 +251,12 @@ const Engine = (() => {
       if (b.z > 0 || b.web || MEV.blind(r, s, b) || (b.t === 'gh' && L.id === 'easy' && !ghostVis(r, b))) continue;
       const [lx, ly] = toL(c, s, b.x, b.y), [vx, vy] = toL(c, s, b.vx, b.vy);
       if (Math.hypot(lx - p.u, ly - c.PY) < reach(p) * .9) near++;
-      const jit = ((b.id * 37) % 11 - 5) * 5 * errK;
+      const jit = ((b.id * 37 + s * 5 + (b.bk || 0) * 3) % 11 - 5) * 5 * errK;
       if (vy > 10 && ly < c.PY) { const t = (c.PY - ly) / vy; if (t < bt) { bt = t; best = Math.max(-c.G, Math.min(c.G, lx + vx * t)) + jit; } }
       else if (L.bank) { const q = predict(r, s, b, L.bank); if (q && q[1] < bt) { bt = q[1]; best = Math.max(-c.G, Math.min(c.G, q[0])) + jit; } }
     }
     if (best === null && per.id === 'keeper') best = 0;
-    if (p.ult >= 1 && r.ph === 'play') { const [ox, oy] = toW(c, s, p.u, c.PY); let k = 0; for (const b of r.balls) if (Math.hypot(b.x - ox, b.y - oy) < .5 * c.A) k++; if (k >= 3 || (k >= 1 && p.lives <= 1)) p.ultQ = true; }
+    if (p.ult >= 1 && r.ph === 'play') { const [ox, oy] = toW(c, s, p.u, c.PY); let k = 0; for (const b of r.balls) if (Math.hypot(b.x - ox, b.y - oy) < .5 * c.A) k++; if ((k >= 3 || (k >= 1 && p.lives <= 1)) && Math.random() < L.ult * .02) p.ultQ = true; }
     if (p.inv.length && p.inv[0] === 'bomb' && r.ph === 'play' && Math.random() < .004) { const tg = pickTarget(r, s); if (tg >= 0) { const [gx, gy] = toW(c, tg, 0, c.A), [lx, ly] = toL(c, s, gx, gy); p.aim = Math.max(-1, Math.min(1, Math.atan2(lx - p.u, -(ly - c.PY)) / 1.48)); useItem(r, s, 'bomb'); } }
     else if (p.inv.length && near && Math.random() < .004) useItem(r, s, p.inv[0]);
     p.tu = (best === null ? 0 : best) / (c.G - width(p));
@@ -376,15 +376,17 @@ const Engine = (() => {
     MEV.tick(r, dt);
     const potWait = (r.mode === 'potato' && r.balls.length > 0) || MEV.hold(r);
     if (!r.pour && !potWait) r.spT -= dt;
-    const live = r.balls.length;
-    if (!r.pour && !potWait && r.wi < r.waves.length && live <= 1 && r.spT > 1.6 / pace) r.spT = 1.6 / pace; // field nearly empty: next wave comes early
+    // the next wave waits until every ball of the last one is gone (balls brought in by a map event do not count while it runs)
+    const live = MEV.waveBalls(r);
+    if (!r.pour && !potWait && r.wi > 0 && r.wi < r.waves.length && live > 0) r.spT = Math.max(r.spT, 1.4 / pace);
+    r.stale = live > 0 && !r.pour ? (r.stale || 0) + dt : 0;
     if (!r.pour && !potWait && r.wi < r.waves.length && r.spT <= 0) {
       r.pour = { n: r.waves[r.wi], k: 0, t: 0, seats: r.aim.seats, kind: r.wk[r.wi] || 0 };
       r.ev.push(['wave', r.wi, r.pour.n, +r.aim.ang.toFixed(3)]);
       if (r.pour.kind && r.pour.kind !== 'pot') r.ev.push(['sw', 0, 0, -1, BT_KEYS.indexOf(r.pour.kind)]);
       r.wi++;
     }
-    if (r.pour && !MEV.hold(r) && (r.pour.t -= dt) <= 0) {
+    if (r.pour && !MEV.hold(r) && !MEV.full(r) && (r.pour.t -= dt) <= 0) {
       // The floating bowl tips toward the wave's target players and the balls fall out one after another.
       const P = r.pour, k = P.k, tg = P.seats, sp = c.base(r.lv) * .8 * (.8 + .2 * warm);
       const s = tg[k % tg.length], [gx, gy] = toW(c, s, rnd(-.55, .55) * c.G, c.A);
@@ -393,13 +395,13 @@ const Engine = (() => {
       if (P.kind === 'pot') nb.bomb = Math.max(6, rnd(10, 13) - r.lv * .5);
       r.balls.push(nb);
       r.spawned++; P.k++; P.t = .55 / ((cfg.rate || 1) * (.6 + .4 * warm)) * (P.kind === 'mi' ? .3 : 1);
-      if (P.k >= P.n) { r.pour = null; r.spT = r.wi < r.waves.length ? (4.6 + P.n * (P.kind === 'mi' ? .15 : .45)) / pace : 0; if (r.wi < r.waves.length) nextAim(r); }
+      if (P.k >= P.n) { r.pour = null; r.spT = r.wi < r.waves.length ? 1.4 / pace : 0; if (r.wi < r.waves.length) nextAim(r); }
     }
     const final = r.wi>=r.waves.length && !r.pour && r.balls.length===1 && !r.balls[0].z && r.mode !== 'potato' && !MEV.live(r);
     r.solo=final?r.solo+dt:0;
     if(final && r.balls[0].last<0)r.solo=Math.min(r.solo,20.001);
     r.fuse=Math.max(0,r.solo-20);
-    const bs = (c.base(r.lv) * (.8 + .2 * warm) + r.fuse*64) * (twist(r, 'swift') ? 1.15 : 1);
+    const bs = (c.base(r.lv) * (.8 + .2 * warm) + r.fuse*64 + Math.min(640, Math.max(0, r.stale - 3) * 32)) * (twist(r, 'swift') ? 1.15 : 1);
     if(r.fuse>=10){
       const b=r.balls[0];
       if(b.last>=0 && r.P[b.last].lives>0){
@@ -538,7 +540,7 @@ const Engine = (() => {
       }
     }
     r.pu = r.pu.filter(q => !q.dead);
-    if (add.length) r.balls.push(...add);
+    for (const q of add) if (!MEV.full(r)) r.balls.push(q);
     const bl = r.balls;
     for (let i = 0; i < bl.length; i++) for (let j = i + 1; j < bl.length; j++) {
       const a = bl[i], b = bl[j]; if (a.dead || b.dead || a.web || b.web || a.z > 0 || b.z > 0 || a.t === 'gh' || b.t === 'gh') continue;

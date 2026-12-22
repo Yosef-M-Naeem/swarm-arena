@@ -7,13 +7,16 @@ const MAPEV={
  Space:{name:'BLACK HOLE',col:'#f2c48a',lines:['A BLACK HOLE CROSSES THE ARENA','IT BENDS EVERY BALL AND SLINGS THEM OUT 3X FASTER'],goal:'WATCH THE EVENT HORIZON',tick:'SPACE IS BENDING'},
  Desert:{name:'SANDSTORM',col:'#e0b070',lines:['A STORM CIRCLES THE ARENA','SAND BLOWS OVER PART OF THE MAP'],goal:'PLAY THROUGH THE STORM',tick:'THE WIND PICKS UP'},
  City:{name:'MAFIA',col:'#e8c45a',lines:['THE ROULETTE PICKS ONE PLAYER AS THE MAFIA','EVERYONE ELSE IS A COP · SHOOT HIS BULLETS BACK'],goal:'',tick:'SIRENS IN THE DISTANCE'},
- Reef:{name:'HURRICANE',col:'#5ec8d8',lines:['THE BOWL IS NOW A SHIP IN A STORM','EVERY BALL DRIFTS THE WAY IT SWAYS'],goal:'READ THE SWAY',tick:'THE SEA IS RISING'},
+ Reef:{name:'HURRICANE',col:'#5ec8d8',lines:['THE WHOLE ARENA IS A SHIP IN A STORM','THE DECK TILTS WITH THE WIND AND EVERY BALL ROLLS DOWNHILL'],goal:'WATCH THE TILT',tick:'THE SEA IS RISING'},
  Jungle:{name:'SPIDER NEST',col:'#b8d890',lines:['WEBS CATCH BALLS · A FULL WEB BURSTS','HIT THE SPIDER TO END IT, OR THEY ALL LET GO AT ONCE'],goal:'HIT THE SPIDER',tick:'SOMETHING IS CRAWLING'},
  Moon:{name:'METEOR SHOWER',col:'#cfe8ff',lines:['FAST COMETS AND BIG MOON ROCKS FLY IN FROM SPACE','ROCKS DEAL 1.5 DAMAGE'],goal:'ROCKS DEAL 1.5 DAMAGE',tick:'COMETS ON THE RADAR'}};
 const MEV_ST=['idle','warn','spin','on'];
 const MEV=(()=>{
  const tau2=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),W=(r,s,x,y)=>Engine.toW(r.c,s,x,y),VR=74;
- const HR=44,sup=n=>1+Math.round(n*.23); // black hole radius; balls kept in play during an event
+ const HR=44,sup=n=>1+Math.round(n*.15); // black hole radius; balls kept in play once a round's own waves are used up
+ const cap=()=>Math.max(2,+cfg.evMax||6),full=r=>r.me?.st==='on'&&r.balls.length>=cap(),half=()=>Math.ceil(cap()/2),dry=r=>r.wi>=r.waves.length&&!r.pour;
+ // balls the next wave has to wait for: everything, except what an event brought in while that event runs
+ const waveBalls=r=>r.me?.st==='on'?r.balls.reduce((a,b)=>a+(b.ev?0:1),0):r.balls.length;
  // the black hole wanders over the whole floor (t = seconds since it opened)
  const hole=(m,t)=>{const k=Math.min(1,t/2),a=(m.ang||0)+(m.dir||1)*t*.31,q=250*Math.sin(t*.47+.6);return {x:Math.cos(a)*q,y:Math.sin(a)*q*.9,a:0,st:0,k}};
  const alive=r=>r.P.map((p,i)=>i).filter(i=>r.P[i].lives>0&&!r.P[i].disabled);
@@ -25,11 +28,11 @@ const MEV=(()=>{
  const xpOf=r=>r.P.reduce((a,p)=>a+p.st.hits+p.st.saves*2+p.st.gf*3,0);
  const free=r=>r.balls.reduce((a,b)=>a+(b.web?0:1),0),count=(r,t)=>r.balls.reduce((a,b)=>a+(b.t===t?1:0),0);
  const nextSeat=(r)=>{const al=alive(r);if(!al.length)return 0;r.me.rs=((r.me.rs??Math.floor(Math.random()*al.length))+1+Math.floor(Math.random()*2))%al.length;return al[r.me.rs]};
- function put(r,o){r.balls.push(Object.assign({id:r.nid++,x:0,y:0,z:0,vz:0,vx:0,vy:0,hot:0,last:-1,prev:-1,cap:-1,t:0,bk:0},o))}
+ function put(r,o){r.balls.push(Object.assign({id:r.nid++,x:0,y:0,z:0,vz:0,vx:0,vy:0,hot:0,last:-1,prev:-1,cap:-1,t:0,bk:0,ev:1},o))}
  // a ball from the bowl (or the volcano's mouth) toward a living player
  function lob(r,t,z,vz,k=1){const c=r.c,s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy,gx),sp=c.base(r.lv)*.85*k;put(r,{x:Math.cos(a)*20,y:Math.sin(a)*20,z,vz,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t})}
- // keep the arena busy even when the round's own waves are used up
- function supply(r,dt,min,t=0){const m=r.me;if(free(r)<min&&!r.pour&&(m.sp-=dt)<=0){m.sp=1.4;lob(r,t,r.c.BOWLZ,90)}}
+ // the round's own waves keep coming during an event; this only fills in once they are used up
+ function supply(r,dt,min,t=0){const m=r.me;if(dry(r)&&!full(r)&&free(r)<min&&!r.pour&&(m.sp-=dt)<=0){m.sp=1.4;lob(r,t,r.c.BOWLZ,90)}}
  function wide(r,s,on){const p=r.P[s];if(p&&!!p.bw!==on){p.bw=on;p.m.width+=on?.5:-.5}}
  function reset(r){if(!r.me)r.me=fresh();const m=r.me;r.P.forEach((p,i)=>{wide(r,i,false);p.fx.ice=0;p.mv=0});for(const b of r.balls)b.web=0;
   Object.assign(m,{st:'idle',t:0,sp:0,boss:-1,lit:-1,webs:[],spd:null,hp:0});}
@@ -76,10 +79,10 @@ const MEV=(()=>{
    if(i!==m.lit){m.lit=i;ev(r,'mevt',0,0,i)}if(m.t<=0)start(r);return}
   if(m.t<=0){finish(r,0,-1);return}
   if(b==='Volcano'){m.up=Math.min(1,(m.dur-m.t)/1.6);
-   if(m.up>=1&&(m.sp-=dt)<=0&&count(r,'fb')<2+Math.ceil(n*.42)){m.sp=Math.max(.75,2.1-.14*n);lob(r,'fb',150,430,1.05);ev(r,'mevv',0,0,-1)}}
+   if(m.up>=1&&(m.sp-=dt)<=0&&count(r,'fb')<1+Math.ceil(n*.35)&&!full(r)){m.sp=Math.max(.75,2.1-.14*n);lob(r,'fb',150,430,1.05);ev(r,'mevv',0,0,-1)}}
   else if(b==='Glacier')supply(r,dt,sup(n),'fr');
-  else if(b==='Space'){const S=m.spd=hole(m,m.dur-m.t);if(m.t>1.5&&free(r)<sup(n)&&(m.sp-=dt)<=0){m.sp=1.3;const s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy-S.y,gx-S.x),sp=c.base(r.lv)*1.1;put(r,{x:S.x+Math.cos(a)*(HR+12),y:S.y+Math.sin(a)*(HR+12),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,cz:1.5,hcd:.8});ev(r,'mevx',R(S.x),R(S.y),-1)}}
-  else if(b==='Moon'){if((m.sp-=dt)<=0&&count(r,'co')+count(r,'mr')<sup(n)+1){m.sp=rnd(1.4,2.4);const rock=Math.random()<.5,a=Math.random()*tau2,o=a+Math.PI+rnd(-.3,.3),D=c.A*1.95;
+  else if(b==='Space'){const S=m.spd=hole(m,m.dur-m.t);if(m.t>1.5&&dry(r)&&!full(r)&&free(r)<sup(n)&&(m.sp-=dt)<=0){m.sp=1.3;const s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy-S.y,gx-S.x),sp=c.base(r.lv)*1.1;put(r,{x:S.x+Math.cos(a)*(HR+12),y:S.y+Math.sin(a)*(HR+12),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,cz:1.5,hcd:.8});ev(r,'mevx',R(S.x),R(S.y),-1)}}
+  else if(b==='Moon'){if((m.sp-=dt)<=0&&!full(r)&&r.balls.reduce((a,b)=>a+(b.ev?1:0),0)<Math.min(sup(n)+1,half())){m.sp=rnd(1.4,2.4);const rock=Math.random()<.5,a=Math.random()*tau2,o=a+Math.PI+rnd(-.3,.3),D=c.A*1.95;
     put(r,{x:Math.cos(a)*D,y:Math.sin(a)*D,z:300,vz:rock?0:450,vx:Math.cos(o)*(rock?640:800),vy:Math.sin(o)*(rock?640:800),t:rock?'mr':'co',surge:rock?0:1.4});ev(r,'mevc',R(Math.cos(a)*D),R(Math.sin(a)*D),-1)}}
   else if(b==='Desert'){m.ang+=m.dir*dt*tau2/16;supply(r,dt,sup(n))}
   else if(b==='City'){if(r.P[m.boss].lives<=0)finish(r,1,-1)}
@@ -90,8 +93,8 @@ const MEV=(()=>{
    supply(r,dt,sup(n))}
  }
  const c0=r=>r.c.base(r.lv)*.9;
- // the bowl stops pouring while something else is the source of balls
- const hold=r=>live(r)&&(r.me.st!=='warn'||r.biome==='Volcano');
+ // waves keep coming during events; only the volcano (it stands where the bowl was) and the roulette pause them
+ const hold=r=>live(r)&&(r.me.st==='spin'||r.biome==='Volcano');
  const type=r=>is(r,'Glacier')?(Math.random()<.65?'fr':0):is(r,'Moon')&&Math.random()<.5?'mr':0;
  // bouncing off a round thing in the arena; true when the ball was moving into it
  function round(b,x,y,rad,k=1.1){const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy)||1;if(d>=rad)return 0;const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;b.x=x+nx*rad;b.y=y+ny*rad;if(vn>=0)return 1;b.vx-=2*vn*nx;b.vy-=2*vn*ny;b.vx*=k;b.vy*=k;return 2}
@@ -129,7 +132,7 @@ const MEV=(()=>{
   m.gt=(m.gt||0)-dt;
   if(r.seats[s]&&(p.mag&&p.pulse||p.alt&&!p.pull&&!(p.pc>0)))return false; // the normal pulse still works, magnet = tommy gun
   p.mag=p.pulse=false;p.ch=0;p.cd=0;
-  if(p.pull&&m.gt<=0&&count(r,'bu')<1.4+cops*.63){m.gt=.3+.6/cops;const th=p.aim*1.4+rnd(-.05,.05),[x,y]=W(r,s,p.u+Math.sin(th)*20,c.PY-34),[dx,dy]=W(r,s,Math.sin(th),-Math.cos(th)),sp=c.base(r.lv)*1.75;
+  if(p.pull&&m.gt<=0&&count(r,'bu')<Math.min(1.4+cops*.45,half())&&!full(r)){m.gt=.3+.6/cops;const th=p.aim*1.4+rnd(-.05,.05),[x,y]=W(r,s,p.u+Math.sin(th)*20,c.PY-34),[dx,dy]=W(r,s,Math.sin(th),-Math.cos(th)),sp=c.base(r.lv)*1.75;
    put(r,{x,y,vx:dx*sp,vy:dy*sp,last:s,t:'bu',bolt:.35});ev(r,'mevg',R(x),R(y),s)}
   return true}
  // how far a paddle really moves this step
@@ -144,7 +147,7 @@ const MEV=(()=>{
  function unpack(r,a,my,Rr){if(!Array.isArray(a))return;const m=r.me||(r.me=fresh()),rot=my*tau2/r.N,L=(x,y)=>Engine.toL(r.c,my,x,y);
   m.st=MEV_ST[a[0]]||'idle';m.bar=a[1];m.t=a[2];m.dur=a[3];m.ang=a[4]-rot;m.sw=a[5];m.hp=a[6];m.hpm=a[7];m.boss=Rr(a[8]);m.lit=Rr(a[9]);m.dir=a[12];
   if(a[10]){const [x,y]=L(a[10][0],a[10][1]);m.spd={x,y,a:a[10][2]-rot,st:a[10][3]}}else m.spd=null;m.webs=(a[11]||[]).map(w=>{const [x,y]=L(w[0],w[1]);return {x,y,r:46,off:w[2],n:w[3]}});m.up=Math.min(1,(m.dur-m.t)/1.6)}
- return {tick,ball,goal,gun,isGun,move,hold,type,live,is,hidden,blind,target,reset,force,info,pack,unpack,alive,VR,
+ return {full,waveBalls,tick,ball,goal,gun,isGun,move,hold,type,live,is,hidden,blind,target,reset,force,info,pack,unpack,alive,VR,
   HR,trail:b=>b.t==='co'?70:b.cz>0?56:b.t==='mr'?30:16,life:b=>b.t==='co'?.7:b.cz>0?.55:b.t==='mr'?.28:.11}
 })();
 

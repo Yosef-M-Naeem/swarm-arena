@@ -50,7 +50,7 @@ const ITEMS=(()=>{
   let t=$('draftTimer');if(!t){$('cards').insertAdjacentHTML('beforebegin','<div id="draftTimer" role="timer"><b></b><span></span></div>');t=$('draftTimer')}
   t.hidden=!(room.dl>0);if(t.hidden)return;
   const n=Math.ceil(room.dl);t.firstElementChild.style.width=Math.min(100,room.dl/(room.dlm||max||20)*100)+'%';
-  if(n!==secs){secs=n;t.lastElementChild.textContent=n+' S TO PICK';t.classList.toggle('low',n<=5);if(n<=5)sound(n===1?660:440,.06,n===1?660:440,'square',.025)}}
- function auto(){if(CXB)CXB=false;if(offers.length){note='TIME UP · FIRST CARD TAKEN';until=clock+2;pick(0)}}
+  if(n+CXS!==secs){secs=n+CXS;t.lastElementChild.textContent=n+(CXS==='shop'?' S FOR SHOP AND CARDS':' S TO PICK');t.classList.toggle('low',n<=5);if(n<=5)sound(n===1?660:440,.06,n===1?660:440,'square',.025)}}
+ function auto(){CXS='cards';CXB=false;if(offers.length){note='TIME UP · FIRST CARD TAKEN';until=clock+2;pick(0)}}
  return {tick,next,use}
 })();
