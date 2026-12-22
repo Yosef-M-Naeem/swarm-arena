@@ -108,7 +108,7 @@ function hopper(){
   cols.push({c:'SUDDEN DEATH',v:tl.toFixed(1),col:UI.warn,w:Math.max(capW('SUDDEN DEATH'),pxWidth('0.0',s*1.5))});
   cols.push({c:'LAST TOUCH',v:who||'—',vc:C[f?.last]||UI.mute,small:true,w:Math.max(capW('LAST TOUCH'),pxWidth(who||'-',s))});
  }else{
-  const segW=s>1.5?12:9,bw=nw*(segW+2)-2;
+  const segW=nw>12?5:nw>8?7:s>1.5?12:9,bw=nw*(segW+2)-2;
   cols.push({c:room.ph==='inter'?'CLEAR':'WAVE '+Math.min(room.wi+(room.wi<nw?1:0),nw)+'/'+nw,bar:true,segW,w:Math.max(capW('WAVE 00/00'),bw)});
   cols.push({c:'INCOMING',v:String(left),w:Math.max(capW('INCOMING'),pxWidth('00',s*1.5))});
   cols.push({c:'IN PLAY',v:String(inPlay),w:Math.max(capW('IN PLAY'),pxWidth('00',s*1.5))});

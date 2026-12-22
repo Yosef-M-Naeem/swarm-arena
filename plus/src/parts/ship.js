@@ -1,11 +1,12 @@
-// ===== Ship designer: build your own paddle from blocks. Fixed grid 23 x 7, 4 layers, SHIP.MAX blocks, two paints (white, player colour). =====
-// A design is a string '#' + 215 letters (3 cells per letter, base 3). SHIP.of(i) = what seat i (local view) flies; online it travels in the lobby state.
+// ===== Ship designer: build your own paddle from blocks. Fixed grid 23 x 7, 4 layers, SHIP.MAX blocks, four paints (white, player colour, grey, light player colour). =====
+// A design is a string '#' + 322 letters (2 cells per letter, base 5; older 215-letter designs in base 3 still load). SHIP.of(i) = what seat i (local view) flies; online it travels in the lobby state.
 const SHIP=(()=>{
  const L=23,D=7,H=4,MAX=240,N=L*D*H,AB='abcdefghijklmnopqrstuvwxyz_',at=(x,y,z)=>y*L*D+z*L+x;
- const enc=a=>{let s='#';for(let i=0;i<N;i+=3)s+=AB[(a[i]||0)+3*(a[i+1]||0)+9*(a[i+2]||0)];return s};
- const dec=s=>{const a=new Uint8Array(N);for(let i=0;i<215;i++){const v=AB.indexOf(s[i+1]);[v%3,Math.floor(v/3)%3,Math.floor(v/9)].forEach((q,k)=>{if(i*3+k<N)a[i*3+k]=q})}return a};
+ const enc=a=>{let s='#';for(let i=0;i<N;i+=2)s+=AB[(a[i]||0)+5*(a[i+1]||0)];return s};
+ const dec=s=>{const a=new Uint8Array(N);if(s.length>216){for(let i=0;i<322;i++){const v=AB.indexOf(s[i+1]);a[i*2]=v%5;a[i*2+1]=Math.floor(v/5)}return a}
+  for(let i=0;i<215;i++){const v=AB.indexOf(s[i+1]);[v%3,Math.floor(v/3)%3,Math.floor(v/9)].forEach((q,k)=>{if(i*3+k<N)a[i*3+k]=q})}return a};
  const cnt=a=>a.reduce((n,v)=>n+(v?1:0),0);
- const valid=s=>typeof s==='string'&&(/^[a-z]{1,10}$/.test(s)||/^#[a-z_]{215}$/.test(s)&&cnt(dec(s))<=MAX);
+ const valid=s=>typeof s==='string'&&(/^[a-z]{1,10}$/.test(s)||(/^#[a-y]{322}$/.test(s)||/^#[a-z_]{215}$/.test(s))&&cnt(dec(s))<=MAX);
  const mk=f=>{const a=new Uint8Array(N);for(let y=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<L;x++)a[at(x,y,z)]=f(Math.abs(x-11),y,z)||0;return a};
  const START={
   Racer:mk((x,y,z)=>y===0?(z>=1&&z<=5&&x<=11-Math.abs(z-3)?(x>=8?2:1):0):y===1?(x<=3&&z>=2&&z<=5||x>=9&&z>=2&&z<=4?2:x<=6&&z>=3&&z<=4?1:0):y===2?(x<=1&&z>=3&&z<=5?1:0):0),
@@ -16,7 +17,7 @@ const SHIP=(()=>{
  const str=()=>enc(a),mine=()=>VFX.opt.paddle==='custom'?str():VFX.opt.paddle;
  const of=i=>{if(i===0)return mine();if(!Net.role)return 'classic';const my=Net.role==='client'?Net.seat||0:0;return Net.ships?.[(i+my)%room.N]||'classic'};
  // voxel function for the 3D view; the thin keel always shows the true width of the paddle
- const fn=s=>{const d=dec(s);return (x,y,z)=>{const v=y<H?d[at(x+11,y,z)]:0;return v?(v===1?'w':'p'):y===0&&z===3?'d':''}};
+ const fn=s=>{const d=dec(s);return (x,y,z)=>{const v=y<H?d[at(x+11,y,z)]:0;return v?' wpgs'[v]:y===0&&z===3?'d':''}};
  function publish(){if(Net.role==='client')netSet({shp:mine()});else if(Net.role==='host'&&!playing)netLobby()}
  // ---------- editor (a screen in the menu sheet) ----------
  let paint=2,layer=0,mirror=true,rot=0,undo=[],cur=[11,3],full=0,kb=false;
@@ -33,22 +34,22 @@ const SHIP=(()=>{
   '<div class="shipRow" id="shTools"></div></div>'+
   '<canvas id="shGrid" width="'+L*24+'" height="'+(D*24+18)+'" tabindex="0" role="application" aria-label="Ship grid, 23 long and 7 wide. Arrow keys move, space paints, Page up and Page down change the layer."></canvas>'+
   '<div class="shipRow" id="shMore"></div><small>Drag to paint, right-click to erase. The dim line is the full paddle width: it is always there, so the hit area stays the same for every design. Friends see your ship online.</small></div>'}
- function tools(){const c=PCOL();$('shTools').innerHTML=btn('p2','<i style="background:'+c+'"></i>Your colour',paint===2)+btn('p1','<i style="background:#ecebe6"></i>White',paint===1)+btn('p0','Erase',paint===0)+'<span class="sp"></span><span id="shCnt" aria-live="polite"></span>';
+ function tools(){const c=PCOL();$('shTools').innerHTML=btn('p2','<i style="background:'+c+'"></i>Your colour',paint===2)+btn('p4','<i style="background:'+hue(4)+'"></i>Light colour',paint===4)+btn('p1','<i style="background:#ecebe6"></i>White',paint===1)+btn('p3','<i style="background:'+GREY+'"></i>Grey',paint===3)+btn('p0','Erase',paint===0)+'<span class="sp"></span><span id="shCnt" aria-live="polite"></span>';
   $('shMore').innerHTML=[0,1,2,3].map(i=>btn('l'+i,'Layer '+(i+1),layer===i)).join('')+btn('mir','Mirror',mirror)+btn('undo','Undo',null,undo.length?'':' disabled')+btn('clear','Clear')+btn('rot','Turn preview')+
    '<span class="sp"></span>'+Object.keys(START).map(k=>btn('t:'+k,k)).join('')+btn('use',VFX.opt.paddle==='custom'?'In use ✓':'Use this ship').replace('<button','<button class="use"')}
- const PCOL=()=>C[0]||'#bcff32',shade=(h,k)=>{const n=parseInt(h.slice(1),16);return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join()+')'};
+ const GREY='#7d818f',PCOL=()=>C[0]||'#bcff32',hue=v=>v===1?'#ecebe6':v===3?GREY:v===4?'#'+[1,3,5].map(i=>Math.round((parseInt(PCOL().slice(i,i+2),16)+255)/2).toString(16).padStart(2,'0')).join(''):PCOL(),shade=(h,k)=>{const n=parseInt(h.slice(1),16);return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join()+')'};
  function drawGrid(){const cv=$('shGrid');if(!cv)return;const q=cv.getContext('2d'),c=PCOL();q.fillStyle='#0b0d15';q.fillRect(0,0,cv.width,cv.height);q.fillStyle='#8a8ea1';q.font='600 11px Space,monospace';q.textAlign='center';q.fillText('FRONT · FACES THE ARENA',cv.width/2,12);
   for(let z=0;z<D;z++)for(let x=0;x<L;x++){const X=x*24,Y=z*24+18,v=a[at(x,layer,z)],b=layer?a[at(x,layer-1,z)]:0;q.fillStyle=(x+z)%2?'#141724':'#181c2b';q.fillRect(X,Y,23,23);
-   if(!v&&b){q.globalAlpha=.28;q.fillStyle=b===1?'#ecebe6':c;q.fillRect(X+5,Y+5,13,13);q.globalAlpha=1}
+   if(!v&&b){q.globalAlpha=.28;q.fillStyle=hue(b);q.fillRect(X+5,Y+5,13,13);q.globalAlpha=1}
    if(!v&&layer===0&&z===3){q.fillStyle=shade(c,.35);q.fillRect(X,Y+9,23,5)}
-   if(v){const h=v===1?'#ecebe6':c;q.fillStyle=h;q.fillRect(X,Y,23,23);q.fillStyle=shade(h,.7);q.fillRect(X,Y+18,23,5)}}
+   if(v){const h=hue(v);q.fillStyle=h;q.fillRect(X,Y,23,23);q.fillStyle=shade(h,.7);q.fillRect(X,Y+18,23,5)}}
   if(kb){q.strokeStyle='#fff';q.lineWidth=2;q.strokeRect(cur[0]*24+1,cur[1]*24+19,21,21)}
   const n=cnt(a),e=$('shCnt');if(e){e.textContent=n+' / '+MAX+' BLOCKS';e.className=full>performance.now()||n>=MAX?'full':''}}
  function drawView(){const cv=$('shView');if(!cv)return;const q=cv.getContext('2d'),c=PCOL(),s=11;q.fillStyle='#0b0d15';q.fillRect(0,0,cv.width,cv.height);
   const R=(x,z)=>rot===0?[x,z]:rot===1?[z,L-1-x]:rot===2?[L-1-x,D-1-z]:[D-1-z,x],W2=rot%2?D:L,Z2=rot%2?L:D,l=[];
-  for(let y=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<L;x++){const v=a[at(x,y,z)]||(y===0&&z===3?3:0);if(v)l.push([...R(x,z),y,v])}
+  for(let y=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<L;x++){const v=a[at(x,y,z)]||(y===0&&z===3?9:0);if(v)l.push([...R(x,z),y,v])}
   l.sort((p,r)=>p[0]+p[1]+p[2]-r[0]-r[1]-r[2]||p[2]-r[2]);const ox=cv.width/2-(W2-Z2)*s/2,oy=cv.height/2-(W2+Z2-2)*s/4+s*.6;
-  for(const [x,z,y,v] of l){const h=v===1?'#ecebe6':v===3?'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*.45).toString(16).padStart(2,'0')).join(''):c,X=ox+(x-z)*s,Y=oy+(x+z)*s/2-y*s;
+  for(const [x,z,y,v] of l){const h=v===9?'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*.45).toString(16).padStart(2,'0')).join(''):hue(v),X=ox+(x-z)*s,Y=oy+(x+z)*s/2-y*s;
    const f=(k,p)=>{q.fillStyle=shade(h,k);q.beginPath();p.forEach(([u,w],i)=>i?q.lineTo(X+u,Y+w):q.moveTo(X+u,Y+w));q.fill()};
    f(1,[[0,-s/2],[s,0],[0,s/2],[-s,0]]);f(.78,[[-s,0],[0,s/2],[0,s*1.5],[-s,s]]);f(.58,[[s,0],[0,s/2],[0,s*1.5],[s,s]])}}
  const redraw=()=>{drawGrid();drawView()};

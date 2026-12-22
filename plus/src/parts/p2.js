@@ -110,7 +110,7 @@ const Engine = (() => {
     o.SP = Math.sqrt(o.L / 215); o.PW = 55 * o.SP; return o; };
   const BASE = { A: 520, BR: 10, LIVES: 6, MR: 125, drop: 190, rim: 160, botBase: 318, gap: 0.40,
       base: lv => Math.min(330 + 26 * lv, 640) * cfg.speed, BOWL: 46, BOWLZ: 150,
-      // The centre bowl pushes balls out in waves: 1, 2, 3, 3, then the rest of the round in waves of up to 5. A wave starts when the last one is gone.
+      // The centre bowl pushes balls out in waves: 1, 2, 3, 3, then the rest of the round in waves of up to 5. 'Balls per round' scales it (more balls = bigger waves up to 8, then more waves).
       waves: lv => { const w = [1, 2, 3, 3]; let extra = Math.round(.4 * Math.min(78, (lv - 1) * 8 + Math.max(0, count - 4) * 2)); while (extra > 0) { const n = Math.min(5, extra);
         w.push(n); extra -= n; } return w; } };
   const CFGS = {}; for (const n of [4, 6, 8]) CFGS[n] = mk({ ...BASE, N: n });
@@ -171,6 +171,9 @@ const Engine = (() => {
       if (r.lv % 4 === 3) ins(2, 2, 'au');            // gold rush
       if (r.lv % 4 === 0 || twist(r, 'giants')) ins(99, 1, 'gi'); // boss
     }
+    const q = +cfg.ballR || 1;
+    if (q !== 1) { const w = [], k = []; let c = 0; r.waves.forEach((n, i) => { if (r.wk[i] === 'gi') { w.push(n); k.push('gi'); return; }
+      c += n * q; let m = Math.round(c); c -= m; while (m > 0) { const x = Math.min(8, m); w.push(x); k.push(r.wk[i]); m -= x; } }); if (!w.length) { w.push(1); k.push(0); } r.waves = w; r.wk = k; }
     c0BowlZ(r);
     if (r.lv > 1 && r.rounds) r.P.forEach((p, i) => { if (p.disabled) return; const ml = p.ml || r.c.LIVES; if (p.lives < ml) { const was = p.lives; p.lives = ml; p.chip = 0; p.rs = 0; p.cb = 0; if (was <= 0) { const [x, y] = toW(r.c, i, 0, r.c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), i]); } } });
     r.wi = 0; r.total = r.waves.reduce((a, b) => a + b, 0); r.spawned = 0; r.spT = 2.6; r.pour = null; r.balls = []; r.pu = []; r.puT = 10;
@@ -375,16 +378,18 @@ const Engine = (() => {
     const warm = Math.min(1, r.mt / 90), pace = (cfg.wave || 1) * (.5 + .5 * warm * warm) * (1 + .06 * Math.min(10, r.lv - 1));
     MEV.tick(r, dt);
     const potWait = (r.mode === 'potato' && r.balls.length > 0) || MEV.hold(r);
-    if (!r.pour && !potWait) r.spT -= dt;
-    // the next wave waits until every ball of the last one is gone (balls brought in by a map event do not count while it runs)
+    // 'Next wave starts after': seconds from the start of one wave to the start of the next, waves may overlap.
+    // 0 = the next wave waits until every ball of the last one is gone (event balls do not count).
+    const gap = r.mode === 'potato' ? 0 : +cfg.waveGap || 0;
+    if ((!r.pour || gap) && !potWait) r.spT -= dt;
     const live = MEV.waveBalls(r);
-    if (!r.pour && !potWait && r.wi > 0 && r.wi < r.waves.length && live > 0) r.spT = Math.max(r.spT, 1.4 / pace);
-    r.stale = live > 0 && !r.pour ? (r.stale || 0) + dt : 0;
+    if (!gap && !r.pour && !potWait && r.wi > 0 && r.wi < r.waves.length && live > 0) r.spT = Math.max(r.spT, 1.4 / pace);
+    r.stale = live > 0 && !r.pour && (!gap || r.wi >= r.waves.length) ? (r.stale || 0) + dt : 0;
     if (!r.pour && !potWait && r.wi < r.waves.length && r.spT <= 0) {
       r.pour = { n: r.waves[r.wi], k: 0, t: 0, seats: r.aim.seats, kind: r.wk[r.wi] || 0 };
       r.ev.push(['wave', r.wi, r.pour.n, +r.aim.ang.toFixed(3)]);
       if (r.pour.kind && r.pour.kind !== 'pot') r.ev.push(['sw', 0, 0, -1, BT_KEYS.indexOf(r.pour.kind)]);
-      r.wi++;
+      r.wi++; if (gap) r.spT = gap;
     }
     if (r.pour && !MEV.hold(r) && !MEV.full(r) && (r.pour.t -= dt) <= 0) {
       // The floating bowl tips toward the wave's target players and the balls fall out one after another.
@@ -395,7 +400,7 @@ const Engine = (() => {
       if (P.kind === 'pot') nb.bomb = Math.max(6, rnd(10, 13) - r.lv * .5);
       r.balls.push(nb);
       r.spawned++; P.k++; P.t = .55 / ((cfg.rate || 1) * (.6 + .4 * warm)) * (P.kind === 'mi' ? .3 : 1);
-      if (P.k >= P.n) { r.pour = null; r.spT = r.wi < r.waves.length ? 1.4 / pace : 0; if (r.wi < r.waves.length) nextAim(r); }
+      if (P.k >= P.n) { r.pour = null; r.spT = r.wi >= r.waves.length ? 0 : gap ? r.spT : 1.4 / pace; if (r.wi < r.waves.length) nextAim(r); }
     }
     const final = r.wi>=r.waves.length && !r.pour && r.balls.length===1 && !r.balls[0].z && r.mode !== 'potato' && !MEV.live(r);
     r.solo=final?r.solo+dt:0;
