@@ -29,7 +29,7 @@ function fireFor(s){
  const p=room.P[s],c=room.c;if(p.inv?.includes('bomb')&&Engine.useItem(room,s,'bomb')){if(s===0)sound(160,.22,820);return true}
  if(!p.m.bomb||p.reload>0||MEV.isGun(room,s)||room.fuse||room.ph!=='play')return false;
  p.reload=20;const th=p.aim*1.48,[x,y]=Engine.toW(c,s,p.u,450),[dx,dy]=Engine.toW(c,s,Math.sin(th),-Math.cos(th));
- room.balls.push({id:room.nid++,x,y,z:0,vx:dx*610,vy:dy*610,last:s,prev:-1,cap:-1,hot:0,bomb:6});if(s===0)sound(160,.22,820)
+ room.balls.push({id:room.nid++,x,y,z:0,vx:dx*610,vy:dy*610,last:s,prev:-1,cap:-1,hot:0,bomb:6,bd:2,by:s});if(s===0)sound(160,.22,820)
 }
 
 // ================= RULES (PLUS): game modes, bot levels, ball types, pick-ups, biome hazards =================
@@ -63,9 +63,9 @@ const BALL_TYPES={
  zz:{name:'Zigzag',col:0xd08ac8,em:.18},
  mi:{name:'Mini',r:6,spd:1.22,dmg:1/3,col:0xf2efe6,em:.25},
  md:{name:'Medic',col:0x6fd89e,em:.3},
- gi:{name:'Giant',r:28,spd:.62,dmg:3,grip:.12,mass:6,col:0xa84a3c,em:.12},
+ gi:{name:'Giant',r:28,spd:.62,dmg:5,grip:.12,mass:6,col:0xa84a3c,em:.12},
  // map-event balls (mapev.js)
- fb:{name:'Fireball',r:12,spd:1.05,col:0xf07a30,em:.6},fr:{name:'Frozen',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Bullet',r:7,spd:1.3,col:0xe8c45a,em:.5},mr:{name:'Moon rock',r:17,spd:.7,dmg:1.5,grip:.6,mass:2.4,col:0x9a9aa0,em:.06}};
+ fb:{name:'Fireball',r:12,spd:1.05,col:0xf07a30,em:.6},fr:{name:'Frozen',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Bullet',r:7,spd:1.3,col:0xe8c45a,em:.5},mr:{name:'Moon rock',r:17,spd:.7,dmg:2,grip:.6,mass:2.4,col:0x9a9aa0,em:.06}};
 const BT_KEYS=Object.keys(BALL_TYPES);
 const PICKUPS={
  sh:{name:'Shield',g:'S',col:'#8fc3d9'},wd:{name:'Wide',g:'W',col:'#f0b44c'},sl:{name:'Stasis',g:'T',col:'#9aa7e8'},mb:{name:'Multiball',g:'M',col:'#7cc6d6'},
@@ -201,7 +201,7 @@ const Engine = (() => {
     const c = r.c, p = r.P[s], radial = mode === 'radial', q = Math.min(1, p.ch / (radial ? pulseCharge(p) : charge(p)));
     const f = mode === 'shot' ? Math.max(.45, q) : mode === 'minor' ? 0 : Math.max(.35, q); // a quick tap still gives a real pulse
     p.mag = false; p.pulse = false; p.held = 0; p.ch = 0;
-    const cdv = (mode === 'minor' ? .3 : radial ? cfg.pulseCool : cfg.cool) * (mode === 'minor' ? 1 : Math.max(.2, 1 - p.m.cool));
+    const cdv = (mode === 'minor' ? cfg.magCool ?? .3 : radial ? cfg.pulseCool : cfg.cool) * (mode === 'minor' ? 1 : Math.max(.2, 1 - p.m.cool));
     if (radial) p.pc = cdv; else p.cd = cdv;
     const range = radial ? pulseRange(p) : reach(p), theta = p.aim * 1.48;
     const [ox, oy] = toW(c, s, p.u, c.PY), [adx, ady] = toW(c, s, Math.sin(theta), -Math.cos(theta)), hit = rayHit(c, ox, oy, adx, ady);
@@ -293,6 +293,17 @@ const Engine = (() => {
   const clone = (r, b, ang) => { const ca = Math.cos(ang), sa = Math.sin(ang); return { ...b, id: r.nid++, vx: b.vx * ca - b.vy * sa, vy: b.vx * sa + b.vy * ca, t: 0, trail: [], cap: -1 }; };
   function split(r, b, add) { add.push(clone(r, b, .38), clone(r, b, -.38)); b.t = 0; r.ev.push(['sp', Math.round(b.x), Math.round(b.y), b.last]); }
   function trick(r, s, code, pts, x, y) { if (s < 0) return; const p = r.P[s]; p.score += pts; p.st.tr++; r.ev.push(['tr', Math.round(x), Math.round(y), s, code, pts]); }
+  // A launched bomb takes b.bd lives (item 3, card 2) from whoever touched it last; if nobody returned it, the thrower loses 1.
+  const bombDmg = (b, s) => b.bd ? (b.by === s ? 1 : b.bd) : 1;
+  function blast(r, b) {
+    const o = r.P[b.last]; if (!(o?.lives > 0)) return 0;
+    const n = bombDmg(b, b.last), K = b.by >= 0 && b.by !== b.last && !mates(r, b.by, b.last) ? r.P[b.by] : null;
+    if (r.mode === 'king') { o.score = Math.max(0, o.score - 150 * n); if (K) K.score += 100 * n; return 0; }
+    if (r.mode === 'practice' && r.seats[b.last]) return 0;
+    o.lives = Math.max(0, o.lives - n); o.cb = 0; if (K) { K.score += 50 * n; ultGain(K, .08); }
+    if (!o.lives) { if (o.m.phoenix) { o.m.phoenix = 0; o.lives = 2; r.ev.push(['phoenix', b.x, b.y, b.last]); } else { r.ev.push(['out', b.last]); if (K) { K.st.ko++; r.ev.push(['ko', Math.round(b.x), Math.round(b.y), b.by, b.last]); } } }
+    return n;
+  }
   const mult = p => 1 + Math.min(4, Math.floor(p.cb / 6));
   function tmp(p, k, t, on) { if (!(p.fx[k] > 0)) on(); p.fx[k] = Math.max(p.fx[k] || 0, t); }
   function grab(r, q, b, add) {
@@ -324,7 +335,7 @@ const Engine = (() => {
     const i = p.inv.indexOf(kind); if (i < 0) return false;
     if (kind === 'bomb') {
       const th = p.aim * 1.48, [x, y] = toW(r.c, s, p.u, r.c.PY - 70), [dx, dy] = toW(r.c, s, Math.sin(th), -Math.cos(th));
-      r.balls.push({ id: r.nid++, x, y, z: 0, vx: dx * 640, vy: dy * 640, last: s, prev: -1, cap: -1, hot: 0, bomb: 5, t: 0, bk: 0 });
+      r.balls.push({ id: r.nid++, x, y, z: 0, vx: dx * 640, vy: dy * 640, last: s, prev: -1, cap: -1, hot: 0, bomb: 5, bd: 3, by: s, t: 0, bk: 0 });
     }
     else if (kind === 'freeze') r.P.forEach((o, i) => { if (i !== s && !mates(r, i, s) && o.lives > 0) o.fx.fz = 4; });
     else if (kind === 'wide') tmp(p, 'wd', 10, () => p.m.width += .4);
@@ -378,18 +389,19 @@ const Engine = (() => {
     const warm = Math.min(1, r.mt / 90), pace = (cfg.wave || 1) * (.5 + .5 * warm * warm) * (1 + .06 * Math.min(10, r.lv - 1));
     MEV.tick(r, dt);
     const potWait = (r.mode === 'potato' && r.balls.length > 0) || MEV.hold(r);
-    // 'Next wave starts after': seconds from the start of one wave to the start of the next, waves may overlap.
-    // 0 = the next wave waits until every ball of the last one is gone (event balls do not count).
-    const gap = r.mode === 'potato' ? 0 : +cfg.waveGap || 0;
-    if ((!r.pour || gap) && !potWait) r.spT -= dt;
+    // The next wave starts when every ball of the last one is gone (event balls do not count), or cfg.waveMax seconds
+    // after the last wave STARTED, whichever comes first (0 = only when the floor is empty).
+    const latest = r.mode === 'potato' ? 0 : +cfg.waveMax || 0;
+    if (!potWait) r.wT = (r.wT || 0) + dt;
+    if (!r.pour && !potWait) r.spT -= dt;
     const live = MEV.waveBalls(r);
-    if (!gap && !r.pour && !potWait && r.wi > 0 && r.wi < r.waves.length && live > 0) r.spT = Math.max(r.spT, 1.4 / pace);
-    r.stale = live > 0 && !r.pour && (!gap || r.wi >= r.waves.length) ? (r.stale || 0) + dt : 0;
+    if (!r.pour && !potWait && r.wi > 0 && r.wi < r.waves.length) { if (live > 0) r.spT = Math.max(r.spT, 1.4 / pace); if (latest) r.spT = Math.min(r.spT, Math.max(0, latest - r.wT)); }
+    r.stale = live > 0 && !r.pour ? (r.stale || 0) + dt : 0;
     if (!r.pour && !potWait && r.wi < r.waves.length && r.spT <= 0) {
       r.pour = { n: r.waves[r.wi], k: 0, t: 0, seats: r.aim.seats, kind: r.wk[r.wi] || 0 };
       r.ev.push(['wave', r.wi, r.pour.n, +r.aim.ang.toFixed(3)]);
       if (r.pour.kind && r.pour.kind !== 'pot') r.ev.push(['sw', 0, 0, -1, BT_KEYS.indexOf(r.pour.kind)]);
-      r.wi++; if (gap) r.spT = gap;
+      r.wi++; r.wT = 0;
     }
     if (r.pour && !MEV.hold(r) && !MEV.full(r) && (r.pour.t -= dt) <= 0) {
       // The floating bowl tips toward the wave's target players and the balls fall out one after another.
@@ -400,7 +412,7 @@ const Engine = (() => {
       if (P.kind === 'pot') nb.bomb = Math.max(6, rnd(10, 13) - r.lv * .5);
       r.balls.push(nb);
       r.spawned++; P.k++; P.t = .55 / ((cfg.rate || 1) * (.6 + .4 * warm)) * (P.kind === 'mi' ? .3 : 1);
-      if (P.k >= P.n) { r.pour = null; r.spT = r.wi >= r.waves.length ? 0 : gap ? r.spT : 1.4 / pace; if (r.wi < r.waves.length) nextAim(r); }
+      if (P.k >= P.n) { r.pour = null; r.spT = r.wi < r.waves.length ? 1.4 / pace : 0; if (r.wi < r.waves.length) nextAim(r); }
     }
     const final = r.wi>=r.waves.length && !r.pour && r.balls.length===1 && !r.balls[0].z && r.mode !== 'potato' && !MEV.live(r);
     r.solo=final?r.solo+dt:0;
@@ -432,7 +444,7 @@ const Engine = (() => {
     const kf = sp => Math.min(1500, Math.max(sp * cfg.kick, bs * 1.15)) / (sp || 1); // walls hand the ball extra momentum
     for (const b of r.balls) {
       if (b.z > 0) { b.vz = (b.vz || 0) - (b.t === 'mr' ? 520 : 1500) * dt; b.z += b.vz * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.z <= 0) { b.z = 0; b.vz = 0; r.ev.push(['ld', Math.round(b.x), Math.round(b.y)]); } continue; }
-      if(b.bomb && (b.bomb-=dt)<=0){let owner=r.P[b.last];if(owner?.lives>0){if(r.mode==='king')owner.score=Math.max(0,owner.score-150);else if(!--owner.lives)r.ev.push(['out',b.last])}r.ev.push(['boom',b.x,b.y,b.last]);b.dead=true;continue}
+      if(b.bomb && (b.bomb-=dt)<=0){r.ev.push(['boom',b.x,b.y,b.last,blast(r,b)]);b.dead=true;continue}
       const ty = BT(b), br = ty.r || BR, bsb = bs * (ty.spd || 1);
       if (MEV.ball(r, b, br, dt)) continue;
       if(b.bolt>0)b.bolt-=dt;
@@ -503,7 +515,9 @@ const Engine = (() => {
             if (ly >= A) {
               const [wx, wy] = toW(c, s, lx, A), sc = b.last >= 0 && b.last !== s && !mates(r, b.last, s) ? b.last : -1, K = sc >= 0 ? r.P[sc] : null;
               let dmg = b.hot > 0 ? (ty.dmg ?? 1) + 1 + (b.xd || 0) : (ty.dmg ?? 1);
-              if (b.t === 'au') { if (K) trick(r, sc, 5, 200, wx, wy); dmg = 0; }
+              if (b.bomb) { dmg = bombDmg(b, s); if (b.bd) r.ev.push(['boom', b.x, b.y, s, 0]); }
+              if (b.t === 'gi') dmg = Math.min(dmg, Math.max(1, (p.ml || c.LIVES) - 1)); // a boss ball takes all but one of a full set of lives
+              if (b.t === 'au') { if (K) { trick(r, sc, 5, 200, wx, wy); if (p.m.coin > 0) { p.m.coin--; cxCoin(r, sc, 1); } } dmg = 0; }
               dmg = MEV.goal(r, s, b, dmg, wx, wy);
               let chip = dmg % 1; if (chip > .01) { dmg = Math.floor(dmg); p.chip = (p.chip || 0) + chip; if (p.chip > .99) { p.chip = Math.max(0, p.chip - 1); if (p.chip < .02) p.chip = 0; dmg++; } } else chip = 0; // parts of a life add up: three mini balls = one life
               let blocked=Math.min(p.guard,dmg);p.guard-=blocked;dmg-=blocked;

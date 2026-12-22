@@ -186,7 +186,7 @@ function netMods(){const M=room.P.map(p=>[MK.map(k=>r3(+p.m[k]||0)),[...p.taken]
 function netStart(){
  for(const s of takenSeats())room.seats[s]={remote:1};
  Net.lastIn={};Net.offers={};Net.offerLv={};Net.recent=[];Net.acc=1;Net.modsLv=-1;
- const cf={};for(const k of ['move','boost','speed','wave','rate','power','hold','cool','kick','pulseHold','pulsePow','pulseRad','pulseCool','rounds','bowlH','ultDur','evDur','evRate','evMax','waveGap','ballR','draftT'])cf[k]=cfg[k];
+ const cf={};for(const k of ['move','boost','speed','wave','rate','power','hold','cool','kick','pulseHold','pulsePow','pulseRad','pulseCool','rounds','bowlH','ultDur','evDur','evRate','evMax','waveMax','magRad','magCool','ballR','draftT'])cf[k]=cfg[k];
  cf.ru=RULES.pack();netSet({ep:++Net.epN,cf,dr:null,E:[],s:null,M:null});
 }
 function netEnd(){if(Net.role==='host')netSet({ep:0,s:null,E:[],dr:null})}

@@ -2,14 +2,42 @@
 // Holding the magnet slows you; every captured ball slows you more, and 5 balls pin you in place.
 const MAGMAX=5,magSlow=(p,n)=>(p.mag&&!p.pulse?.55*Math.max(0,1-n*cardHeavy(p)/MAGMAX):1)*cardSpd(p); // card effects: held-ball weight and move speed
 const $=id=>document.getElementById(id),panel=$('panel'),cfg={},defs={
-angle:['Camera elevation',32,90,1,35,'°'],move:['Paddle speed',120,1100,10,460,''],boost:['Boost speed',300,1700,10,1040,''],speed:['Ball speed',.5,2,.05,.85,'×'],waveGap:['Next wave starts after (0 = when all balls are gone)',0,60,1,12,' s'],ballR:['Balls per round',.25,3,.05,1,'×'],wave:['Wave pace (only when the wait is 0)',.3,2,.05,1,'×'],rate:['Launch rate',.2,3,.1,1,'×'],power:['Blast power',.25,2,.05,1.5,'×'],hold:['Full charge',.3,4,.1,1.5,' s'],cool:['Power cooldown',0,10,.5,2,' s'],pulseHold:['Pulse charge',.1,2,.05,.4,' s'],pulsePow:['Pulse power',.25,2.5,.05,1,'×'],pulseRad:['Pulse radius',.5,2,.05,1,'×'],pulseCool:['Pulse cooldown',0,6,.25,1,' s'],kick:['Wall bounce kick',1,1.6,.01,1.33,'×'],rounds:['Rounds',1,15,1,5,''],bowlH:['Bowl height',60,320,5,150,''],ultDur:['Ultimate shield time',2,15,.5,5,' s'],draftT:['Shop + card timer (0 = off)',0,60,5,25,' s'],evDur:['Map event length',30,60,5,40,' s'],evMax:['Most balls in play during an event',2,20,1,6,''],evRate:['Map event charge speed (0 = off)',0,5,.25,1,'×'],pix:['Pixel size',1,6,1,1,' px']};
-let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}');if(localStorage.swarmTune!=='3'){delete saved.ultDur;delete saved.draftT;localStorage.swarmTune='3'}}catch{} // new defaults replace the old saved value once
+// key: [name, min, max, step, default, unit, what it does]
+rounds:['Rounds',1,15,1,15,'','Rounds in a match'],
+ballR:['Balls per round',.25,3,.05,1.5,'×','How many balls each round has in total'],
+waveMax:['Longest time from wave to wave',0,60,1,20,' s','Counted from the start of one wave to the start of the next. The next wave comes at the latest after this time, even with balls still in play, so waves can overlap. If the floor is empty sooner, it comes sooner. 0 = always wait until all balls are gone'],
+wave:['Wave pace',.3,3,.05,2,'×','How quickly a new wave follows once the floor is empty. Higher = sooner'],
+rate:['Pour speed',.2,3,.1,1.5,'×','How fast the balls of one wave fall out of the bowl after each other'],
+speed:['Ball speed',.5,2,.05,1,'×','Normal speed of every ball'],
+kick:['Wall bounce',1,1.6,.01,1.5,'×','Speed a ball gains when it bounces off a wall'],
+bowlH:['Bowl height',60,320,5,115,'','Higher = balls take longer to land'],
+move:['Paddle speed',120,1100,10,460,'','Normal movement'],
+boost:['Boost speed',300,1700,10,1190,'','Movement while boosting'],
+magRad:['Magnet radius',.5,2.5,.05,1,'×','How far away your magnet grabs balls'],
+magCool:['Magnet cooldown',0,5,.1,.3,' s','Wait after you let go of the magnet without shooting'],
+hold:['Shot charge time',.3,4,.1,1.5,' s','How long to hold balls for a full-strength shot. A full charge also makes the ball hot: +1 damage'],
+power:['Shot strength',.25,2,.05,2,'×','How fast a charged shot flies'],
+cool:['Shot cooldown',0,10,.5,2,' s','Wait after a shot before the magnet and the next shot work again'],
+pulseRad:['Pulse radius',.5,2,.05,1,'×','How far away the pulse reaches'],
+pulsePow:['Pulse strength',.25,2.5,.05,2.5,'×','How hard it pushes balls away'],
+pulseHold:['Pulse charge time',.1,2,.05,.4,' s','How long to hold for a full pulse'],
+pulseCool:['Pulse cooldown',0,6,.25,1,' s','Wait before the next pulse'],
+evRate:['Event bar speed (0 = no events)',0,5,.25,1,'×','How fast the shared event bar fills'],
+evDur:['Event length',30,60,5,45,' s','How long an event lasts'],
+evMax:['Most balls in play during an event',2,20,1,8,'','New balls wait while this many are on the floor'],
+ultDur:['Ultimate shield time',2,15,.5,10,' s','How long the big shield stays up'],
+draftT:['Shop + card timer (0 = off)',0,60,5,30,' s','Time for the shop and the cards together'],
+angle:['Camera height',32,90,1,35,'°','Low = 3D view, 90 = straight from above'],
+pix:['Pixel size',1,6,1,1,' px','Bigger = more retro']};
+const TUNE=[['Rounds and waves','How many balls come, and when',['rounds','ballR','waveMax','wave','rate']],['Balls','How balls move',['speed','kick','bowlH']],['Paddle','How your ship moves',['move','boost']],
+['Magnet and shot','Hold the magnet to catch balls, then fire them where you aim',['magRad','magCool','hold','power','cool']],['Pulse','A push without the magnet: throws every ball near you away, no aiming',['pulseRad','pulsePow','pulseHold','pulseCool']],
+['Map events','Volcano, hurricane, black hole and the others',['evRate','evDur','evMax']],['Ultimate and shop','',['ultDur','draftT']],['Picture','Only changes how it looks for you',['angle','pix']]];
+let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}');if(localStorage.swarmTune!=='4'){saved={};localStorage.swarmTune='4'}}catch{} // new defaults replace the old saved values once
 function change(k,v){let a=defs[k];$(k).value=v;cfg[k]=+$(k).value;$(k+'Out').value=cfg[k]+a[5];try{localStorage.swarmRetro2=JSON.stringify(cfg)}catch{}}
-for(let [k,[name,min,max,step,v]] of Object.entries(defs)){
-$('sliders').insertAdjacentHTML('beforeend','<label><div class="row">'+name+'<output id="'+k+'Out"></output></div><input id="'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"></label>');
-change(k,saved?.[k]??v);$(k).oninput=e=>change(k,e.target.value)}
+$('sliders').innerHTML=TUNE.map(([t,d,L],i)=>'<details class="tune"'+(i?'':' open')+'><summary>'+t+(d?'<small>'+d+'</small>':'')+'</summary>'+L.map(k=>{const [name,min,max,step,,,hint]=defs[k];return '<label><div class="row">'+name+'<output id="'+k+'Out"></output></div><small>'+hint+'</small><input id="'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"></label>'}).join('')+'</details>').join('');
+for(const [,,L] of TUNE)for(const k of L){change(k,saved?.[k]??defs[k][4]);$(k).oninput=e=>change(k,e.target.value)}
 $('reset').onclick=()=>Object.keys(cfg).forEach(k=>change(k,defs[k][4]));
-$('copy').onclick=async()=>{let t=Object.keys(cfg).map(k=>defs[k][0]+' '+$(k+'Out').value).join(', ');try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied ✓';setTimeout(()=>$('copy').textContent='Copy values',1300)}catch{prompt('Copy values',t)}};
+$('copy').onclick=async()=>{let t=TUNE.map(([g,,L])=>g+': '+L.map(k=>defs[k][0]+' '+$(k+'Out').value).join(', ')).join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied ✓';setTimeout(()=>$('copy').textContent='Copy values',1300)}catch{prompt('Copy values',t)}};
 
 // ---------- Rogue upgrade cards: offered once between rounds, 3 at a time, better tiers in later rounds ----------
 // PLUS (CARDS agent): coins, relics, curses, evolutions, set bonuses, foil editions, run modifiers and seeds.
@@ -35,7 +63,7 @@ const CARDS=[
  ['Twin Coil','Aimed shots fly 25% faster',1,2,p=>p.m.shot+=.25],
  ['Nitro','Move speed +25%',1,4,p=>p.m.speed+=.25],
  ['Field Medic','Restore 2 lives',1,9,p=>heal(p,2)],
- ['Hot Potato','F launches a 6 s bomb. Whoever touched it last loses a life. Reload 20 s',2,6,p=>p.m.bomb=1],
+ ['Hot Potato','F launches a 6 s bomb. Whoever touched it last loses 2 lives. Reload 20 s',2,6,p=>p.m.bomb=1],
  ['Heat Seeker','Aimed shots curve onto the goal you aim at',2,3,p=>p.m.seek=1],
  ['Magnet Storm','Magnet reach +45 · charge −25%',2,2,p=>{p.m.reach+=45;p.m.charge+=.25}],
  ['Inferno','Full-charge shots deal +1 damage',2,1,p=>p.m.dmg+=1],
@@ -128,7 +156,7 @@ const ODDS=[[72,25,3,0],[50,36,12,2],[30,40,24,6],[16,38,36,10],[6,30,44,20],[0,
 const newMods=()=>({width:0,reach:0,charge:0,speed:0,cool:0,rico:0,pulseR:0,shot:0,bomb:0,seek:0,dmg:0,slow:0,phoenix:0,coin:0,rr:0,fr:0,ban:3,stk:0,px:0,icap:0});
 const shieldR=p=>width(p)*2.5; // ultimate shield radius: 2.5 paddle half-widths
 const padLim=p=>Math.max(1,room.c.G-width(p)-10); // paddle never clips into the corner posts / goal wall
-const width=p=>room.c.PW*Math.max(.4,1+p.m.width+cardWid(p)),reach=p=>width(p)+45+p.m.reach,pulseRange=p=>140*(1+p.m.pulseR)*(cfg.pulseRad||1),charge=p=>cfg.hold*Math.max(.25,1-p.m.charge),pulseCharge=p=>(cfg.pulseHold||.4)*Math.max(.25,1-p.m.charge);
+const width=p=>room.c.PW*Math.max(.4,1+p.m.width+cardWid(p)),reach=p=>(width(p)+45+p.m.reach)*(cfg.magRad||1),pulseRange=p=>140*(1+p.m.pulseR)*(cfg.pulseRad||1),charge=p=>cfg.hold*Math.max(.25,1-p.m.charge),pulseCharge=p=>(cfg.pulseHold||.4)*Math.max(.25,1-p.m.charge);
 // Dynamic card effects that both host and guests compute from synced state (lives, taken, m, room.lv)
 function cardWid(p){let w=0;if(!p.taken?.size)return 0;if(p.lives===1&&has(p,'Cornered'))w+=.35;if(has(p,'Snowball'))w+=Math.min(.4,(p.m.stk||0)*.01);return w}
 function cardSpd(p){let s=1;if(!p.taken?.size)return 1;if(has(p,'Momentum'))s*=1+Math.min(.4,.04*((room?.lv||1)-1));if(p.lives===1&&has(p,'Cornered'))s*=1.3;if(has(p,'Heavy Core'))s*=.85;if(has(p,'Magnetic Boots'))s*=1.1;return s}

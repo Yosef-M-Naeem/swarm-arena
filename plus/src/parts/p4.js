@@ -64,7 +64,7 @@ const VFX=(()=>{
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
    const h=el('vfxHint');h.hidden=!on;h.textContent='PHOTO MODE · drag to orbit · wheel to zoom · F filter · S save PNG · O / Esc or tap here to exit';h.onclick=()=>api.photo(false);},
   replay(){api.replayReq=true}};
- setTimeout(()=>{if(mounted)return;const host=$('tunePane')||$('panel');if(!host)return;const d=document.createElement('div');d.id='vfxGroup';host.prepend(d);mount(d)},0);
+ setTimeout(()=>{if(mounted)return;const host=$('avPane')||$('panel');if(!host)return;const d=document.createElement('div');d.id='vfxGroup';host.prepend(d);mount(d)},0);
  // new biomes in the arena picker (the realm select lives in the UI markup)
  const realm=$('realm');
  if(realm){for(const [k,p] of Object.entries(PALETTES))if(p.name&&![...realm.options].some(o=>o.value===k))realm.add(new Option(p.name,k));
@@ -851,7 +851,7 @@ function retroView(){
  const angD=(a,b)=>{let d=(a-b)%tau;if(d>Math.PI)d-=tau;if(d<-Math.PI)d+=tau;return d};
  const axis=new THREE.Vector3();
 
- const Kffffff=col(0xffffff),Kf4f0e6=col(0xf4f0e6),K2a2e40=col(0x2a2e40),Kc03030=col(0xc03030),K802020=col(0x802020),Kf09040=col(0xf09040),Kd83a3a=col(0xd83a3a),Ke04a3a=col(0xe04a3a),K2a2c38=col(0x2a2c38),tc2=new THREE.Color();
+ const Kffffff=col(0xffffff),Kf4f0e6=col(0xf4f0e6),K2a2e40=col(0x2a2e40),Kc03030=col(0xc03030),K802020=col(0x802020),Kf09040=col(0xf2622c),Kd83a3a=col(0xd83a3a),Ke04a3a=col(0xe04a3a),K2a2c38=col(0x2a2c38),tc2=new THREE.Color();
  // =================== MAP EVENTS (mapev.js) + ultimate shield: everything they show in the arena ===================
  const EVC=col(MAPEV[BIOME]?.col||'#f0b44c'),inst=(geo,mat,n)=>{const m=new THREE.InstancedMesh(geo,mat,n);m.frustumCulled=false;world.add(m);return m},hideI=(m,j)=>{dm.position.set(0,-999,0);dm.scale.setScalar(.001);dm.updateMatrix();m.setMatrixAt(j,dm.matrix)};
  // charge ring on the floor around the bowl: the shared XP bar, in the arena

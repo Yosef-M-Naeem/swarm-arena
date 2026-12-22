@@ -90,10 +90,10 @@ const CTL=(()=>{
   if(t.dataset.a){capturing={a:t.dataset.a,i:+t.dataset.i};armT=performance.now()+150;render()}});
  // tabs inside the settings panel
  // three tabs: controls / game & audio / accessibility (a11yPane is filled by ui_plus.js)
- function tab(c){if(c===true)c='ctl';else if(c===false)c='tune';const t={ctl:'tabCtl',tune:'tabTune',a11y:'tabA11y'};
+ function tab(c){if(c===true)c='ctl';else if(c===false)c='tune';const t={ctl:'tabCtl',tune:'tabTune',av:'tabAv',a11y:'tabA11y'};
   for(const k in t){$(t[k]).classList.toggle('on',k===c);$(t[k]).setAttribute('aria-pressed',k===c)}
-  pane.hidden=c!=='ctl';$('tunePane').hidden=c!=='tune';$('a11yPane').hidden=c!=='a11y';$('tuneBtns').hidden=c!=='tune';if(c!=='ctl')capturing=null;render()}
- $('tabCtl').onclick=()=>tab('ctl');$('tabTune').onclick=()=>tab('tune');$('tabA11y').onclick=()=>tab('a11y');
+  pane.hidden=c!=='ctl';$('tunePane').hidden=c!=='tune';$('avPane').hidden=c!=='av';$('a11yPane').hidden=c!=='a11y';$('tuneBtns').hidden=c!=='tune';if(c!=='ctl')capturing=null;render()}
+ $('tabCtl').onclick=()=>tab('ctl');$('tabTune').onclick=()=>tab('tune');$('tabAv').onclick=()=>tab('av');$('tabA11y').onclick=()=>tab('a11y');
  $('panel').addEventListener('close',()=>{capturing=null});
  // footer / help text from the live bindings
  function help(){
