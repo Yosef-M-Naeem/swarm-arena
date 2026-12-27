@@ -656,7 +656,7 @@ function rulesStatus(){
 }
 function rulesOverlay(){
  if(!view||!view.project)return;const P=Math.max(1,typeof pixSize==='number'?pixSize:2),S=v=>Math.max(P,Math.round(v/P)*P);
- const px=(x,y,h=2)=>view.project(x,y,view.height(x,y)+h),dot=(x,y,s,col,a)=>{g.globalAlpha=a;g.fillStyle=col;g.fillRect(Math.round((x-s/2)/P)*P,Math.round((y-s/2)/P)*P,s,s)};
+ const px=(x,y,h=2)=>view.project(x,y,view.height(x,y)+h),dot=(x,y,s,col,a)=>{if(FPV.was){if(x<-99)return;s=Math.max(P,s*.7*FPV.px/scale);a*=.6}g.globalAlpha=a;g.fillStyle=col;g.fillRect(Math.round((x-s/2)/P)*P,Math.round((y-s/2)/P)*P,s,s)};
  const gt=room.gt||0,hzA=room.mode==='practice'||room.mode==='daily'&&(room.tw||[]).includes('storm')?1:Math.max(0,Math.min(1,(gt-50)/15));
  g.save();
  // hazards: dotted floor rings and textures, fade in with the hazard strength
