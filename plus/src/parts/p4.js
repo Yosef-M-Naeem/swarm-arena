@@ -984,11 +984,19 @@ function retroView(){
   mirU.uMirM.value.elements[0]*=1;hideAll(scene.children,isBg);hideAll(world.children,noMir);const ck=cock.group.visible;cock.group.visible=false;ballL.uMirP.value=1;
   renderer.setClearColor(0,0);renderer.setRenderTarget(mirR);renderer.render(scene,mCam);renderer.setClearColor(PAL.bg,1);ballL.uMirP.value=0;cock.group.visible=ck;showAll()}
  let envT=0;
- function picture(dt){ // reflections first, then the scene, then the final passes
+ // the fastest balls on the screen leave a soft smear: their place now and one frame ago
+ const mvId=new Int32Array(6).fill(-1),mvP=new Float32Array(12),mvN=new Int32Array(6),mvQ=new Float32Array(12);
+ function smear(SB){if(!(VFX.opt.blur>0)||RETRO||!SB)return;let n=0;const e5=camera.projectionMatrix.elements[5];
+  for(let i=0;i<SB.length&&n<6;i++){const b=SB[i];if(b.cap>=0||b.vx*b.vx+b.vy*b.vy<14400)continue;
+   vec.set(b.x,fl(b.x,b.y)+(b.z||0)+BR,b.y).applyMatrix4(world.matrixWorld).applyMatrix4(camera.matrixWorldInverse);const w=-vec.z;if(w<camera.near)continue;vec.applyMatrix4(camera.projectionMatrix);
+   const x=vec.x*.5+.5,y=vec.y*.5+.5;let j=0;while(j<6&&mvId[j]!==b.id)j++;const vx=j<6?x-mvP[j*2]:0,vy=j<6?y-mvP[j*2+1]:0;
+   mvN[n]=b.id;mvQ[n*2]=x;mvQ[n*2+1]=y;FX.move(n++,x,y,vx,vy,BR*1.12*e5/(2*w))}
+  for(let i=0;i<6;i++)mvId[i]=i<n?mvN[i]:-1;mvP.set(mvQ)}
+ function picture(dt,SB){ // reflections first, then the scene, then the final passes
   scene.updateMatrixWorld();scene.autoUpdate=false;const sh=renderer.shadowMap;sh.autoUpdate=false;
   if(envM&&(envT-=dt)<=0){envT=.14;envM.step(hideWorld)}mirror();
   sh.autoUpdate=true;renderer.setRenderTarget(FX.rt);renderer.render(scene,camera);scene.autoUpdate=true;
-  FX.run(camera,dt,{retro:RETRO,calm:VFX.reduced()||VFX.photoOn})}
+  smear(SB);FX.run(camera,dt,{retro:RETRO,calm:VFX.reduced()||VFX.photoOn})}
 
  // ---------- camera fit ----------
  const vec=new THREE.Vector3(),vecM=new THREE.Matrix4();
@@ -1356,7 +1364,7 @@ function retroView(){
   world.updateMatrixWorld(true);eyeL.copy(camera.position).applyMatrix4(vecM.copy(world.matrixWorld).invert());
   sky.position.copy(camera.position);for(const [pts] of starSets)pts.position.copy(camera.position);
 
-  picture(rdt);if(fpNow)cock.overlay(camera);
+  picture(rdt,SB);if(fpNow)cock.overlay(camera);
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
  const cock=COCKPIT.make({mat:voxNew,vox:f=>voxMesh(voxF(23,5,7,f,110/23,4.5,5,{...shipPal(PC[0]),q:{c:PC[0].clone().multiplyScalar(.4)}}),null,false),world,renderer,PC,PAL,fl,sun,low:LO,shipFn:(q=>q[0]==='#'?SHIP.fn(q):SHIPS[q]||shipF)(SHIP.of(0))});

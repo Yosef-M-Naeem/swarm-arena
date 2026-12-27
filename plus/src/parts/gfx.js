@@ -38,7 +38,7 @@ const GFX=(()=>{
 #gfxPane .gRow input{width:100%;margin:0;min-height:30px}#gfxPane .gRow output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
 #gfxPane .gRow.own output{color:var(--acc)}#gfxPane .gFoot{display:flex;gap:8px;margin-top:14px}#gfxPane .gFoot button{flex:1;min-height:40px;border:1px solid var(--line2);font-size:12px;letter-spacing:.1em}
 #panel.gfx{margin-right:14px;background:var(--panel2,#0d1019f2)}#panel.gfx::backdrop{background:none;backdrop-filter:none}
-@media(max-width:900px){#panel.gfx{margin:auto auto 0;max-height:58dvh}#panel.gfx #gfxPane{max-height:34dvh}}
+@media(max-width:900px){#panel.gfx{margin:auto auto 0;background:#0d1019;max-height:58dvh}#panel.gfx #gfxPane{max-height:34dvh}}
 @media(max-width:520px){#gfxPane .gPre{grid-template-columns:repeat(3,1fr)}#gfxPane .gRow{grid-template-columns:104px 1fr 44px;gap:8px}#gfxPane .gRow small{display:none}}
 #fpsTag{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:19;pointer-events:none;font:600 12px/1 ui-monospace,monospace;color:#ece7da;background:#07080ecc;padding:5px 8px;border-radius:3px;font-variant-numeric:tabular-nums}
 .vfxRow select{min-width:150px}`;document.head.appendChild(css);
@@ -125,11 +125,11 @@ const GFX=(()=>{
     vec4 t0=texture2D(tS,uv);vec3 c=t0.rgb;${lampK}
     vec2 v=vec2(0.);
     ${depth?`if(uMB>0.){if(rz>.0102){vec4 w=uIVP*vec4(vUv*2.-1.,rz*2.-1.,1.);w=uPVP*vec4(w.xyz/w.w,1.);v=(vUv-(w.xy/w.w*.5+.5));
-      for(int i=0;i<6;i++){vec4 q=uMv[i];float r=uMr[i];if(r<=0.)continue;vec2 k=vec2(uAsp,1.),e=(vUv-q.xy)*k,b=q.zw*k*.5;float l=dot(b,b),s=clamp(dot(e,b)/max(l,1e-9),-1.,1.);if(length(e-b*s)<r&&d>r*-1.)v=q.zw;}}
+      for(int i=0;i<6;i++){vec4 q=uMv[i];float r=uMr[i];if(r<=0.)continue;vec2 k=vec2(uAsp,1.),e=(vUv-q.xy)*k,b=q.zw*k*.5;float l=dot(b,b),s=clamp(dot(e,b)/max(l,1e-9),-1.,1.);if(length(e-b*s)<r)v=q.zw;}}
      v*=uMB;float m=length(v);if(m>.03)v*=.03/m;}
     if(dot(v*uLow,v*uLow)>2.2){float j=ign(gl_FragCoord.xy)-.5;vec3 s=c;for(int i=0;i<8;i++)s+=T_(uv+v*((float(i)+.5+j*.9)/8.-.5));c=s/9.;}else`:''}
-    {if(uAA>.5&&uAA<1.5)c=aa(uv,c);
-     if(uSharp>0.){vec3 a=T_(uv+vec2(px.x,0.)),b=T_(uv-vec2(px.x,0.)),e=T_(uv+vec2(0.,px.y)),f=T_(uv-vec2(0.,px.y)),lo=min(min(a,b),min(e,f)),hi=max(max(a,b),max(e,f));c=clamp(c+(c*4.-a-b-e-f)*.11*uSharp,min(lo,c),max(hi,c));}}
+    {float eg=0.;if(uAA>.5&&uAA<1.5){vec3 q=aa(uv,c);eg=smoothstep(.004,.03,distance(q,c));c=q;}
+     if(uSharp>0.&&eg<.99){vec3 a=T_(uv+vec2(px.x,0.)),b=T_(uv-vec2(px.x,0.)),e=T_(uv+vec2(0.,px.y)),f=T_(uv-vec2(0.,px.y)),lo=min(min(a,b),min(e,f)),hi=max(max(a,b),max(e,f));c=clamp(c+(c*4.-a-b-e-f)*.11*uSharp*(1.-eg),min(lo,c),max(hi,c));}}
     c*=c;c*=1.+lamp*.55;
     ${depth?`if(uAo>0.)c*=mix(1.,pow(texture2D(tA,vUv).r,uAo*1.5),(1.-lamp)*(1.-smoothstep(1800.,3200.,d)));
     if(uHz>0.&&t0.a>.02&&rz>.0102)c=mix(c,uAir*uAir,uHz*(uNF.x<${near1}.?.8*smoothstep(300.,1500.,d)*(1.-smoothstep(2600.,4200.,d)):.1));`:''}
