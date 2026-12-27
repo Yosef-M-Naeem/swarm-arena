@@ -426,10 +426,10 @@ const Engine = (() => {
       if (p.lives <= 0) { p.mag = false; p.fire = false;
         if (play && r.mode === 'survival' && !r.seats[s] && !p.disabled) { p.rs = (p.rs > 0 ? p.rs : 8.001) - dt; if (p.rs <= 0) { p.rs = 0; p.lives = 3; p.cb = 0; const [x, y] = toW(c, s, 0, c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), s]); } }
         continue; }
-      const st = r.seats[s], far = st?.remote && !st.away; if (!st || st.away) botThink(r, s);
+      if (!r.seats[s]) botThink(r, s);
       p.reload=Math.max(0,p.reload-dt);const lim = Math.max(1, G - width(p) - 10), tg = Math.max(-1, Math.min(1, p.tu)) * lim;
-      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (far ? 1.3 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
-      const m = MEV.move(r, s, far ? Math.max(-mx * dt, Math.min(mx * dt, tg - p.u)) : glide(p, tg, mx, dt, 32), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt; if (!m || Math.abs(p.u) >= lim) p.v0 = p.vu;
+      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
+      const m = MEV.move(r, s, glide(p, tg, mx, dt, r.seats[s]?.remote ? 90 : 32), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt; if (!m || Math.abs(p.u) >= lim) p.v0 = p.vu;
       if (!play) { p.mag = p.pulse = p.fire = p.ultQ = false; p.ch = 0; continue; }
       if (p.ultQ) { p.ultQ = false; if (p.ult >= 1 && !MEV.isGun(r, s)) ultimate(r, s); }
       if (p.shd > 0) p.shd = Math.max(0, p.shd - dt);
@@ -526,10 +526,7 @@ const Engine = (() => {
       if (b.seek > 0) home(b, dt);
       const was = b.cap; b.cap = -1;
       magnets(r, b, br, bsb, ty, was);
-      if (b.cap < 0) {
-        if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a); [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca]; }
-        flight(r, b, br, bsb);
-      }
+      if (b.cap < 0) flight(r, b, br, bsb);
       b.x += b.vx * dt; b.y += b.vy * dt;
       // pick-ups: a ball you touched last claims what it rolls over
       if (b.last >= 0) for (const q of r.pu) if (!q.dead && Math.hypot(b.x - q.x, b.y - q.y) < 22 + br) { if (grab(r, q, b, add)) q.dead = true; }
@@ -574,6 +571,7 @@ const Engine = (() => {
   function flight(r, b, br, bsb) {
       const c = r.c, N = r.N, A = c.A, dt = DT;
       {
+        if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a); [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca]; }
         const sp = Math.hypot(b.vx, b.vy) || 1, hi = bsb * 1.25; let ns = sp;
         if (b.spn) curve(b, dt);
         if(sp===1 && !b.vx && !b.vy)b.vx=bsb; if (sp > hi && !(b.bolt>0) && !(b.surge>0)) ns = sp - (sp - hi) * 0.7 * dt; else if (sp < bsb * 0.9) ns = sp + (bsb - sp) * 2 * dt;
@@ -684,37 +682,6 @@ const Engine = (() => {
         if (ch) { b.x = H.x * cs - H.y * sn; b.y = H.x * sn + H.y * cs; b.vx = H.vx * cs - H.vy * sn; b.vy = H.vx * sn + H.vy * cs; }
       }
   }
-  // ---- online guests: the same physics for one ball between two snapshots. me = {u, vu, mag, t}: my ship at that moment (null when watching). No goals, no points. ----
-  function air(r, v) { bs = v; hzA = r.mode === 'practice' || twist(r, 'storm') ? (twist(r, 'storm') ? 1.4 : 1) : Math.max(0, Math.min(1, (r.gt - 50) / 15));
-    if (hzA > 0) for (const h of r.hz) { h.px = h.o ? Math.cos(h.a + h.w * r.gt) * h.o : h.x; h.py = h.o ? Math.sin(h.a + h.w * r.gt) * h.o : h.y; } }
-  function fly(r, b, me, dt) {
-    const c = r.c, N = r.N, ty = BT(b), br = ty.r || c.BR, bsb = bs * (ty.spd || 1);
-    if (b.z > 0) { b.vz -= (b.t === 'mr' ? 520 : 1500) * dt; b.z += b.vz * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.z <= 0) b.z = b.vz = 0; return; }
-    if (b.web) return;
-    if (b.cap > 0) { b.x += b.vx * dt; b.y += b.vy * dt; return; } // in a rival's magnet
-    if (b.bolt > 0) b.bolt -= dt; if (b.surge > 0) b.surge -= dt; if (b.hot > 0) b.hot -= dt; if (b.cz > 0) b.cz -= dt; if (b.bomb > 0) b.bomb = Math.max(.01, b.bomb - dt); if (b.seek > 0) home(b, dt);
-    const was = b.cap; b.cap = -1; const p0 = r.P[0];
-    if (me && p0.lives > 0) {
-      if (me.mag === 1 && !ty.nomag && !r.fuse && pull(r, 0, b, me.u, me.vu, was, br, ty, dt)) touch(b, 0);
-      else if (p0.shd > 0) { const k = bubble(r, 0, b, me.u, br, bsb); if (k) { touch(b, 0); b.seek = 0; if (k === 2) r.ev.push(['shb', Math.round(b.x), Math.round(b.y), 0]); } }
-    }
-    if (b.cap < 0) {
-      if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a), vx = b.vx; b.vx = vx * ca - b.vy * sa; b.vy = vx * sa + b.vy * ca; }
-      flight(r, b, br, bsb);
-    }
-    b.x += b.vx * dt; b.y += b.vy * dt;
-    for (let s = 0; s < N; s++) {
-      const cs = c.cs[s], sn = c.sn[s]; if (-b.x * sn + b.y * cs + br + 14 < Math.min(c.A - c.RF, c.PY - HD)) continue;
-      const p = r.P[s], alive = p.lives > 0, own = me && s === 0; let ch = 0;
-      H.x = b.x * cs + b.y * sn; H.y = -b.x * sn + b.y * cs; H.vx = b.vx * cs + b.vy * sn; H.vy = -b.vx * sn + b.vy * cs;
-      const k = corner(c, b, br); if (k) { ch = 1; if (k === 2) r.ev.push(['wall', b.x, b.y, s, 1]); }
-      if (H.y + br > c.A) { if (alive && Math.abs(H.x) < c.G) { if (H.y >= c.A + 6) { b.x -= b.vx * dt; b.y -= b.vy * dt; return; } } // in the goal: wait there for the host's word
-        else { ch = 1; if (plank(c, b, br)) r.ev.push(['wall', b.x, b.y, s, 0]); } }
-      if (alive) { const h = hull(c, b, s, own ? me.u : p.u, own ? me.vu : p.vu || 0, p.m.rico, width(p), br, dt, me ? me.t : r.gt);
-        if (h) { ch = 1; if (h === 2) { b.hs = s; b.ht = me ? me.t : r.gt; touch(b, s); b.bk = 0; if (own) { const [x, y] = toW(c, s, H.x, H.y); r.ev.push(['h', Math.round(x), Math.round(y), 0]); } } } }
-      if (ch) { b.x = H.x * cs - H.y * sn; b.y = H.x * sn + H.y * cs; b.vx = H.vx * cs - H.vy * sn; b.vy = H.vx * sn + H.vy * cs; }
-    }
-  }
   // ---- balls against balls ----
   function pairs(r) {
     const dt = DT;
@@ -776,7 +743,7 @@ const Engine = (() => {
     if (r.ph !== 'play') MEV.reset(r);
   }
   function startGameR(r) { if (RULES.cur().mode === 'daily' && r.seats.some(Boolean)) { const m = Math.random; Math.random = mulberry(RULES.daily().seed ^ 0x5eed); try { startGame(r); } finally { Math.random = m; } } else startGame(r); }
-  return {DT,mkRoom,startGame:startGameR,step,air,fly,trigger,fling,bs:()=>bs,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain,clear,curve,arrive,glide,HD};
+  return {DT,mkRoom,startGame:startGameR,step,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain,clear,curve,arrive,glide,HD};
 })();
 
 // ================= RULES presentation: ball looks (p4 hook), floor overlay, popups, menu, online helpers =================
