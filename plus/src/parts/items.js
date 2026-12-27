@@ -32,6 +32,8 @@ const ITEMS=(()=>{
    const fresh=list.find(x=>x.n>(had[x.k]||0)&&!x.cd);if(fresh&&room.ph==='play'){const [n,ic,a]=INFO[fresh.k],key=keyOf(a);tip.innerHTML=icon(ic)+'<span>'+n+' READY · '+(touch?'TAP IT':key?'PRESS '+esc(key):'CLICK IT')+'</span>';tip.className=touch?'touch':'';tip.hidden=false;tipT=2.6}
    if(room.ph==='play'){had={};for(const x of list)had[x.k]=x.n}}
   bar.hidden=!list.length;bar.className=touch?'touch':innerWidth<960?'mid':'';
+  {const q=COCKPIT.on()?COCKPIT.panel:null,m=q?Math.round(q.h+q.lift):0,side=q&&!touch&&(innerWidth-q.w)/2>300; // first person: beside the dashboard, or above the hood when there is no room
+   bar.style.cssText=!q?'':'left:auto;right:'+(side?16:10)+'px;transform:none;bottom:'+(side?14:Math.round(touch&&innerWidth>innerHeight?q.btn+10:m+10))+'px';tip.style.bottom=q?Math.round(innerHeight*(innerWidth<innerHeight?.42:side?.29:.34))+'px':''}
   if(tipT>0&&((tipT-=dt)<=0||!playing||!list.length)){tipT=0;tip.hidden=true}
   if(!playing)had={};
   draftTick(dt)}

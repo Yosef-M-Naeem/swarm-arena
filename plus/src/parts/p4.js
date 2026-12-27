@@ -741,7 +741,11 @@ function retroView(){
    vec3 c=texture2D(tS,uv).rgb;
    if(uLine>.5){float d=lin(uv),m=d;
     m=min(m,lin(uv+vec2(px.x,0.)));m=min(m,lin(uv-vec2(px.x,0.)));m=min(m,lin(uv+vec2(0.,px.y)));m=min(m,lin(uv-vec2(0.,px.y)));
-    float e=step(4.+d*.005,d-m)*step(d,2000.);c=mix(c,uInk,e*.85);}
+    float th=4.+d*.005,e=step(th,d-m)*step(d,2000.);
+    // first person looks along the floor: a flat surface is no edge, however fast it runs away (1/depth is linear on a plane)
+    if(uNF.x<5.&&e>.5){float w=2./d,l=lin(uv-vec2(px.x,0.)),r=lin(uv+vec2(px.x,0.)),u=lin(uv+vec2(0.,px.y)),b=lin(uv-vec2(0.,px.y));
+     e=max(max(step(th,1./max(1e-5,w-1./r)-l),step(th,1./max(1e-5,w-1./l)-r)),max(step(th,1./max(1e-5,w-1./b)-u),step(th,1./max(1e-5,w-1./u)-b)));}
+    c=mix(c,uInk,e*.85);}
    c=floor(c*30.+bayer(cell)*.95)/30.;
    vec2 q=vUv-.5;c*=1.-dot(q,q)*.35;
    c+=uFlash*vec3(.9,.92,1.);
@@ -755,7 +759,7 @@ function retroView(){
 
  // ---------- camera fit ----------
  const vec=new THREE.Vector3();
- function project(x,y,h){vec.set(x,h,y).applyMatrix4(world.matrixWorld);if(FPV.was){vec.applyMatrix4(camera.matrixWorldInverse);if(vec.z>-12)return [-9999,-9999];FPV.px=H/(2*Math.tan(camera.fov*Math.PI/360)*-vec.z);vec.applyMatrix4(camera.projectionMatrix)}else vec.project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
+ function project(x,y,h){if(FPV.was&&COCKPIT.hides(x,y,h))return [-9999,-9999];vec.set(x,h,y).applyMatrix4(world.matrixWorld);if(FPV.was){vec.applyMatrix4(camera.matrixWorldInverse);if(vec.z>-12)return [-9999,-9999];FPV.px=H/(2*Math.tan(camera.fov*Math.PI/360)*-vec.z);vec.applyMatrix4(camera.projectionMatrix)}else vec.project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
  let size='',camPos=new THREE.Vector3(),look=new THREE.Vector3();
  function fit(){
   world.quaternion.identity();world.position.set(0,0,0);world.updateMatrixWorld(true);
@@ -1026,7 +1030,7 @@ function retroView(){
    if(ur){for(let j=0;j<6;j++){const a=j/6*tau+T*1.6;dm.position.set(p.u+Math.cos(a)*(width(p)*.5+16),fl(p.u,PY)+16+Math.sin(T*3+j)*3,PY+Math.sin(a)*26);dm.rotation.set(0,a,0);dm.scale.setScalar(.8+.2*Math.sin(T*4+j));dm.updateMatrix();v.ultM.setMatrixAt(j,dm.matrix)}
     v.ultM.instanceMatrix.needsUpdate=true;v.ultM.material.color.copy(PC[i]).lerp(Kf4f0e6,.6+.2*Math.sin(T*2))}
    if(i===0&&!F){if(ur&&!ultWas&&typeof EV_SFX!=='undefined')EV_SFX.ultReady?.();ultWas=ur}
-   for(let j=0;j<PIPS;j++){const k=i*PIPS+j;pips.setColorAt(k,tc.set(p.disabled||j>=Math.max(6,p.lives)?0x000000:0x1c2033));if(!p.disabled&&j<p.lives)pips.setColorAt(k,PC[i]);if(j<p.guard&&j<p.lives)pips.setColorAt(k,Kf4f0e6)}
+   for(let j=0;j<PIPS;j++){const k=i*PIPS+j;pips.setColorAt(k,tc.set(p.disabled||j>=Math.max(6,p.lives)?(FPV.was?0x3a3e4e:0x000000):0x1c2033));if(!p.disabled&&j<p.lives)pips.setColorAt(k,PC[i]);if(j<p.guard&&j<p.lives)pips.setColorAt(k,Kf4f0e6)}
   }
   pips.instanceColor.needsUpdate=true;
   for(let k=0;k<N;k++)for(let j=0;j<LIGHTS;j++){
@@ -1103,15 +1107,17 @@ function retroView(){
   if(photo){const c=VFX.photoCam;vec.copy(camera.position).sub(look2);sph.setFromVector3(vec);sph.theta+=c.yaw;sph.phi=clamp(sph.phi+c.pitch,.08,1.45);sph.radius*=c.zoom;camera.position.copy(look2).add(vec.setFromSpherical(sph));camera.up.set(0,1,0)}
   if(shake>0&&VFX.opt.shake&&!redM&&!photo)camera.position.add(vec.set((Math.random()-.5)*shake*8,(Math.random()-.5)*shake*8,(Math.random()-.5)*shake*8));
   camera.lookAt(look2);camera.updateMatrixWorld();
-  const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,VFX.opt.shake&&!redM?shake:0,redM);else if(FPV.was){camera.near=10;camera.rotation.order='XYZ';fit()}
-  FPV.was=fpNow;if(fpNow)seats[0].ship.visible=seats[0].field.visible=false;finalU.uNF.value.set(camera.near,camera.far);
+  const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,VFX.opt.shake&&!redM?shake:0,redM,world),cock.update(rdt,dayV,redM,VFX.opt.shake);else if(FPV.was){cock.hide();camera.near=10;camera.rotation.order='XYZ';fit()}
+  FPV.was=fpNow;if(fpNow){seats[0].ship.visible=seats[0].field.visible=seats[0].ultM.visible=deco[0].ice.visible=false;if(deco[0].hat){deco[0].hat.visible=false;for(const o of deco[0].sr)o.visible=false}}finalU.uNF.value.set(camera.near,camera.far);
   sky.position.copy(camera.position);for(const [pts] of starSets)pts.position.copy(camera.position);
 
   renderer.setRenderTarget(rtS);renderer.render(scene,camera);
-  quad.material=finalM;renderer.setRenderTarget(null);renderer.render(qScene,qCam);
+  quad.material=finalM;renderer.setRenderTarget(null);renderer.render(qScene,qCam);if(fpNow)cock.overlay(camera);
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
+ const cock=COCKPIT.make({world,renderer,PC,PAL,fl,shipFn:(q=>q[0]==='#'?SHIP.fn(q):SHIPS[q]||shipF)(SHIP.of(0))});
  function dispose(){
+  cock.dispose();
   const assets=new Set([ballGeo,blobGeo,blobMat,rtS,rtS.depthTexture,finalM,quad.geometry,lampGeo,gateGeo,fieldGeo,...Object.values(boxCache)]);
   scene.traverse(o=>{assets.add(o.geometry);assets.add(o.material);assets.add(o.material?.map);if(o.isInstancedMesh)o.dispose?.()});
   for(let o of assets)o?.dispose?.();
@@ -1138,11 +1144,11 @@ const COSMIC=['#b48ae8','#7f9cf0','#f2c48a','','#f4f0e6']; // black-hole trail; 
 function worldOverlay(){
    const P=pixSize,scale_=scale;if(view?.frozen?.())return;
    for(let b of room.balls){
-    if(b.z||!b.trail)continue;
+    if(b.z||!b.trail||FPV.was&&b.cap===0)continue; // first person: no trail blocks over the balls you hold
     if(MEV.hidden(room,b.x,b.y))continue;
     let col=C[b.last]||'#d8d2c4',life=MEV.life(b);
     for(let i=0;i<b.trail.length;i++){const [x,y,t]=b.trail[i];let k=1-(clock-t)/life;if(k<=0)continue;
-     let [px,py]=view.project(x,y,view.height(x,y)+10);if(px<-99)continue;const scale=FPV.was?FPV.px*.8:scale_;let s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}
+     let [px,py]=view.project(x,y,view.height(x,y)+10);if(px<-99)continue;const scale=FPV.was?Math.min(2.4,FPV.px*.8):scale_;let s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}
      g.globalAlpha=k*(b.t==='co'||b.cz>0?.6:.28);g.fillStyle=b.cz>0?COSMIC[i%5]||col:col;g.fillRect(Math.round((px-s/2)/P)*P,Math.round((py-s/2)/P)*P,s,s)}
     g.globalAlpha=1
    }
