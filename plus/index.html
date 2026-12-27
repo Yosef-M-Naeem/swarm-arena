@@ -1448,7 +1448,7 @@ const LOADOUT=(()=>{
   {id:'dash',name:'Dash',desc:'Zip sideways. Your next return is hot.',bars:[3,4,2],icon:'lo_dash',cd:5},
   {id:'mine',name:'Mine',desc:'Pulls balls in, then slings them at rivals.',bars:[4,2,4],icon:'lo_mine',cd:9.5},
   {id:'curve',name:'Curve',desc:'Your flying balls turn to where you aim.',bars:[5,1,3],icon:'lo_curve',cd:7}];
- const TWIN=10,SWARM=5,FREEZE=1.5,SMOKE=6,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
+ const TWIN=10,SWARM=5,FREEZE=1.5,SMOKE=5.2,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
  const KIND=['shell','smoke','wall','mine','hook','curve'],tau2=Math.PI*2;
  const ult=id=>ULTS.find(u=>u.id===id)||ULTS[0],tac=id=>TACS.find(u=>u.id===id)||null,ti=id=>TACS.findIndex(u=>u.id===id);
  const rnd=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.floor(Math.random()*l.length)],R=Math.round,W=(r,s,x,y)=>Engine.toW(r.c,s,x,y),L=(r,s,x,y)=>Engine.toL(r.c,s,x,y);
@@ -1456,7 +1456,7 @@ const LOADOUT=(()=>{
  const rivals=(r,s)=>r.P.map((p,i)=>i).filter(i=>!mate(r,i,s)&&r.P[i].lives>0&&!r.P[i].disabled);
  const ev=(r,...e)=>r.ev.push(e),bomb=b=>b.bomb||b.t==='bu';
  const put=(r,o)=>{r.tb.push(Object.assign({id:r.nid++,x:0,y:0,t:1},o));return r.tb.at(-1)};
- const dashD=r=>230*r.c.SP;
+ const dashD=r=>230*r.c.SP,wide=r=>Math.sqrt(r.c.SP); // reach grows with the arena
  // ---------- where a throw goes: along the aim, or at the rival nearest to straight ahead when you are not aiming ----------
  function aimed(r,s,at){const c=r.c,p=r.P[s],[x,y]=W(r,s,p.u,c.PY-24);let th=p.aim*1.48;
   if(at)return line(r,x,y,at[0],at[1]);
@@ -1467,7 +1467,7 @@ const LOADOUT=(()=>{
  function shell(r,s,k,q,back,v=950){const d=Math.max(90,q.d-back);put(r,{k:'shell',s,tk:k,x:q.x,y:q.y,vx:q.dx*v,vy:q.dy*v,t:d/v})}
  // the ball a hook would take: in reach, closest to where you aim; balls in a rival's magnet count too
  function hookBall(r,s){const c=r.c,p=r.P[s],th=p.aim*1.48;let best=null,bd=1e9;
-  for(const b of r.balls){if(b.z>0||b.web||b.mn||b.hk!=null||bomb(b)||b.cap===s||b.cap>=0&&mate(r,b.cap,s))continue;const [lx,ly]=L(r,s,b.x,b.y),dx=lx-p.u,dy=c.PY-ly,d=Math.hypot(dx,dy);if(d>HOOKR||d<60||dy<0)continue;
+  for(const b of r.balls){if(b.z>0||b.web||b.mn||b.hk!=null||bomb(b)||b.cap===s||b.cap>=0&&mate(r,b.cap,s))continue;const [lx,ly]=L(r,s,b.x,b.y),dx=lx-p.u,dy=c.PY-ly,d=Math.hypot(dx,dy);if(d>HOOKR*wide(r)||d<60||dy<0)continue;
    const v=d+Math.abs(Math.atan2(dx,dy)-th)*260-(b.cap>=0?120:0);if(v<bd){bd=v;best=b}}return best}
  const mine=(r,s)=>r.balls.filter(b=>b.last===s&&!(b.z>0)&&b.cap<0&&!b.web&&!b.mn&&b.hk==null&&!bomb(b));
  // null = ready, else a short reason for the player
@@ -1482,7 +1482,7 @@ const LOADOUT=(()=>{
   else if(k==='hook'){const b=hookBall(r,s);b.hk=s;b.cap=-1;b.bolt=0;b.seek=0;put(r,{k:'hook',s,x:b.x,y:b.y,b:b.id,t:1.3})}
   else if(k==='dash'){const lim=padLim(p),D=dashD(r),u=+o.u;p.dtx=Math.max(-lim,Math.min(lim,Math.max(p.u-D,Math.min(p.u+D,isFinite(u)?u:p.u))));p.dsh=.3;p.pw=1.6}
   else if(k==='curve'){const q=aimed(r,s,o.at),bs=c.base(r.lv);for(const b of mine(r,s)){b.seek=1.3;b.tx=q.X;b.ty=q.Y;b.sk=s;b.surge=1.3;const v=Math.hypot(b.vx,b.vy)||1,n=Math.max(v*1.12,bs*1.25);b.vx*=n/v;b.vy*=n/v}put(r,{k:'curve',s,x:q.X,y:q.Y,t:1.3})}
-  p.tc=tac(k).cd;ev(r,'tac',R(x),R(y),s,ti(k));return true}
+  p.tc=tac(k).cd*(k==='dash'?c.SP:1);ev(r,'tac',R(x),R(y),s,ti(k));return true}
  function ultimate(r,s){const p=r.P[s];if(p.ultk==='shield'||!p.ultk)return false;
   p.ult=0;p.st.pu++;if(p.ultk==='twin'){p.twn=TWIN;p.twu=p.u}
   else{p.swm=SWARM;for(const b of r.balls)claim(r,b,s,true)}
@@ -1502,17 +1502,17 @@ const LOADOUT=(()=>{
  function burst(r,q){const c=r.c,s=q.s;ev(r,'tbx',R(q.x),R(q.y),s,ti(q.tk));
   if(q.tk==='smoke')r.tb.push({k:'smoke',id:r.nid++,s,x:q.x,y:q.y,r:SMR*Math.min(1.25,c.SP),t:SMOKE});
   else if(q.tk==='mine')r.tb.push({k:'mine',id:r.nid++,s,x:q.x,y:q.y,t:MINE,n:0});
-  else for(const i of rivals(r,s)){const p=r.P[i],[x,y]=W(r,i,p.u,c.PY);if(p.shd>0||p.fx.icd>0||Math.hypot(x-q.x,y-q.y)>130*c.SP)continue; // the bubble keeps ice out, and nobody is frozen twice in a row
+  else for(const i of rivals(r,s)){const p=r.P[i],[x,y]=W(r,i,p.u,c.PY);if(p.shd>0||p.fx.icd>0||Math.hypot(x-q.x,y-q.y)>130*Math.min(1.25,c.SP))continue; // the bubble keeps ice out, and nobody is frozen twice in a row
    p.fx.ice=FREEZE;p.fx.icd=FREEZE+3;p.fzb=s;p.fzt=r.gt+FREEZE+.6;ev(r,'tfz',R(x),R(y),i)}}
  function fling(r,q){const al=rivals(r,q.s),bs=r.c.base(r.lv);let k=0;ev(r,'tbx',R(q.x),R(q.y),q.s,TACS.length);
-  for(const b of r.balls){if(b.mn!==q.id)continue;const v=al.length?al[k++%al.length]:-1,[gx,gy]=v>=0?W(r,v,rnd(-.7,.7)*r.c.G,r.c.A):[q.x+rnd(-1,1),q.y+rnd(-1,1)],d=Math.hypot(gx-q.x,gy-q.y)||1,sp=Math.min(1250,bs*1.6);
+  for(const b of r.balls){if(b.mn!==q.id)continue;const v=al.length?al[k++%al.length]:-1,[gx,gy]=v>=0?W(r,v,rnd(-.7,.7)*r.c.G,r.c.A):[q.x+rnd(-1,1),q.y+rnd(-1,1)],d=Math.hypot(gx-q.x,gy-q.y)||1,sp=Math.min(1400,bs*1.8);
    b.mn=0;b.mcd=1;b.vx=(gx-q.x)/d*sp;b.vy=(gy-q.y)/d*sp;b.surge=.9;b.cap=-1;b.bk=0;if(!b.bomb)touch(b,q.s)}}
  // one ship: timers, the button, the twin's own steering, bot decisions
  function seat(r,s,dt){const p=r.P[s],c=r.c;if(p.tc>0)p.tc=Math.max(0,p.tc-dt);if(p.pw>0)p.pw-=dt;if(p.swm>0)p.swm=Math.max(0,p.swm-dt);
   if(r.mode==='potato'){if(p.fx.ice>0)p.fx.ice=Math.max(0,p.fx.ice-dt);if(p.fx.icd>0)p.fx.icd-=dt} // map events count these down, but they are off in this mode
   if(p.twn>0){p.twn=Math.max(0,p.twn-dt);const w=width(p),lim=c.G-w*.9;let to=null,bt=1.7;
    for(const b of r.balls){if(b.z>0||b.cap>=0||b.web)continue;const [lx,ly]=L(r,s,b.x,b.y),[vx,vy]=L(r,s,b.vx,b.vy);if(vy<20||ly>c.PY)continue;const t=(c.PY-ly)/vy,u=lx+vx*t;if(t<bt&&Math.abs(u)<c.G+10&&Math.abs(u-p.u)>w*.8){bt=t;to=u}}
-   to??=Math.abs(p.u)>w?-p.u:(p.twu<p.u?-1:1)*1.9*w;const mx=430*c.SP*dt;p.twu=Math.max(-lim,Math.min(lim,p.twu+Math.max(-mx,Math.min(mx,to-p.twu))))}
+   to??=Math.abs(p.u)>w?-p.u:(p.twu<p.u?-1:1)*1.9*w;const mx=480*c.SP*dt;p.twu=Math.max(-lim,Math.min(lim,p.twu+Math.max(-mx,Math.min(mx,to-p.twu))))}
   const q=p.tacQ;if(q){if(use(r,s,q)||(q.w=(q.w??.3)-dt)<=0)p.tacQ=null} // a press just before it is ready still counts
   if(!r.seats[s]&&(p.lt=(p.lt||0)-dt)<=0){p.lt=.06;bot(r,s)}}
  // ---------- bots: the same tools, used when they make sense; how often they notice depends on the level ----------
@@ -1527,7 +1527,7 @@ const LOADOUT=(()=>{
   else if(k==='wall'){const t=threats(r,s,free);if(t.length>1||t.length&&(p.lives<=2||Math.abs(t[0].u-p.u)>width(p)))use(r,s,{u:t[0].u})}
   else if(k==='dash'){const t=threats(r,s,free)[0];if(t&&Math.abs(t.u-p.u)>width(p)&&(Math.abs(t.u-p.u)-width(p))/(330*c.SP)>t.t*.4)use(r,s,{u:t.u+rnd(-20,20)})}
   else if(k==='hook'){if(p.cd<=0&&!p.mag&&hookBall(r,s)){const b=hookBall(r,s);if(b.last!==s)use(r,s)}}
-  else if(k==='mine'){const n=free.filter(b=>Math.hypot(b.x,b.y)<240).length;if(n>=2){const q=free.find(b=>Math.hypot(b.x,b.y)<240),[x,y]=W(r,s,p.u,c.PY-24),d=Math.hypot(q.x-x,q.y-y)||1;const h=Engine.rayHit(c,x,y,(q.x-x)/d,(q.y-y)/d);use(r,s,{at:h})}}
+  else if(k==='mine'){const n=free.filter(b=>Math.hypot(b.x,b.y)<240*c.SP).length;if(n>=2){const q=free.find(b=>Math.hypot(b.x,b.y)<240*c.SP),[x,y]=W(r,s,p.u,c.PY-24),d=Math.hypot(q.x-x,q.y-y)||1;const h=Engine.rayHit(c,x,y,(q.x-x)/d,(q.y-y)/d);use(r,s,{at:h})}}
   else if(k==='curve'){const m=mine(r,s);if(m.length&&!(p.mag)){const v=rivals(r,s);if(v.length){const i=v.sort((a,b)=>r.P[a].lives-r.P[b].lives+rnd(-3,3))[0];use(r,s,{at:W(r,i,(r.P[i].u>0?-1:1)*rnd(.3,.8)*c.G,c.A)})}}}}
  function threats(r,s,free){const c=r.c,o=[];for(const b of free){const [lx,ly]=L(r,s,b.x,b.y),[vx,vy]=L(r,s,b.vx,b.vy);if(vy<30||ly>c.PY)continue;const t=(c.PY-ly)/vy,u=lx+vx*t;if(t<1.5&&Math.abs(u)<c.G)o.push({t,u})}return o.sort((a,b)=>a.t-b.t)}
  // ---------- movement: a dash overrides everything else (also run by guests for their own ship) ----------
@@ -1540,7 +1540,7 @@ const LOADOUT=(()=>{
    if(d<26||ly>c.PY-22){b.hk=null;touch(b,s);b.surge=.4;[b.vx,b.vy]=W(r,s,p.vu*.3,c.base(r.lv)*.8);return false}
    [b.vx,b.vy]=W(r,s,dx/d*v,dy/d*v);b.x+=b.vx*dt;b.y+=b.vy*dt;return true}
   if(b.mn){const q=r.tb.find(q=>q.id===b.mn);if(!q){b.mn=0;return false}const a=b.id*2.4+r.gt*7,tx=q.x+Math.cos(a)*30,ty=q.y+Math.sin(a)*30,k=Math.min(1,dt*9);b.cap=-1;b.vx=-Math.sin(a)*210;b.vy=Math.cos(a)*210;b.x+=(tx-b.x)*k;b.y+=(ty-b.y)*k;return true}
-  for(const q of r.tb){if(q.k==='smoke'){if(Math.hypot(b.x-q.x,b.y-q.y)<q.r){b.smo=q.s;b.smt=r.gt+1}continue}if(q.k!=='mine'||b.cap>=0||b.mcd>0||b.bd||q.n>=5||b.t==='gi')continue;const dx=q.x-b.x,dy=q.y-b.y,d=Math.hypot(dx,dy)||1;if(d>MR)continue;
+  for(const q of r.tb){if(q.k==='smoke'){if(Math.hypot(b.x-q.x,b.y-q.y)<q.r){b.smo=q.s;b.smt=r.gt+1}continue}if(q.k!=='mine'||b.cap>=0||b.mcd>0||b.bd||q.n>=5||b.t==='gi')continue;const dx=q.x-b.x,dy=q.y-b.y,d=Math.hypot(dx,dy)||1;if(d>MR*wide(r))continue;
    if(d<44){b.mn=q.id;q.n++;b.bolt=0;b.seek=0;b.hot=0;return true}const f=2600*dt,h=1-2.2*dt;b.vx=b.vx*h+dx/d*f;b.vy=b.vy*h+dy/d*f}
   const cs=b.cs!=null&&b.cap<0?r.P[b.cs]:null;
   if(cs?.swm>0&&b.last===b.cl){const v=Math.hypot(b.vx,b.vy)||1,want=Math.atan2(b.gy-b.y,b.gx-b.x),a0=Math.atan2(b.vy,b.vx),da=((want-a0+3*Math.PI)%tau2)-Math.PI,w=(b.t==='gi'||b.t==='hv'?1.5:2.8)*dt,a=a0+Math.max(-w,Math.min(w,da)),n=Math.max(v,c.base(r.lv)*1.2);b.vx=Math.cos(a)*n;b.vy=Math.sin(a)*n}
@@ -1558,7 +1558,7 @@ const LOADOUT=(()=>{
  function back(r,s,b,lx,y,push){let [vx,vy]=L(r,s,b.vx,b.vy);if(vy<=0)return false;const v=Math.min(1550,Math.hypot(vx,vy)*1.06+10);vx+=push;vy=-Math.max(Math.abs(vy),.4*v);const n=v/(Math.hypot(vx,vy)||1);[b.vx,b.vy]=W(r,s,vx*n,vy*n);[b.x,b.y]=W(r,s,lx,y);
   if(b.last!==s&&b.last>=0)r.P[s].st.saves++;touch(b,s);b.bk=0;b.seek=0;return true}
  // a paddle return right after a dash is a hot ball
- function hit(r,s,b){const p=r.P[s];if(p.pw>0&&!bomb(b)){p.pw=0;b.hot=3;b.xd=p.m.dmg;p.cb++;p.score+=20}}
+ function hit(r,s,b){const p=r.P[s];if(p.pw>0&&!bomb(b)){p.pw=0;b.hot=3;b.xd=p.m.dmg;p.score+=20}}
  // ---------- smoke: hides balls from everyone but the owner's side ----------
  const smoked=(r,s,b)=>{for(const q of r.tb||[])if(q.k==='smoke'&&q.t<SMOKE-.25&&!mate(r,q.s,s)&&Math.hypot(b.x-q.x,b.y-q.y)<q.r-8)return true;return false};
  const hid=b=>!(b.z>30)&&b.cap!==0&&smoked(room,0,b);
@@ -1615,7 +1615,7 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock})=>{
      for(let row=0;row<3;row++)for(let i=0;i<6+row%2;i++){const f=Math.max(0,Math.min(1,o.hp-row));if(f<.05)continue;const half=row%2&&(i===0||i===6),u=(q.u||0)+(row%2?half?(i?3*w-w*.25:-3*w+w*.25):(i-3)*w:(i-2.5)*w),[X,Z]=toW(S,u,PY-32);
       put(solid,X,fl(X,Z)+(3.6+row*7.4)*up+(1-f)*6,Z,((half?.5:1)*w-1.6)*f,6.4*up*f,10*f,c.copy(pc).lerp(i%2?STEEL:INK,i%2?.3:.12),-S*tau/N)}}
     else if(q.k==='mine'){const k=ease(o.a/.3)*ease(q.t/.15),end=q.t<.6?1:0,y0=h+18+Math.sin(T*3)*2;put(solid,x,y0,z,20*k,20*k,20*k,STEEL,T*2.2,.6);put(glow,x,y0,z,(9+end*6*Math.abs(Math.sin(T*16)))*k+13,6*k,6*k,pc,T*2.2,.6);
-     for(let i=0;i<5;i++){const f=(i/5+T*.55)%1,R=MR*(1-f),n=6;for(let v=0;v<n;v++){const a=v/n*tau+i*.6+f*2.4,X=x+Math.cos(a)*R,Z=z+Math.sin(a)*R;put(glow,X,fl(X,Z)+3+f*8,Z,(2+5*f)*k,2,(2+5*f)*k,c.copy(pc).lerp(STEEL,.6*(1-f)),-a)}}}
+     for(let i=0;i<5;i++){const f=(i/5+T*.55)%1,R=MR*Math.sqrt(r.c.SP)*(1-f),n=6;for(let v=0;v<n;v++){const a=v/n*tau+i*.6+f*2.4,X=x+Math.cos(a)*R,Z=z+Math.sin(a)*R;put(glow,X,fl(X,Z)+3+f*8,Z,(2+5*f)*k,2,(2+5*f)*k,c.copy(pc).lerp(STEEL,.6*(1-f)),-a)}}}
     else if(q.k==='hook'){const b=r.balls.find(b=>b.id===q.b),p=r.P[q.s],[sx,sz]=toW(q.s,p.u,PY-6),X=b?b.x:x,Z=b?b.y:z,d=Math.hypot(X-sx,Z-sz)||1,n=Math.min(34,Math.floor(d/13)),ry=Math.atan2(X-sx,Z-sz);
      for(let i=0;i<n;i++){const f=(i+.5)/n,A=sx+(X-sx)*f,B=sz+(Z-sz)*f;put(i%2?glow:solid,A,fl(A,B)+12+Math.sin(f*Math.PI)*Math.sin(T*24)*1.5,B,i%2?3:5,i%2?3:5,8,i%2?pc:INK,ry)}
      for(let i=0;i<3;i++){const a=ry+(i-1)*1.5;put(solid,X-Math.sin(a)*14,fl(X,Z)+12,Z-Math.cos(a)*14,4,8,10,INK,a)}}
@@ -1709,7 +1709,7 @@ setTimeout(()=>{
  // ---------- the choice screen ----------
  const css=document.createElement('style');css.textContent=`
 #tacBtn{flex-direction:column;gap:3px!important}#tacBtn img{width:24px;height:24px;image-rendering:pixelated}#tacBtn.wait img{opacity:.4}#tacBtn.wait{color:#9a9eb0}#tacBtn[hidden]{display:none}
-@media(orientation:landscape){#mobile #tacBtn{position:absolute;left:0;bottom:calc(100% - 8px)}}@media(orientation:portrait){#tStick .hint{bottom:136px}}
+@media(orientation:landscape){#mobile #tacBtn{position:absolute;left:0;bottom:calc(100% - 8px)}}@media(orientation:portrait){#tStick .hint{bottom:172px}}
 #loadDlg{width:min(900px,96vw);padding:16px 18px}#loadDlg h2{margin:0;font-size:16px;letter-spacing:.2em}#loadDlg .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 #loadDlg .top button{min-width:44px;min-height:44px;border:1px solid var(--line2);border-radius:2px;display:grid;place-items:center}
 #loG{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#loG .loL{grid-column:1/-1;margin-top:4px;font:600 11px Space,monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a9eb0}#loG>div[role=radiogroup]{display:contents}
@@ -1724,7 +1724,7 @@ setTimeout(()=>{
 .loBadge{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.loB{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;border:1px solid var(--line2);border-radius:2px;background:#12141f;flex:1 1 150px}.loB img{width:32px;height:32px;image-rendering:pixelated}.loB small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}.loB b{font-size:13px;letter-spacing:.08em}
 .loBadge button{min-height:48px;padding:0 18px;border:1px solid var(--acc);color:var(--acc);border-radius:2px;font:600 11px Space,monospace;letter-spacing:.12em;text-transform:uppercase}.loBadge button:hover,.loBadge button:focus-visible{background:var(--acc);color:#16110a;outline:0}
 @media(max-width:700px){#loG{grid-template-columns:1fr 1fr}#loPrev{min-height:104px;order:-1;grid-column:1/-1;position:sticky;top:-16px;z-index:1}#loPrev canvas{object-fit:contain}#loEnd{grid-column:1/-1;position:sticky;bottom:-16px;background:#0c0e17;padding:6px 0 4px}}
-@media(max-height:520px){#loadDlg{padding:8px 12px}#loadDlg .top{margin-bottom:2px}.loC{min-height:78px;padding:6px 8px;gap:2px 8px}.loC>span{font-size:10.5px;min-height:28px}.loC img{width:24px;height:24px}.loC{grid-template-columns:24px 1fr}#loPrev{min-height:78px}#loG{gap:5px}#loG .loL{font-size:9px;margin-top:0}#loGo{min-height:44px}#loEnd label{min-height:28px}}`;document.head.appendChild(css);
+@media(max-height:520px){#loadDlg{padding:8px 12px}#loadDlg .top{margin-bottom:2px}.loC{min-height:78px;padding:6px 8px;gap:2px 8px}.loC>span{font-size:10.5px;min-height:28px}.loC img{width:24px;height:24px}.loC{grid-template-columns:24px 1fr}#loPrev{min-height:78px}#loG{gap:5px}#loG .loL{font-size:9px;margin-top:0}#loGo{min-height:44px}#loEnd label{min-height:28px}#loEnd{bottom:-8px}}`;document.head.appendChild(css);
  const dlg=document.createElement('dialog');dlg.id='loadDlg';dlg.setAttribute('aria-labelledby','loT');document.body.appendChild(dlg);
  let st=null,show='shield',t0=0,ph=0,raf=0,tm=0;
  const card=(x,g)=>'<button type="button" class="loC" role="radio" data-g="'+g+'" data-id="'+x.id+'" aria-checked="false"><img alt="" src="'+ICONS[x.icon].url(32)+'"><b>'+x.name+'</b><span>'+x.desc+'</span><div class="loBars" role="img" aria-label="Attack '+x.bars[0]+', defence '+x.bars[1]+', control '+x.bars[2]+' of 5">'+['ATT','DEF','CTL'].map((n,i)=>'<i>'+n+'<u style="--v:'+x.bars[i]*20+'%;--bc:'+['#e07a5a','#8fc3d9','#b9a6ea'][i]+'"></u></i>').join('')+'</div></button>';
