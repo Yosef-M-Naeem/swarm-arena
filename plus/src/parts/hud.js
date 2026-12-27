@@ -146,7 +146,7 @@ function seatLabel(i,x,y){
 }
 // Your own meter: lives, held balls (x/5, more = slower), shot charge / cooldown
 function youMeter(){
- const p=room.P[0];if(p.disabled)return;
+ const p=room.P[0];if(p.disabled||COCKPIT.on())return; // first person: the dashboard shows all of this
  const held=room.balls.filter(b=>b.cap===0).length,s=W<520?1:1.5,small=W<520;
  const Z=HUDZ,touch=!$('mobile').hidden,h=Math.round((small?40:46)*Z),w=Math.min(W-20,(small?300:400)*Math.min(Z,1.25)),x=W/2-w/2,y=touch?H-h-84:H-h-14;
  const last=p.lives===1,blink=last&&!(window.PLUS_A11Y?.rm)&&Math.floor(clock*2.5)%2;
