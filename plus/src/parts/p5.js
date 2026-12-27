@@ -60,7 +60,7 @@ function frame(now){
    netHostTick(0);if(Net.role==='host')netPushSnap();room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
   if(!playing&&(room.ph==='over'||room.ph==='lobby'))Engine.startGame(room); // attract mode keeps the bots playing behind the menu
  }
- netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);
+ netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);TUTOR.tick(run?rdt:0);
  if(document.hidden)return; // host tab in the background: keep the match running, skip the drawing
  now/=1000;
  let portrait=W/H<.9;
@@ -120,7 +120,7 @@ function frame(now){
    if(sub)hcap(sub,W/2,y+s*7/2+18,clear?UI.acc:UI.mute,'center',11);g.globalAlpha=1}}
   let p=room.P[0];
   $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  F bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
-  if(FPV.was)FPV.hud();
+  if(FPV.was)FPV.hud();TUTOR.draw();
   hopper();youMeter();mevHud();UIP.draw();
  }
  if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options

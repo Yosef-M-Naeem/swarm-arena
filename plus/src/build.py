@@ -159,7 +159,7 @@ h2{font:700 18px Space,monospace;letter-spacing:.2em;margin:0}
 :root{--tz:1;--warn:#e0614f}
 :focus{outline:0}:focus-visible{outline:2px solid var(--acc)!important;outline-offset:2px}
 .px{width:16px;height:16px;fill:currentColor;stroke:none;flex:none}
-main,dialog,footer,#toasts,#feed,#pauseMenu>div,#coach,nav{zoom:var(--tz)}
+main,dialog,footer,#toasts,#feed,#pauseMenu>div,nav{zoom:var(--tz)}
 h1{position:relative}.plusLogo{display:block;stroke:none;width:34%;height:auto;margin:-1% 0 0 auto;filter:none}
 .ghost{border:1px solid var(--line2);border-radius:2px;padding:0 14px;min-height:44px;font-size:12px;letter-spacing:.12em;color:var(--ink);text-transform:uppercase}.ghost:hover{border-color:var(--ink)}
 .primary.sm{font-size:13px;padding:12px 16px;margin:0;min-height:44px;justify-content:center;gap:10px}.primary.sm .px{width:14px;height:14px}
@@ -184,10 +184,6 @@ h1{position:relative}.plusLogo{display:block;stroke:none;width:34%;height:auto;m
 #pauseMenu>div{display:flex;flex-direction:column;gap:8px;width:min(300px,86vw);padding:22px;background:#0c0e17f7;border:1px solid var(--line2);border-radius:3px}
 #pauseMenu h2{text-align:center;margin-bottom:8px}#pauseMenu button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 14px;border:1px solid var(--line2);border-radius:2px;font-size:13px;letter-spacing:.16em;text-transform:uppercase}
 #pauseMenu button:hover{border-color:var(--ink)}#pauseMenu button.primary{margin:0;border:0;justify-content:flex-start}#pauseMenu small{text-align:center;color:var(--mute);font-size:11px;margin-top:4px}
-/* tutorial coach */
-#coach{position:fixed;left:50%;top:86px;transform:translateX(-50%);width:min(420px,92vw);display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:#0c0e17f0;border:1px solid var(--line2);border-top:3px solid var(--acc);z-index:4}
-#coach small{font-size:10px;letter-spacing:.2em;color:var(--acc);text-transform:uppercase}#coach b{font-size:15px;letter-spacing:.08em}#coach span{font-size:12px;color:#cfcbc0}#coach button{align-self:flex-start;margin-top:4px}
-.cbar{display:flex;gap:3px}.cbar i{flex:1;height:4px;background:#ffffff1c}.cbar i.d{background:var(--ink)}.cbar i.c{background:var(--acc)}
 /* sheet: one dialog for every screen */
 #sheet{width:min(760px,96vw);max-height:92vh;padding:0;display:none;flex-direction:column}#sheet[open]{display:flex}
 .shHead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 10px}.shHead h2{font-size:15px}
@@ -251,13 +247,12 @@ details{border:1px solid var(--line);margin-bottom:6px}summary{cursor:pointer;pa
 .aRow .seg{flex:none}.aRow .seg button{min-height:36px;padding:6px 10px}.ptabs button{min-height:36px}
 /* high contrast + reduced motion */
 body.hc{--mute:#c9ccd8;--line:#ffffff55;--line2:#ffffffaa;--ink:#ffffff}
-body.hc dialog,body.hc #pauseMenu>div,body.hc .toast,body.hc #coach,body.hc #feed div,body.hc #profChip,body.hc #hub button,body.hc .seg,body.hc #netPanel{background:#000}
+body.hc dialog,body.hc #pauseMenu>div,body.hc .toast,body.hc #tutBar,body.hc #feed div,body.hc #profChip,body.hc #hub button,body.hc .seg,body.hc #netPanel{background:#000}
 body.hc #fade{background:linear-gradient(90deg,#000 0,#000e 34%,#0000 56%)}body.hc .cc span,body.hc .howto span,body.hc .log{color:#fff}
 body.rm *,body.rm *::before,body.rm *::after{animation:none!important;transition:none!important}
 @media(max-aspect-ratio:9/10){
  #toasts{top:54px;right:50%;transform:translateX(50%)}
  #feed{top:118px;left:10px;font-size:10px}#feed div:nth-last-child(n+4){display:none}
- #coach{top:auto;bottom:150px}
  #sheet{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}
  .shHead{padding:12px 14px 8px}#shNav{padding:0 10px 8px}#shNav button span{display:none}#shNav button{min-width:44px;min-height:44px;justify-content:center}
  #shBody{padding:12px 14px}#shFoot{padding:10px 14px}#shFoot button{flex:1}
@@ -286,7 +281,7 @@ markup=('<canvas id="stage" hidden></canvas><div id="fade" hidden></div><canvas 
  '<div id="netPanel" hidden><div id="netForm"><div class="row"><input id="nick" maxlength="8" placeholder="YOUR NAME" autocomplete="off"><button id="hostBtn">HOST</button></div><div class="row"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="joinBtn">JOIN</button></div></div><div id="lobby"></div><button id="netLeave" hidden>LEAVE LOBBY</button><div id="netStatus"></div></div>'
  '<button class="primary" id="go"><span>PLAY SWARM</span>'+pix_arrow+'</button><button id="ctlBtn" type="button" onclick="CTL.open()"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="1"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg> Controls · <b>Keyboard + Mouse</b></button><div id="dock"><button id="profChip" type="button"></button><button id="shipBtn" type="button" title="Design your own ship"></button><div id="hub" role="toolbar" aria-label="Menus"></div></div></main>\n'
  '<footer><div><kbd>A</kbd><kbd>D</kbd> move</div><div><kbd>Shift</kbd> boost</div><div><kbd>Space</kbd><kbd>LMB</kbd> hold magnet <em>· aim with mouse</em></div><div><kbd>E</kbd><kbd>RMB</kbd> fire / pulse</div><div>more balls held = slower <em>· 5 stops you</em></div><div><kbd>C</kbd> camera</div><div><kbd>M</kbd> sound <kbd>N</kbd> music</div><div><kbd>P</kbd> pause</div></footer>\n'
- '<div id="toasts" role="status" aria-live="polite" popover="manual"></div><div id="feed" aria-hidden="true"></div><div id="coach" hidden></div>'
+ '<div id="toasts" role="status" aria-live="polite" popover="manual"></div><div id="feed" aria-hidden="true"></div>'
  '<div id="pauseMenu" hidden><div role="dialog" aria-modal="true" aria-labelledby="pmT"><h2 id="pmT">PAUSED</h2><button class="primary" data-p="resume">Resume</button><button data-p="settings">Settings</button><button data-p="replay">Replay last goal</button><button data-p="photo">Photo mode</button><button data-p="help">How to play</button><button data-p="quit">Quit to menu</button><small>P or Esc resumes</small></div></div>'
  '<dialog id="sheet" aria-labelledby="shTitle"><div class="shHead"><h2 id="shTitle"></h2><button id="shClose" aria-label="Close">'+CLOSE+'</button></div><div id="shNav" role="navigation" aria-label="Screens"></div><div id="shBody"></div><div id="shFoot" hidden></div></dialog>\n'
  '<div id="meter" hidden><span></span><div id="fill"></div></div><div id="mobile" hidden><button id="mag">Magnet</button> <button id="pulse">Fire</button></div>\n'
@@ -301,7 +296,7 @@ paint=ln(463,501).replace("line(-170,520,170,520,c,5);neon(-164,558,164,558,c,4)
 hud=ln(503,593)
 theme=ln(594,596).replace("cache=''});","cache='';ensureView()});")
 lic='\n'.join(L[1050:])
-js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('mapev.js'),g1,P('audio.js'),P('p3.js'),P('fpv.js'),P('cockpit.js'),P('controls.js'),P('hud.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('p5.js')])
+js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('mapev.js'),g1,P('audio.js'),P('p3.js'),P('fpv.js'),P('cockpit.js'),P('controls.js'),P('hud.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('tutor.js'),P('p5.js')])
 out=head+'\n'+three+'\n'+js+'\n'+lic
 open('Swarm_Arena.html','w',encoding='utf-8').write(out)
 open('check.js','w').write(js.replace('</script><script>','').replace('</script></html>',''))
