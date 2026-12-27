@@ -1,6 +1,7 @@
-// ===== LOADOUT: every ship carries one ultimate and one tactical. =====
+// ===== LOADOUT: which ship you fly. Three ready made classes and CUSTOM; each has a body, six attributes, one ultimate and one tactical. =====
 // Part 1, rules: host / solo only, called from Engine.step0 (p2.js). Guests get pack() inside the snapshot. Part 2 (below): 3D looks. Part 3: buttons, sounds, choice screen.
-// Player fields: p.ultk / p.tack (ids), p.tc (tactical cooldown left), p.twn + p.twu (twin: seconds left, place), p.swm (swarm call: seconds left), p.dsh + p.dtx (dash), p.pw (hot return window)
+// A fit = {k: 'razor'|'bastion'|'phantom'|'custom', ult, tac, at:[6 values 0..10, 5 = normal, PTS together]}. The attributes are plain card values in p.m, so the engine, the cards and guests need nothing extra.
+// Player fields: p.cls (class), p.at (attributes), p.ultk / p.tack (ids), p.tc (tactical cooldown left), p.twn + p.twu (twin: seconds left, place), p.swm (swarm call: seconds left), p.dsh + p.dtx (dash), p.pw (hot return window)
 // room.tb = things in the arena: {k:'shell'|'smoke'|'wall'|'mine'|'hook'|'curve', id, s owner, x, y, t seconds left, ...}
 const LOADOUT=(()=>{
  const ULTS=[
@@ -15,6 +16,20 @@ const LOADOUT=(()=>{
   {id:'dash',name:'Dash',desc:'Zip sideways. Your next return is hot.',bars:[3,4,2],icon:'lo_dash',cd:5},
   {id:'mine',name:'Mine',desc:'Pulls balls in, then slings them at rivals.',bars:[4,2,4],icon:'lo_mine',cd:9.5},
   {id:'curve',name:'Curve',desc:'Your flying balls turn to where you aim.',bars:[5,1,3],icon:'lo_curve',cd:7}];
+ // speed, width, magnet, power, pulse, recharge: what one point above or below 5 does. Worth about the same per point (measured in bot matches).
+ const PTS=30,ATTR=[
+  {id:'spd',name:'Speed',desc:'How fast you move',f:(m,d)=>{m.speed+=.05*d}},
+  {id:'wid',name:'Width',desc:'How wide your ship is',f:(m,d)=>{m.width+=.03*d}},
+  {id:'mag',name:'Magnet',desc:'Reach, and how fast a shot charges',f:(m,d)=>{m.reach+=8*d;m.charge+=.03*d}},
+  {id:'pow',name:'Power',desc:'Speed of your shots',f:(m,d)=>{m.shot+=.05*d}},
+  {id:'pul',name:'Pulse',desc:'Size of your pulse',f:(m,d)=>{m.pulseR+=.06*d}},
+  {id:'rec',name:'Recharge',desc:'How soon magnet, pulse and tactical are back',f:(m,d)=>{m.cool+=.04*d}}];
+ const CLASSES=[
+  {id:'razor',name:'Razor',role:'Attack',desc:'Fast and slim. Strikes first.',ult:'swarm',tac:'dash',at:[8,2,4,7,4,5]},
+  {id:'bastion',name:'Bastion',role:'Defence',desc:'Wide and heavy. Nothing gets past.',ult:'shield',tac:'wall',at:[3,8,5,3,7,4]},
+  {id:'phantom',name:'Phantom',role:'Control',desc:'Long magnet. Now you see it...',ult:'twin',tac:'smoke',at:[6,4,8,4,3,5]},
+  {id:'custom',name:'Custom',role:'Your own',desc:'Your body, your powers, your numbers.'}];
+ const cls=k=>CLASSES.find(c=>c.id===k)||CLASSES[3];
  const TWIN=10,SWARM=5,FREEZE=1.5,SMOKE=5.2,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
  const KIND=['shell','smoke','wall','mine','hook','curve'],tau2=Math.PI*2;
  const ult=id=>ULTS.find(u=>u.id===id)||ULTS[0],tac=id=>TACS.find(u=>u.id===id)||null,ti=id=>TACS.findIndex(u=>u.id===id);
@@ -49,7 +64,7 @@ const LOADOUT=(()=>{
   else if(k==='hook'){const b=hookBall(r,s);b.hk=s;b.cap=-1;b.bolt=0;b.seek=0;put(r,{k:'hook',s,x:b.x,y:b.y,b:b.id,t:1.3})}
   else if(k==='dash'){const lim=padLim(p),D=dashD(r),u=+o.u;p.dtx=Math.max(-lim,Math.min(lim,Math.max(p.u-D,Math.min(p.u+D,isFinite(u)?u:p.u))));p.dsh=.3;p.pw=1.6}
   else if(k==='curve'){const q=aimed(r,s,o.at),bs=c.base(r.lv);for(const b of mine(r,s)){b.seek=1.3;b.tx=q.X;b.ty=q.Y;b.sk=s;b.surge=1.3;const v=Math.hypot(b.vx,b.vy)||1,n=Math.max(v*1.12,bs*1.25);b.vx*=n/v;b.vy*=n/v}put(r,{k:'curve',s,x:q.X,y:q.Y,t:1.3})}
-  p.tc=tac(k).cd*(k==='dash'?c.SP:1);ev(r,'tac',R(x),R(y),s,ti(k));return true}
+  p.tc=tac(k).cd*(k==='dash'?c.SP:1)*(1-.02*((p.at?.[5]??5)-5));ev(r,'tac',R(x),R(y),s,ti(k));return true}
  function ultimate(r,s){const p=r.P[s];if(p.ultk==='shield'||!p.ultk)return false;
   p.ult=0;p.st.pu++;if(p.ultk==='twin'){p.twn=TWIN;p.twu=p.u}
   else{p.swm=SWARM;for(const b of r.balls)claim(r,b,s,true)}
@@ -129,20 +144,27 @@ const LOADOUT=(()=>{
  // ---------- smoke: hides balls from everyone but the owner's side ----------
  const smoked=(r,s,b)=>{for(const q of r.tb||[])if(q.k==='smoke'&&q.t<SMOKE-.25&&!mate(r,q.s,s)&&Math.hypot(b.x-q.x,b.y-q.y)<q.r-8)return true;return false};
  const hid=b=>!(b.z>30)&&b.cap!==0&&smoked(room,0,b);
- // ---------- who carries what ----------
- const ok=a=>Array.isArray(a)&&ULTS.some(u=>u.id===a[0])&&TACS.some(u=>u.id===a[1]);
- const guests={};let cur=['shield','smoke'],ask=1;try{const v=JSON.parse(localStorage.swarmLoad||'null');if(ok(v)){cur=[v[0],v[1]];ask=v[2]===0?0:1}}catch{}
- const wear=(p,a)=>{p.ultk=a[0];p.tack=a[1]};
- function deal(r){r.tb=[];r.P.forEach((p,s)=>{const st=r.seats[s];wear(p,st&&s===0?cur:st?.remote&&ok(guests[s])?guests[s]:[any(ULTS).id,any(TACS).id]);p.tc=3})}
- const early=r=>r.lv===1&&r.wi===0&&!r.pour&&r.ph==='play';
+ // ---------- who flies what ----------
+ const okAt=a=>Array.isArray(a)&&a.length===6&&a.every(v=>Number.isInteger(v)&&v>=0&&v<=10)&&a.reduce((x,y)=>x+y,0)<=PTS;
+ // a clean fit, or null. Classes always get their own values, whatever was sent.
+ function clean(f){if(!f||typeof f!=='object')return null;const c=CLASSES.find(c=>c.id===f.k);if(!c)return null;if(c.at)return {k:c.id,ult:c.ult,tac:c.tac,at:c.at};
+  return ULTS.some(u=>u.id===f.ult)&&TACS.some(u=>u.id===f.tac)&&okAt(f.at)?{k:'custom',ult:f.ult,tac:f.tac,at:[...f.at]}:null}
+ const guests={};let own={ult:'shield',tac:'smoke',at:[5,5,5,5,5,5]},k='razor';
+ try{const v=JSON.parse(localStorage.swarmShipFit||'null'),c=clean({...v?.own,k:'custom'});if(c)own=c;k=CLASSES.some(c=>c.id===v?.k)?v.k:localStorage.swarmShip?'custom':'razor'}catch{} // whoever built a ship before keeps flying it
+ const fit=()=>k!=='custom'?clean({k}):{k:'custom',ult:own.ult,tac:own.tac,at:own.at};
+ function wear(p,f){ATTR.forEach((a,i)=>{const d=f.at[i]-(p.at?.[i]??5);if(d)a.f(p.m,d)});p.at=[...f.at];p.cls=f.k;p.ultk=f.ult;p.tack=f.tac}
+ const botFit=()=>Math.random()<.2?{k:'custom',ult:any(ULTS).id,tac:any(TACS).id,at:[5,5,5,5,5,5]}:clean({k:CLASSES[Math.floor(Math.random()*3)].id});
+ function deal(r){r.tb=[];r.P.forEach((p,s)=>{const st=r.seats[s];p.at=null;wear(p,st&&s===0?fit():st?.remote&&guests[s]||botFit());p.tc=3})}
  // ---------- online: snapshot part, seats and positions are turned into the guest's view ----------
- const pack=r=>[r.P.map(p=>[Math.max(0,ULTS.findIndex(u=>u.id===p.ultk))*8+ti(p.tack)+1,p.tc>0?r1(p.tc):0,p.twn>0?r1(p.twn):0,p.twn>0?R(p.twu):0,p.swm>0?r1(p.swm):0]),
+ const pack=r=>[r.P.map(p=>[Math.max(0,CLASSES.indexOf(cls(p.cls)))*32+Math.max(0,ULTS.findIndex(u=>u.id===p.ultk))*8+ti(p.tack)+1,p.tc>0?r1(p.tc):0,p.twn>0?r1(p.twn):0,p.twn>0?R(p.twu):0,p.swm>0?r1(p.swm):0]),
   r.tb.map(q=>[KIND.indexOf(q.k),q.id,R(q.x),R(q.y),q.s,r1(q.t),q.k==='shell'?ti(q.tk):q.k==='wall'?q.hp:q.k==='hook'?q.b:q.k==='smoke'?R(q.r):0])];
  function unpack(r,a,my,Rr){if(!Array.isArray(a))return;
-  a[0].forEach((v,i)=>{const p=r.P[Rr(i)];if(!p)return;p.ultk=ULTS[v[0]>>3]?.id;p.tack=TACS[(v[0]&7)-1]?.id||null;p.tc=v[1];p.twn=v[2];p.twu=v[3];p.swm=v[4]});
+  let nu=0;a[0].forEach((v,i)=>{const p=r.P[Rr(i)];if(!p)return;const k=CLASSES[v[0]>>5]?.id;if(p.cls!==k){p.cls=k;nu=1}p.ultk=ULTS[v[0]>>3&3]?.id;p.tack=TACS[(v[0]&7)-1]?.id||null;p.tc=v[1];p.twn=v[2];p.twu=v[3];p.swm=v[4]});if(nu)applyIdentity(); // the bots' bodies
   r.tb=a[1].map(v=>{const [x,y]=L(r,my,v[2],v[3]),q={k:KIND[v[0]],id:v[1],x,y,s:Rr(v[4]),t:v[5]};if(q.k==='shell')q.tk=TACS[v[6]]?.id;else if(q.k==='wall'){q.hp=v[6];q.w=62*r.c.SP;q.u=L(r,q.s,x,y)[0]}else if(q.k==='hook')q.b=v[6];else if(q.k==='smoke')q.r=v[6];return q}).filter(q=>q.k)}
- return {ULTS,TACS,ult,tac,use,why,ultimate,busy,reset,tick,seat,move,ball,after,hit,goal,smoked,hid,deal,early,wear,pack,unpack,ok,guests,dashD,T:{SMOKE,MR,MINE},get:()=>({ult:cur[0],tac:cur[1]}),
-  get ask(){return ask},set(u,t,q=ask){if(!ok([u,t]))return false;cur=[u,t];ask=q?1:0;try{localStorage.swarmLoad=JSON.stringify([u,t,ask])}catch{}return true}}
+ return {ULTS,TACS,CLASSES,ATTR,PTS,cls,clean,wear,ult,tac,use,why,ultimate,busy,reset,tick,seat,move,ball,after,hit,goal,smoked,hid,deal,pack,unpack,guests,dashD,T:{SMOKE,MR,MINE},
+  get k(){return k},get own(){return own},get fit(){return fit()},get:()=>{const f=LOADOUT.fit;return {ult:f.ult,tac:f.tac,ship:f.k}},
+  // choose a class, or change the custom ship: set('razor'), set('custom',{ult:'twin'})
+  set(q,o){if(!CLASSES.some(c=>c.id===q))return false;const n=clean({...own,...o,k:'custom'});if(!n)return false;own=n;k=q;try{localStorage.swarmShipFit=JSON.stringify({k,own})}catch{}return true}}
 })();
 
 // ---------- Part 2, 3D looks. p4 makes one per arena view; everything lives under `world`, so the view's own dispose() cleans it up ----------
@@ -214,7 +236,7 @@ function useTac(){
  const q={};if(p.tack==='dash')q.u=LOADOUT.dashTo(p);
  if(Net.role==='client'){Net.tacQ=[(Net.tacQ?.[0]||0)+1,r1(q.u||0)];if(p.tack==='dash'&&w===null){p.dtx=q.u;p.dsh=.3}}else p.tacQ=q;
  if(p.tack==='dash'&&w===null&&ptrT==null){target=q.u/padLim(p);sm.x=target;sm.v=0}return true}
-Object.assign(LOADOUT,{nope:-9,quiet:false,
+Object.defineProperties(LOADOUT,Object.getOwnPropertyDescriptors({nope:-9,
  // a dash goes to the mouse if it is far enough away, else the way you steer, else to the ball you are about to miss
  dashTo(p){const lim=padLim(p),D=LOADOUT.dashD(room),d=(ptrT??p.tu)*lim-p.u,cl=u=>Math.max(-lim,Math.min(lim,u));
   if(ptrT!=null&&Math.abs(d)>25)return cl(p.u+Math.max(-D,Math.min(D,d)));let s=Math.abs(p.vu)>40?Math.sign(p.vu):Math.abs(d)>8?Math.sign(d):0;
@@ -228,12 +250,15 @@ Object.assign(LOADOUT,{nope:-9,quiet:false,
   hplate(X+shy,Y,z,z,ok?(fresh?UI.ink:UI.acc+'aa'):UI.edge);const cx=X+z/2+shy,cy=Y+z/2;ic.draw(g,cx,cy,s,ok?1:.2);
   if(!ok){g.save();g.beginPath();g.rect(X,cy+4*s-8*s*f,z,8*s*f);g.clip();ic.draw(g,cx,cy,s,.45);g.restore();g.fillStyle='#0b0d15cc';g.fillRect(cx-11,cy-7,22,14);ptext(Math.ceil(p.tc),cx,cy,1.5,UI.ink)}
   const k=LOADOUT.key('tac');if(k){const kw=capW(k,9)+8;hplate(cx-kw/2,Y-9,kw,14,ok?UI.acc+'aa':UI.edge,'#0d0f18');hcap(k,cx+.8,Y-2,ok?UI.ink:UI.mute,'center',9)}},
- // what your ship carries, for the ship designer
- badge:()=>{const g=LOADOUT.get(),b=(x,l)=>'<span class="loB"><img alt="" src="'+ICONS[x.icon].url(32)+'"><span><small>'+l+'</small><b>'+x.name+'</b></span></span>';return '<div class="loBadge">'+b(LOADOUT.ult(g.ult),'Ultimate')+b(LOADOUT.tac(g.tac),'Tactical')+'<button type="button" id="loChange">Change</button></div>'},
- help:()=>{const l=(L)=>L.map(x=>'<li><img alt="" src="'+ICONS[x.icon].url(32)+'"><div><b>'+x.name+'</b><span>'+x.desc+'</span></div></li>').join('');return '<h3>Ultimates · pick one</h3><ul class="puLeg">'+l(LOADOUT.ULTS)+'</ul><h3>Tacticals · pick one</h3><ul class="puLeg">'+l(LOADOUT.TACS)+'</ul>'},
- // host: a guest's choice (checked); it can still change until the first wave
- guest(s,ld){if(!LOADOUT.ok(ld))return;ld=[ld[0],ld[1],ld[2]?1:0];LOADOUT.guests[s]=ld;if(playing&&LOADOUT.early(room)&&room.seats[s])LOADOUT.wear(room.P[s],ld)},
- net:()=>{const c=LOADOUT.get();return [c.ult,c.tac,LOADOUT.ask]}});
+ // which ship you fly, for the ship designer
+ badge:()=>{const f=LOADOUT.fit,c=LOADOUT.cls(f.k),b=(x,l)=>'<span class="loB"><img alt="" src="'+ICONS[x.icon].url(32)+'"><span><small>'+l+'</small><b>'+x.name+'</b></span></span>';return '<div class="loBadge"><span class="loB"><span><small>You fly</small><b>'+(f.k==='custom'?'Custom':c.name)+'</b></span></span>'+b(LOADOUT.ult(f.ult),'Ultimate')+b(LOADOUT.tac(f.tac),'Tactical')+'<button type="button" id="loChange">Change</button></div>'},
+ help:()=>{const l=(L)=>L.map(x=>'<li><img alt="" src="'+ICONS[x.icon].url(32)+'"><div><b>'+x.name+'</b><span>'+x.desc+'</span></div></li>').join('');return '<h3>Ships</h3><ul class="puLeg">'+LOADOUT.CLASSES.map(c=>'<li><img alt="" class="loPic" src="'+LOADOUT.pic(c.id)+'"><div><b>'+c.name+'</b><span>'+c.role+'. '+c.desc+'</span></div></li>').join('')+'</ul><h3>Ultimates</h3><ul class="puLeg">'+l(LOADOUT.ULTS)+'</ul><h3>Tacticals</h3><ul class="puLeg">'+l(LOADOUT.TACS)+'</ul>'},
+ // body and picture of a ship; the custom one shows your own design
+ body:k=>k!=='custom'?k:VFX.opt.paddle==='custom'?SHIP.enc(SHIP.a):VFX.opt.paddle,
+ pic:(k,w,h)=>HULL.pic(LOADOUT.body(k),C[0],w,h),
+ // host: a guest's ship, checked. It counts from the next match on.
+ guest(s,f){const c=LOADOUT.clean(f);if(c)LOADOUT.guests[s]=c},
+ net:()=>{const f=LOADOUT.fit;return f.k==='custom'?f:{k:f.k}}}));
 
 setTimeout(()=>{
  // ---------- icons, same 8 x 8 format as ICONS in p4 ----------
@@ -273,48 +298,55 @@ setTimeout(()=>{
  // ---------- short notes ----------
  const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='FROZEN';until=clock+1.5}else if(e[0]==='ulx'&&!(e[3]===0&&FPV.on()))rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
 
- // ---------- the choice screen ----------
+ // ---------- the ship choice: one panel, used in the lobby before a match and in its own window ----------
  const css=document.createElement('style');css.textContent=`
 #tacBtn{flex-direction:column;gap:3px!important}#tacBtn img{width:24px;height:24px;image-rendering:pixelated}#tacBtn.wait img{opacity:.4}#tacBtn.wait{color:#9a9eb0}#tacBtn[hidden]{display:none}
 @media(orientation:landscape){#mobile #tacBtn{position:absolute;left:0;bottom:calc(100% - 8px)}}@media(orientation:portrait){#tStick .hint{bottom:172px}}
-#loadDlg{width:min(900px,96vw);padding:16px 18px}#loadDlg h2{margin:0;font-size:16px;letter-spacing:.2em}#loadDlg .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
-#loadDlg .top button{min-width:44px;min-height:44px;border:1px solid var(--line2);border-radius:2px;display:grid;place-items:center}
-#loG{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#loG .loL{grid-column:1/-1;margin-top:4px;font:600 11px Space,monospace;letter-spacing:.14em;text-transform:uppercase;color:#9a9eb0}#loG>div[role=radiogroup]{display:contents}
-.loC{display:grid;grid-template-columns:32px 1fr;gap:4px 10px;align-content:start;text-align:left;padding:10px;min-height:116px;background:#12141f;border:1px solid var(--line2);border-radius:3px;position:relative;transition:background .12s,border-color .12s}
-.loC img{width:32px;height:32px;image-rendering:pixelated}.loC b{align-self:center;font-size:13px;letter-spacing:.12em;text-transform:uppercase}.loC>span{grid-column:1/-1;font-size:12px;line-height:1.35;color:#c3c0b8;min-height:32px}
-.loC:hover{border-color:#ffffff70}.loC[aria-checked=true]{border-color:var(--acc);background:#262013;box-shadow:inset 0 0 0 1px var(--acc)}.loC[aria-checked=true]::after{content:'✓';position:absolute;right:8px;top:7px;font:700 13px Space,monospace;color:var(--acc)}
-.loC:focus-visible,#loadDlg .top button:focus-visible,#loGo:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.loBars{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}.loBars i{font:600 9px Space,monospace;letter-spacing:.08em;color:#9a9eb0;display:grid;gap:3px}.loBars u{display:block;height:4px;background:linear-gradient(90deg,var(--bc) var(--v),#ffffff1c 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(20% - 2px),#0000 0 20%);mask:repeating-linear-gradient(90deg,#000 0 calc(20% - 2px),#0000 0 20%)}
-#loPrev{border:1px solid var(--line2);border-radius:3px;background:#0a0c14;overflow:hidden;position:relative;min-height:116px}#loPrev canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;object-fit:cover;z-index:auto}#loPrev em{position:absolute;left:8px;top:6px;font:600 9px Space,monospace;letter-spacing:.14em;color:#c3c0b8;text-transform:uppercase}
-#loEnd{display:flex;flex-direction:column;justify-content:flex-end;gap:8px}#loEnd label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:12px;color:#c3c0b8;cursor:pointer}#loEnd input{width:18px;height:18px;accent-color:var(--acc)}
-#loGo{min-height:52px;background:var(--acc);color:#16110a;border-radius:2px;font:700 14px Space,monospace;letter-spacing:.14em;position:relative;overflow:hidden}#loGo i{position:absolute;left:0;bottom:0;height:4px;background:#16110a99}
-.loBadge{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.loB{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;border:1px solid var(--line2);border-radius:2px;background:#12141f;flex:1 1 150px}.loB img{width:32px;height:32px;image-rendering:pixelated}.loB small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}.loB b{font-size:13px;letter-spacing:.08em}
-.loBadge button{min-height:48px;padding:0 18px;border:1px solid var(--acc);color:var(--acc);border-radius:2px;font:600 11px Space,monospace;letter-spacing:.12em;text-transform:uppercase}.loBadge button:hover,.loBadge button:focus-visible{background:var(--acc);color:#16110a;outline:0}
-@media(max-width:700px){#loG{grid-template-columns:1fr 1fr}#loPrev{min-height:104px;order:-1;grid-column:1/-1;position:sticky;top:-16px;z-index:1}#loPrev canvas{object-fit:contain}#loEnd{grid-column:1/-1;position:sticky;bottom:-16px;background:#0c0e17;padding:6px 0 4px}}
-@media(max-height:520px){#loadDlg{padding:8px 12px}#loadDlg .top{margin-bottom:2px}.loC{min-height:78px;padding:6px 8px;gap:2px 8px}.loC>span{font-size:10.5px;min-height:28px}.loC img{width:24px;height:24px}.loC{grid-template-columns:24px 1fr}#loPrev{min-height:78px}#loG{gap:5px}#loG .loL{font-size:9px;margin-top:0}#loGo{min-height:44px}#loEnd label{min-height:28px}#loEnd{bottom:-8px}}`;document.head.appendChild(css);
- const dlg=document.createElement('dialog');dlg.id='loadDlg';dlg.setAttribute('aria-labelledby','loT');document.body.appendChild(dlg);
- let st=null,show='shield',t0=0,ph=0,raf=0,tm=0;
- const card=(x,g)=>'<button type="button" class="loC" role="radio" data-g="'+g+'" data-id="'+x.id+'" aria-checked="false"><img alt="" src="'+ICONS[x.icon].url(32)+'"><b>'+x.name+'</b><span>'+x.desc+'</span><div class="loBars" role="img" aria-label="Attack '+x.bars[0]+', defence '+x.bars[1]+', control '+x.bars[2]+' of 5">'+['ATT','DEF','CTL'].map((n,i)=>'<i>'+n+'<u style="--v:'+x.bars[i]*20+'%;--bc:'+['#e07a5a','#8fc3d9','#b9a6ea'][i]+'"></u></i>').join('')+'</div></button>';
- function sync(){const c=LOADOUT.get();for(const b of dlg.querySelectorAll('.loC'))b.setAttribute('aria-checked',b.dataset.id===(b.dataset.g==='u'?c.ult:c.tac))}
- // m: 'menu' (from the menu or the ship designer), 'solo' (before a match, go() starts it), 'live' (online, the match waits a few seconds)
- function openPicker(m='menu',go=null){if(dlg.open||m==='menu'&&playing)return;st={m,go,left:m==='live'?8:0,from:document.activeElement};
-  dlg.innerHTML='<div class="top"><h2 id="loT">'+(m==='menu'?'YOUR LOADOUT':'READY YOUR SHIP')+'</h2><button type="button" data-back aria-label="'+(m==='live'?'Done':'Close')+'"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" class="px"><path fill="currentColor" stroke="none" d="M0 0h2v1H0zM1 1h2v1H1zM2 2h4v1H2zM3 3h2v2H3zM2 5h4v1H2zM1 6h2v1H1zM0 7h2v1H0zM6 0h2v1H6zM5 1h2v1H5zM5 6h2v1H5zM6 7h2v1H6z"/></svg></button></div>'+
-   '<div id="loG"><span class="loL" id="loU">Ultimate · charges as you play</span><div role="radiogroup" aria-labelledby="loU">'+LOADOUT.ULTS.map(x=>card(x,'u')).join('')+'</div><div id="loPrev" aria-hidden="true"><canvas width="208" height="124"></canvas><em></em></div>'+
-   '<span class="loL" id="loK">Tactical · recharges by itself</span><div role="radiogroup" aria-labelledby="loK">'+LOADOUT.TACS.map(x=>card(x,'t')).join('')+'</div><div id="loEnd"><label><input type="checkbox" id="loAsk"'+(LOADOUT.ask?' checked':'')+'> Ask before every match</label><button type="button" id="loGo"><span>'+(m==='menu'?'DONE':m==='solo'?'START':'READY')+'</span><i></i></button></div></div>';
-  show=LOADOUT.get().ult;sync();if(playing)clearInput();dlg.showModal();(m==='menu'?dlg.querySelector('[aria-checked=true]'):$('loGo')).focus({preventScroll:true});t0=0;ph=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);if(m==='live')$('loGo').style.setProperty('--x',1)}
- function save(){const c=LOADOUT.get();LOADOUT.set(c.ult,c.tac,$('loAsk').checked);tell(st?.m==='live'?1:LOADOUT.ask)}
- function tell(ask){const c=LOADOUT.get();if(Net.role==='client')netSet({ld:[c.ult,c.tac,ask]});if(playing&&LOADOUT.early(room))LOADOUT.wear(room.P[0],[c.ult,c.tac]);const b=document.querySelector('.loBadge');if(b)b.outerHTML=LOADOUT.badge()}
- function done(start){if(!st)return;save();const s=st;st=null;cancelAnimationFrame(raf);dlg.close();
-  if(s.m==='live'){tell(0);ready=true;LOCK.want()}else if(s.m==='solo'&&start)s.go();else s.from?.isConnected?s.from.focus({preventScroll:true}):$('loChange')?.focus()}
- dlg.addEventListener('click',e=>{const b=e.target.closest('button');if(e.target.id==='loAsk')return save();if(!b)return;
-  if(b.dataset.id){const c=LOADOUT.get();show=b.dataset.id;ph=0;LOADOUT.set(b.dataset.g==='u'?show:c.ult,b.dataset.g==='u'?c.tac:show);save();sync();sound(520,.05,700,'square',.02)}
-  else if(b.id==='loGo'){sound(500,.25,1100);done(true)}else done(false)});
- for(const t of ['pointerover','focusin'])dlg.addEventListener(t,e=>{const b=e.target.closest?.('.loC');if(b&&b.dataset.id!==show){show=b.dataset.id;ph=0}});
- dlg.addEventListener('cancel',e=>{e.preventDefault();done(false)});dlg.addEventListener('keydown',e=>{if(['Enter',' ','Escape','Tab'].includes(e.key))e.stopPropagation();if(e.key==='Escape'){e.preventDefault();done(false)}}); // these belong to the buttons here, not to the ship; arrows pass on to the menu navigation
- document.addEventListener('click',e=>{if(e.target.closest?.('#loChange'))openPicker()});
- // ---------- the little film: 104 x 62 fat pixels ----------
- function loop(t){if(!dlg.open||!st)return;raf=requestAnimationFrame(loop);const dt=Math.min(.1,(t-(t0||t))/1000);t0=t;ph=(ph+dt/3.4)%1;film(dlg.querySelector('canvas'),show,window.PLUS_A11Y?.rm?.55:ph);const x=LOADOUT.ULTS.find(u=>u.id===show)||LOADOUT.tac(show);dlg.querySelector('#loPrev em').textContent=x.name;
-  if(st.m==='live'){if((st.left-=dt)<=0||!playing||!LOADOUT.early(room))return done(true);$('loGo').firstElementChild.textContent='READY · '+Math.ceil(st.left);$('loGo').lastElementChild.style.width=st.left/8*100+'%'}}
+#loadDlg{width:min(940px,96vw);padding:16px 18px}#loadDlg h2{margin:0;font-size:16px;letter-spacing:.2em}#loadDlg .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}#loadDlg .top button{min-width:44px;min-height:44px;border:1px solid var(--line2);border-radius:2px;display:grid;place-items:center}
+#loGo{display:block;width:100%;margin-top:12px;min-height:50px;background:var(--acc);color:#16110a;border-radius:2px;font:700 14px Space,monospace;letter-spacing:.14em}
+#lobbyDlg{width:min(980px,97vw)}#lobbyDlg .lSlots{grid-template-columns:repeat(4,1fr);gap:4px}#lobbyDlg .lSlot{min-height:28px;padding-top:3px;padding-bottom:3px;font-size:11px}#lobbyDlg:has(.yoE) .lSlots{display:none}#lobbyDlg .lBtns{position:sticky;bottom:-1px;z-index:2;background:#0c0e17;padding:6px 0}#lobbyDlg .swatches button{min-height:36px;height:36px}
+.yo{display:grid;grid-template-columns:minmax(230px,320px) 1fr;gap:12px 16px;text-align:left}.yoL,.yoR{display:grid;gap:10px;align-content:start;min-width:0}
+.yo canvas{display:block;position:static;inset:auto;z-index:auto;width:100%;height:auto}.yoSt{border-radius:4px;background:radial-gradient(ellipse at 50% 62%,#2b3148,#10131f 72%);overflow:hidden;position:relative}.yoSt b{position:absolute;left:12px;top:9px;font-size:18px;letter-spacing:.14em;text-transform:uppercase}.yoSt span{position:absolute;left:12px;bottom:9px;font-size:12px;color:#c3c0b8}
+.yoFilm{display:grid;grid-template-columns:132px 1fr;gap:10px;align-items:center;font-size:12px;line-height:1.35;color:#c3c0b8;min-height:80px}.yoFilm canvas{border-radius:3px;image-rendering:pixelated}.yoFilm b{display:block;color:var(--ink);letter-spacing:.1em;text-transform:uppercase;font-size:12px;margin-bottom:2px}
+.yoShips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.yo button{border:1px solid var(--line2);background:#141724;border-radius:4px;color:var(--ink);transition:background .12s,border-color .12s}.yo button:hover{border-color:#ffffff70}.yo button:focus-visible,.yo input:focus-visible,#loGo:focus-visible,#loadDlg .top button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.yo button[aria-checked=true]{border-color:var(--acc);background:#2a2316;box-shadow:inset 0 0 0 1px var(--acc)}
+.yoShips button{display:grid;justify-items:center;gap:1px;padding:6px 4px 8px;min-height:96px}.yoShips img{width:100%;max-width:132px;aspect-ratio:156/80}.yoShips b{font-size:12px;letter-spacing:.1em;text-transform:uppercase}.yoShips small{font-size:11px;color:#9a9eb0}
+.yoP{display:grid;gap:6px}.yoP>div{display:grid;grid-template-columns:74px 1fr;gap:8px;align-items:center}.yo .lb{font:600 11px Space,monospace;letter-spacing:.08em;color:#9a9eb0}
+.yoC{display:flex;flex-wrap:wrap;gap:6px}.yoC button,.yoC span{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 10px 4px 7px;font-size:12px;letter-spacing:.04em}.yoC span{min-height:36px;padding-left:0}.yoC img{width:24px;height:24px;image-rendering:pixelated}
+.yoA{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}.yoA label,.yoA div{display:grid;grid-template-columns:74px 1fr 20px;gap:8px;align-items:center;min-height:32px}.yoA output{font:600 12px Space,monospace;text-align:right}.yoA input{width:100%;min-width:0;height:28px;accent-color:var(--acc);margin:0}
+.yoA u{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--v),#ffffff1c 0)}.yoE{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font:600 12px Space,monospace;letter-spacing:.06em}.yoE button{min-height:40px;padding:0 14px;font:inherit}.yoE b{color:var(--acc)}.yoE.no b{color:#f08a7a}
+.loBadge{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.loB{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border:1px solid var(--line2);border-radius:2px;background:#12141f;flex:1 1 130px}.loB img{width:32px;height:32px;image-rendering:pixelated}.loB small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}.loB b{font-size:13px;letter-spacing:.08em}
+.loBadge button,.loShip{min-height:48px;padding:0 18px;border:1px solid var(--acc);color:var(--acc);border-radius:2px;font:600 11px Space,monospace;letter-spacing:.12em;text-transform:uppercase}.loBadge button:hover,.loBadge button:focus-visible,.loShip:hover,.loShip:focus-visible{background:var(--acc);color:#16110a;outline:0}.loShip{display:flex;align-items:center;gap:12px;margin:10px 0;padding:2px 14px 2px 6px}.loShip img{height:44px}.puLeg .loPic{width:52px;height:auto;image-rendering:auto}
+@media(max-width:760px){.yo{grid-template-columns:1fr}.yoShips{grid-template-columns:repeat(4,1fr);gap:5px}.yoShips small{display:none}.yoShips button{min-height:70px}.yoShips b{font-size:10px;letter-spacing:.02em}.yoA{grid-template-columns:1fr}.yoL{grid-template-columns:1fr}.yoP>div{grid-template-columns:1fr;gap:3px}#loGo{position:sticky;bottom:-8px}#lobbyDlg .lSlots{display:none}}
+@media(max-height:560px) and (min-width:700px){#lobbyDlg .lSlots{display:none}.yo{gap:6px 12px;grid-template-columns:210px 1fr}.yoShips button{min-height:60px;padding:2px}.yoShips img{max-width:84px}.yoShips small{display:none}.yoFilm{grid-template-columns:90px 1fr;font-size:11px}#loadDlg{padding:8px 12px}#loadDlg .top{margin-bottom:4px}}`;document.head.appendChild(css);
+ let root=null,watch='',wT=0,ph=0,t0=0,raf=0,turn=0;
+ const cap=(g,l,on)=>'<div role="radiogroup" aria-label="'+(g==='u'?'Ultimate':'Tactical')+'" class="yoC">'+l.map(x=>'<button type="button" role="radio" data-yo="'+g+'" data-id="'+x.id+'" aria-checked="'+(x.id===on)+'" title="'+x.desc+'"><img alt="" src="'+ICONS[x.icon].url(24)+'">'+x.name+'</button>').join('')+'</div>';
+ function detail(){const f=LOADOUT.fit,cu=f.k==='custom',A=LOADOUT.ATTR,left=LOADOUT.PTS-f.at.reduce((a,b)=>a+b,0),one=x=>'<div class="yoC"><span><img alt="" src="'+ICONS[x.icon].url(24)+'">'+x.name+'</span></div>',U=LOADOUT.ult(f.ult),T=LOADOUT.tac(f.tac);
+  return '<div class="yoP"><div><span class="lb">Ultimate</span>'+(cu?cap('u',LOADOUT.ULTS,f.ult):one(U))+'</div><div><span class="lb">Tactical</span>'+(cu?cap('t',LOADOUT.TACS,f.tac):one(T))+'</div></div>'+
+   '<div class="yoA">'+A.map((a,i)=>cu?'<label title="'+a.desc+'"><span class="lb">'+a.name+'</span><input type="range" min="0" max="10" step="1" value="'+f.at[i]+'" data-at="'+i+'" aria-label="'+a.name+': '+a.desc+'"><output>'+f.at[i]+'</output></label>':'<div title="'+a.desc+'"><span class="lb">'+a.name+'</span><u style="--v:'+f.at[i]*10+'%"></u><output>'+f.at[i]+'</output></div>').join('')+'</div>'+
+   (cu?'<div class="yoE"><span>Points left <b>'+left+'</b></span><span><button type="button" data-yo="even">All even</button> <button type="button" data-yo="edit">Edit body</button></span></div>':'')}
+ function html(){const f=LOADOUT.fit;return '<div class="yo"><div class="yoL"><div class="yoSt"><canvas class="yoCv" width="640" height="340" role="img" aria-label="Your ship"></canvas><b></b><span></span></div><div class="yoFilm"><canvas width="208" height="124" aria-hidden="true"></canvas><div aria-live="off"></div></div></div>'+
+  '<div class="yoR"><div class="yoShips" role="radiogroup" aria-label="Ship">'+LOADOUT.CLASSES.map(c=>'<button type="button" role="radio" data-yo="k" data-id="'+c.id+'" aria-checked="'+(c.id===f.k)+'"><img alt="" src="'+LOADOUT.pic(c.id)+'"><b>'+c.name+'</b><small>'+c.role+'</small></button>').join('')+'</div><div class="yoD">'+detail()+'</div></div></div>'}
+ const see=id=>{watch=id;ph=0;wT=performance.now()+7000};
+ function head(){const c=LOADOUT.cls(LOADOUT.k);if(!root)return;root.querySelector('.yoSt b').textContent=c.name;root.querySelector('.yoSt span').textContent=c.desc}
+ LOADOUT.mount=el=>{root=el;el.innerHTML=html();head();cancelAnimationFrame(raf);t0=0;watch='';raf=requestAnimationFrame(loop)};
+ function redo(){if(!root?.isConnected)return;const a=document.activeElement,q=root.contains(a)?a.dataset.at!=null?'[data-at="'+a.dataset.at+'"]':a.dataset.yo?'[data-yo="'+a.dataset.yo+'"]'+(a.dataset.id?'[data-id="'+a.dataset.id+'"]':''):'':'';
+  for(const b of root.querySelectorAll('[data-yo=k]'))b.setAttribute('aria-checked',b.dataset.id===LOADOUT.k);root.querySelector('.yoD').innerHTML=detail();head();if(q)root.querySelector(q)?.focus({preventScroll:true})}
+ function changed(){if(Net.role==='client')netSet({ld:LOADOUT.net(),shp:SHIP.mine()});else if(Net.role==='host'&&!playing)netLobby();if(!playing&&!document.querySelector('#loadDlg[open],#lobbyDlg[open]')){applyIdentity();try{renderLobby()}catch{}}
+  const b=document.querySelector('.loBadge');if(b)b.outerHTML=LOADOUT.badge()}
+ const pickShip=(k,o)=>{if(LOADOUT.set(k,o))changed()};
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-yo]');if(e.target.closest?.('#loChange,.loShip'))return openPicker();if(!b||!root?.contains(b))return;const g=b.dataset.yo,id=b.dataset.id;
+  if(g==='k'){pickShip(id);see('')}else if(g==='u'){pickShip('custom',{ult:id});see(id)}else if(g==='t'){pickShip('custom',{tac:id});see(id)}else if(g==='even')pickShip('custom',{at:[5,5,5,5,5,5]});
+  else if(g==='edit'){root.closest('dialog')?.close();return UIP.show('ship')}
+  sound(520,.05,700,'square',.02);redo()});
+ // a slider stops where your points run out
+ document.addEventListener('input',e=>{const r=e.target;if(r.dataset?.at==null||!root?.contains(r))return;const at=[...LOADOUT.own.at],i=+r.dataset.at,rest=at.reduce((a,b)=>a+b,0)-at[i],v=Math.min(+r.value,LOADOUT.PTS-rest),no=+r.value>v;at[i]=v;r.value=v;r.nextElementSibling.textContent=v;pickShip('custom',{at});
+  const E=root.querySelector('.yoE');E.querySelector('b').textContent=LOADOUT.PTS-rest-v;E.classList.toggle('no',no)});
+ for(const t of ['pointerover','focusin'])document.addEventListener(t,e=>{const b=e.target.closest?.('[data-yo=u],[data-yo=t]');if(b&&root?.contains(b)&&watch!==b.dataset.id)see(b.dataset.id)});
+ function loop(t){if(!root?.isConnected||!root.closest('dialog')?.open){root=null;return}raf=requestAnimationFrame(loop);const dt=Math.min(.1,(t-(t0||t))/1000),f=LOADOUT.fit;t0=t;const calm=window.PLUS_A11Y?.rm||matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(!calm)turn+=dt*.55;HULL.show(root.querySelector('.yoCv'),LOADOUT.body(f.k),C[0],-.5+turn,1+.03*(f.at[1]-5));
+  ph+=dt/3.4;if(ph>=1){ph=0;if(performance.now()>wT||!watch)watch=watch===f.ult?f.tac:f.ult}if(!watch)watch=f.ult; // shows both powers in turn
+  film(root.querySelector('.yoFilm canvas'),watch,calm?.55:ph);const x=LOADOUT.ULTS.find(u=>u.id===watch)||LOADOUT.tac(watch),d=root.querySelector('.yoFilm div');if(d.w!==watch){d.w=watch;d.innerHTML='<b>'+x.name+'</b>'+x.desc}}
  function film(cv,id,t){const x=cv.getContext('2d'),ME=C[0]||'#f0b44c',RV='#e0705a',R2='#7fa8e8',W2='#ece7da',P=(a,b,w,h,c,al=1)=>{x.globalAlpha=al;x.fillStyle=c;x.fillRect(Math.round(a)*2,Math.round(b)*2,Math.round(w)*2,Math.round(h)*2);x.globalAlpha=1};
   P(0,0,104,62,'#0a0c14');for(let i=0;i<13;i++)for(let j=0;j<8;j++)if((i+j)%2)P(i*8,j*8,8,8,'#10131f');P(8,3,88,1,'#3a3f52');P(8,58,88,1,'#3a3f52');P(30,3,44,1,RV);P(30,58,44,1,ME);
   const S=(u,y,c,al=1,w=18)=>{P(u-w/2,y,w,3,c,al);P(u-3,y-1,6,1,W2,al)},B=(a,b,c,z=4)=>{P(a-z/2-1,b-z/2+2,z+1,z,'#000',.35);P(a-z/2,b-z/2,z,z,c);P(a-z/2,b-z/2,1,1,'#fff',.8)},M=(a,b,k)=>a+(b-a)*Math.max(0,Math.min(1,k)),q=(a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
@@ -329,17 +361,19 @@ setTimeout(()=>{
   else if(id==='dash'){const k=q(.3,.37),b=q(.9,1);me=M(26,80,k)-54*b;if(t>.3&&t<.52)for(let i=0;i<3;i++)P(26,51+i*2,M(0,46,k),1,i===1?W2:ME,.8*(1-q(.36,.52)));ms();rs();const a=q(.1,.42),c=q(.42,.66);if(c<1)a<1?B(80,M(9,49,a),RV):(B(M(80,44,c),M(49,3,c),'#f2622c',5),P(M(80,44,c)+2,M(49,3,c)+4,2,3,'#f0b44c',.7))}
   else if(id==='mine'){ms();rs();const k=q(0,.16);B(52,M(50,30,k),'#4a5066',6);if(k>=1&&t<.62){P(50,29,4,2,ME);for(let i=0;i<12;i++){const a=i/12*6.28+t*4,r=24*(1-(t*4+i%3/3)%1);P(52+Math.cos(a)*r,30+Math.sin(a)*r*.7,1,1,ME,.8)}}[[14,16,RV,30],[88,22,R2,52],[78,48,W2,72]].forEach(([u,y,c,g],i)=>{const a=q(.16,.42),f=q(.62,.84);if(f>=1)return;const an=t*22+i*2.1,X=M(u,52+Math.cos(an)*6,a*a),Y=M(y,30+Math.sin(an)*5,a*a);B(f>0?M(X,g,f):X,f>0?M(Y,3,f):Y,f>0?ME:c)})}
   else if(id==='curve'){ms();rs();rv=52;const k=q(.05,.85),X=k<.35?M(52,20,k/.35):20+Math.sin((k-.35)/.65*1.57)*46,Y=k<.35?M(48,32,k/.35):32-(1-Math.cos((k-.35)/.65*1.57))*29;if(k<1){B(X,Y,ME);if(k>.35)for(let i=1;i<4;i++){const j=(k-i*.04-.35)/.65*1.57;if(j>0)P(20+Math.sin(j)*46,32-(1-Math.cos(j))*29,2,2,ME,.7-i*.15)}}for(const [a,b] of [[-5,-4],[4,-4],[-5,3],[4,3]])if(k>.3)P(66+a,5+b,2,2,W2)}}
+ // its own window: home page, ship designer, online lobby
+ const dlg=document.createElement('dialog');dlg.id='loadDlg';dlg.setAttribute('aria-labelledby','loT');document.body.appendChild(dlg);let from=null;
+ function openPicker(){if(dlg.open||playing)return;from=document.activeElement;dlg.innerHTML='<div class="top"><h2 id="loT">YOUR SHIP</h2><button type="button" data-back data-x aria-label="Close">'+$('optClose').innerHTML+'</button></div><div class="yoHost"></div><button type="button" id="loGo" data-start data-x>DONE</button>';
+  LOADOUT.mount(dlg.querySelector('.yoHost'));dlg.showModal();dlg.querySelector('[data-yo=k][aria-checked=true]').focus({preventScroll:true})}
+ dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()});
+ dlg.addEventListener('close',()=>{changed();(from?.isConnected?from:$('loChange')||$('loadBtn'))?.focus({preventScroll:true})});
+ LOADOUT.openPicker=openPicker;
+ LOADOUT.lobbyRow=()=>'<button type="button" class="loShip"><img alt="" src="'+LOADOUT.pic(LOADOUT.k)+'"><span>'+LOADOUT.cls(LOADOUT.k).name+' · change ship</span></button>';
+ // choosing another body in the settings or the designer means: fly your own ship
+ {const v0=VFX.set;VFX.set=function(k){if(k==='paddle'&&LOADOUT.k!=='custom'){LOADOUT.set('custom');if(Net.role==='client')netSet({ld:LOADOUT.net()})}return v0.apply(this,arguments)}}
  // ---------- touch: a button of its own next to FIRE ----------
  const tb=document.createElement('button');tb.type='button';tb.id='tacBtn';tb.hidden=true;$('mobile').prepend(tb);let tsig='';
  for(const t of ['pointerdown','click'])tb.addEventListener(t,e=>{e.preventDefault();e.stopPropagation();if(t==='pointerdown'||e.detail===0)useTac()});
  function touchBtn(){const p=room.P[0],t=LOADOUT.tac(p.tack),on=playing&&!!t&&!MEV.isGun(room,0),s=on?t.id+Math.ceil(p.tc):'';if(s===tsig)return;tsig=s;tb.hidden=!on;if(!on)return;tb.className=p.tc>0?'wait':'';tb.setAttribute('aria-label',t.name);tb.innerHTML='<img alt="" src="'+ICONS[t.icon].url(24)+'"><span>'+(p.tc>0?Math.ceil(p.tc)+' S':t.name)+'</span>'}
- // ---------- when it opens by itself ----------
- let ready=false;const solo0=startSolo,begin0=beginMatch;
- startSolo=function(){if(LOADOUT.ask&&!Net.role&&!LOADOUT.quiet&&!UIP.tut)return openPicker('solo',solo0);return solo0()};
- beginMatch=function(){const r=begin0.apply(this,arguments);if(Net.role&&!Net.spec){ready=!LOADOUT.ask;if(!ready)openPicker('live');if(Net.role==='host'&&(LOADOUT.ask||waiting()))room.spT+=6.5}return r};
- // the host lets the first wave wait until everyone who still chooses is done (8 s at most)
- const waiting=()=>Object.values(Net.assign).some(s=>LOADOUT.guests[s]?.[2]);
- tm=setInterval(()=>{touchBtn();if(Net.role==='client'&&!playing&&Net.mine.ld&&JSON.stringify(Net.mine.ld)!==JSON.stringify(LOADOUT.net()))netSet({ld:LOADOUT.net()});
-  if(Net.role==='host'&&playing&&LOADOUT.early(room)&&ready&&!waiting()&&room.spT>1.8)room.spT=1.8},200);
- LOADOUT.openPicker=()=>openPicker();if($('loadBtn'))$('loadBtn').onclick=()=>openPicker();
+ setInterval(touchBtn,200);
 },0);

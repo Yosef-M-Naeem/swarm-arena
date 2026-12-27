@@ -21,7 +21,7 @@ function paintField(){
  // Aim guide: a thin dotted beam to the goal it will reach, with the first bounce previewed faintly
  let hero=room.P[0];
  if((hero.mag&&!hero.pulse||MEV.isGun(room,0))&&hero.lives>0){
-  let [x,y]=FPV.was?[hero.u,room.c.PY-1]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
+  let [x,y]=FPV.was?[hero.u,room.c.PY-36]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
   for(let seg=0;seg<2;seg++){
    const [u,v,index]=Engine.rayHit(room.c,x,y,dx,dy);
    const lx=u*room.c.cs[index]+v*room.c.sn[index],valid=room.P[index].lives>0&&Math.abs(lx)<room.c.G;
@@ -60,7 +60,7 @@ function frame(now){
    netHostTick(0);if(Net.role==='host')netPushSnap();room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
   if(!playing&&(room.ph==='over'||room.ph==='lobby'))Engine.startGame(room); // attract mode keeps the bots playing behind the menu
  }
- netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);
+ netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);TUTOR.tick(run?rdt:0);
  if(document.hidden)return; // host tab in the background: keep the match running, skip the drawing
  now/=1000;
  let portrait=W/H<.9;
@@ -119,8 +119,8 @@ function frame(now){
    const sub=clear?(room.P[0].lives>0?'CHOOSE AN UPGRADE':''):room.total+' BALLS FROM THE BOWL';
    if(sub)hcap(sub,W/2,y+s*7/2+18,clear?UI.acc:UI.mute,'center',11);g.globalAlpha=1}}
   let p=room.P[0];
-  $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  F bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
-  if(FPV.was)FPV.hud();
+  $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  '+CTL.label(CTL.binds().bomb.find(Boolean))+' bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
+  if(FPV.was)FPV.hud();TUTOR.draw();
   hopper();youMeter();mevHud();UIP.draw();
  }
  if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options
