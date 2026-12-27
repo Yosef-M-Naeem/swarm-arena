@@ -126,7 +126,7 @@ function frame(now){
  if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options
  }
 // The browser stops animation frames in a hidden tab, which used to freeze everyone when the host switched tabs. A worker clock keeps the host going.
-function loop(t){requestAnimationFrame(loop);frame(t)}
+function loop(t){requestAnimationFrame(loop);if(GFX.skip(t))return;frame(t);GFX.count(t)}
 try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));w.onmessage=()=>{if(playing&&Net.role&&(document.hidden||performance.now()-last>250))frame(performance.now())}}catch{}
 // music volume slider in the settings panel (audio.js owns musicVolume)
 function syncMusic(){if(typeof musicVolume!=='function'){$('musicRow').hidden=true;return}const v=Math.round(musicVolume()*100);$('musVol').value=v;$('musOut').value=v?v+'%':'off'}

@@ -189,10 +189,10 @@ footer .gl,button>.gl,b>.gl,.hint .gl{margin-right:7px}.gl1 b svg{height:8px!imp
   if(t.dataset.a){msg='';capturing={a:t.dataset.a,i:+t.dataset.i,end:performance.now()+7000};armT=performance.now()+180;render()}});
  function clearBind(el){capturing={a:el.dataset.a,i:+el.dataset.i};finish('')}
  // tabs inside the settings panel (a11yPane is filled by ui_plus.js)
- function tab(c){if(c===true)c='ctl';else if(c===false)c='tune';const t={ctl:'tabCtl',tune:'tabTune',av:'tabAv',a11y:'tabA11y'};
+ function tab(c){if(c===true)c='ctl';else if(c===false)c='tune';const t={ctl:'tabCtl',tune:'tabTune',gfx:'tabGfx',av:'tabAv',a11y:'tabA11y'};
   for(const k in t){$(t[k]).classList.toggle('on',k===c);$(t[k]).setAttribute('aria-pressed',k===c)}
-  pane.hidden=c!=='ctl';$('tunePane').hidden=c!=='tune';$('avPane').hidden=c!=='av';$('a11yPane').hidden=c!=='a11y';$('tuneBtns').hidden=c!=='tune';msg='';if(c!=='ctl')capturing=null;else edit=scheme();render()}
- $('tabCtl').onclick=()=>tab('ctl');$('tabTune').onclick=()=>tab('tune');$('tabAv').onclick=()=>tab('av');$('tabA11y').onclick=()=>tab('a11y');
+  pane.hidden=c!=='ctl';$('tunePane').hidden=c!=='tune';$('avPane').hidden=c!=='av';$('gfxPane').hidden=c!=='gfx';$('panel').classList.toggle('gfx',c==='gfx');if(c==='gfx')GFX.sync(VFX.opt);$('a11yPane').hidden=c!=='a11y';$('tuneBtns').hidden=c!=='tune';msg='';if(c!=='ctl')capturing=null;else edit=scheme();render()}
+ $('tabCtl').onclick=()=>tab('ctl');$('tabTune').onclick=()=>tab('tune');$('tabGfx').onclick=()=>tab('gfx');$('tabAv').onclick=()=>tab('av');$('tabA11y').onclick=()=>tab('a11y');
  $('panel').addEventListener('close',()=>{capturing=null;msg=''});
  // ----- key bar on the menu + static hints, from the live bindings -----
  function help(){
