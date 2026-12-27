@@ -27,7 +27,7 @@ const PALETTES={
 // ---------- VISUALS options, skins registry, settings group, photo/replay/camera keys ----------
 const SKINS={
  paddle:[{id:'classic',name:'Classic',desc:'Twin-engine racer'},{id:'shuttle',name:'Shuttle',desc:'Round nose, tall tail fin'},{id:'hover',name:'Hover sled',desc:'Flat sled with side pods'},{id:'retro',name:'Retro bar',desc:'The 1972 paddle'},{id:'hauler',name:'Hauler',desc:'Chunky cargo tug'},{id:'custom',name:'My ship',desc:'Your own design',lv:1}],
- ball:[{id:'classic',name:'Classic',desc:'Faceted pixel ball'},{id:'cube',name:'Voxel cube',desc:'A rolling die'},{id:'gem',name:'Gem',desc:'Cut octahedron'},{id:'ringed',name:'Ringed planet',desc:'Tiny world with a ring'},{id:'orb',name:'Rough orb',desc:'Big low-poly facets'}]};
+ ball:[{id:'classic',name:'Classic',desc:'Smooth ball with a seam that rolls'},{id:'cube',name:'Voxel cube',desc:'A rolling die'},{id:'gem',name:'Gem',desc:'Cut octahedron'},{id:'ringed',name:'Ringed planet',desc:'Tiny world with a ring'},{id:'orb',name:'Rough orb',desc:'Round stone full of craters'}]};
 const VFX=(()=>{
  const D={quality:'auto',cam:'fixed',palette:'normal',motion:'auto',shake:1,hitstop:1,cycle:1,weather:1,replay:1,paddle:'classic',ball:'classic'};
  const opt=Object.assign({},D);try{Object.assign(opt,JSON.parse(localStorage.swarmVfx||'{}'))}catch{}
@@ -412,19 +412,75 @@ function retroView(){
   swM.instanceMatrix.needsUpdate=true;if(swM.instanceColor)swM.instanceColor.needsUpdate=true}
  const accC=col(PAL.a),lampOff=hc.clone().multiplyScalar(.35);
 
- // ---------- balls: crisp faceted pixel balls, contact shadow under airborne ones ----------
- const BSK=VFX.opt.ball,ballGeo=BSK==='cube'?new THREE.BoxGeometry(BR*1.7,BR*1.7,BR*1.7):BSK==='gem'?new THREE.OctahedronGeometry(BR*1.3,0):BSK==='ringed'?new THREE.IcosahedronGeometry(BR*.95,1):BSK==='orb'?new THREE.IcosahedronGeometry(BR*1.14,0):new THREE.IcosahedronGeometry(BR*1.08,1),bvs=[];
- const ringGeo=BSK==='ringed'?new THREE.RingGeometry(BR*1.3,BR*1.75,14):null;
- const blobGeo=new THREE.CircleGeometry(1,10),blobMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32,depthWrite:false});
- const IDLE=col(0xe9e3d3),bandGeo=new THREE.RingGeometry(BR*1.3,BR*1.62,12);
+ // ---------- balls: true spheres, ray-cast per pixel inside a small hull (round at any distance, soft edge, soft contact shadow) ----------
+ // The cube and gem skins stay faceted on purpose; without WebGL2 every skin falls back to a plain mesh.
+ const BSK=VFX.opt.ball,FACET=BSK==='cube'||BSK==='gem',SMOOTH=!FACET&&renderer.capabilities.isWebGL2,BALLR=BR*(BSK==='ringed'?.95:BSK==='orb'?1.1:1.05),BPAT=BSK==='ringed'?1:BSK==='orb'?2:0,bvs=[];
+ const ballGeo=BSK==='cube'?new THREE.BoxGeometry(BR*1.7,BR*1.7,BR*1.7):BSK==='gem'?new THREE.OctahedronGeometry(BR*1.3,0):SMOOTH?new THREE.IcosahedronGeometry(BALLR*1.3,1):new THREE.SphereGeometry(BALLR,28,18);
+ // Balls leave alpha 0 in the pixel buffer: the post pass then skips its jagged 1-px outline around them (they bring their own soft one).
+ const SOFT={transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor};
+ const ballL={uL:{value:SUND},uSunC:{value:col(PAL.sun)},uSky:{value:col(PAL.hemiS)},uGnd:{value:col(PAL.hemiG)}}; // follows the scene lights, see the ball loop
+ const ballVS=`varying vec3 vO,vP,vW;varying vec4 vZ,vC;varying mat3 vN;
+  void main(){mat4 M=modelMatrix;
+   #ifdef USE_INSTANCING
+   M=M*instanceMatrix;
+   #endif
+   vec4 w=M*vec4(position,1.);vW=w.xyz;M=M*mat4(mat3(${BALLR.toFixed(3)}));vP=position/${BALLR.toFixed(3)};
+   mat4 I=inverse(M);vO=(I*vec4(cameraPosition,1.)).xyz;vN=transpose(mat3(I));
+   mat4 K=transpose(projectionMatrix*viewMatrix*M);vZ=K[2];vC=K[3];gl_Position=projectionMatrix*viewMatrix*w;}`;
+ const ballFS=`uniform vec3 uC,uE,uL,uSunC,uSky,uGnd;uniform float uPat;varying vec3 vO,vP,vW;varying vec4 vZ,vC;varying mat3 vN;
+  void main(){
+   vec3 d=normalize(vP-vO),e=vO-dot(vO,d)*d;float r=length(e),w=max(fwidth(r),1e-4),in_=(1.-r)/w,a=clamp(in_+.5,0.,1.);
+   if(a<.03)discard;
+   vec3 p=normalize(e-d*sqrt(max(0.,1.-r*r))),n=normalize(vN*p),V=normalize(cameraPosition-vW),H=normalize(uL+V);
+   vec4 hp=vec4(p,1.);gl_FragDepth=clamp(dot(vZ,hp)/dot(vC,hp)*.5+.5,0.,1.);
+   float px=clamp(w/max(.25,sqrt(max(0.,1.-r*r))),.002,.5),lum=dot(uC,vec3(.3,.59,.11));vec3 c=uC,lite=lum>.8?uC*.7:mix(uC,vec3(1.,.97,.9),.62);
+   if(uPat<.5){ // one closed seam curve, like a tennis ball: no axis it can roll around without showing
+    float f=.8*p.z+.95*(p.x*p.x-p.y*p.y);vec3 gr=vec3(1.9*p.x,-1.9*p.y,.8);gr-=p*dot(gr,p);float s=abs(f)/max(length(gr),.3);
+    c=mix(c,lite,1.-smoothstep(.17-px,.17+px,s));c*=1.-.3*(1.-smoothstep(.02,.02+px,abs(s-.19)))*clamp(1.-px*9.,0.,1.);
+   }else if(uPat<1.5){ // planet: soft cloud belts and one storm
+    float y=p.y+.05*sin(p.x*5.+p.z*3.),q=.5+.5*sin(y*9.);c=mix(c*.8,lite,smoothstep(.5-px*5.,.5+px*5.,q)*.75);
+    c=mix(c,uC*.55,1.-smoothstep(.26-px,.26+px,length((p-vec3(.81,-.28,.51))*vec3(1.,1.6,1.))));
+   }else{ // stone: craters with a lit lip
+    c*=.94+.06*sin(p.x*7.+2.*sin(p.y*6.))*sin(p.z*8.+p.y*3.);
+    for(int i=0;i<13;i++){float k=float(i),y=1.-(k+.5)*2./13.,g=k*2.4,m=sqrt(1.-y*y),R=.17+.17*fract(k*.618+.2),q=length(p-vec3(cos(g)*m,y,sin(g)*m));
+     c*=1.-.34*(1.-smoothstep(R-px-.03,R+px,q));c=mix(c,lite,.4*(1.-smoothstep(.02,.05+px,abs(q-R-.035))));}
+   }
+   float k=dot(n,uL),up=.5+.5*n.y,nv=max(dot(n,V),0.),nh=max(dot(n,H),0.);
+   vec3 lit=mix(uGnd,uSky,up)*.68+uSunC*.66*smoothstep(-.3,1.,k);lit=mix(lit,vec3(dot(lit,vec3(.33))),.6); // mostly white light: a player's colour stays that colour in every biome
+   lit*=mix(.62,1.,smoothstep(-1.,-.1,n.y)); // the floor shades the belly
+   c=c*lit+uE*.55;
+   c+=uSunC*(.14*pow(nh,12.)+.34*smoothstep(.98,.99,nh)); // wide sheen + small round glint
+   c+=uSky*.2*pow(1.-nv,3.)*(.35+.65*up); // gentle rim
+   c*=mix(.42,1.,smoothstep(0.,1.5,in_)); // 1-px soft outline
+   gl_FragColor=vec4(c,a);}`;
+ const ballMat=(c,pat=BPAT)=>{
+  if(!SMOOTH)return new THREE.MeshStandardMaterial({color:c,flatShading:FACET,roughness:.55,metalness:0});
+  const m=new THREE.ShaderMaterial(Object.assign({uniforms:Object.assign({uC:{value:col(c)},uE:{value:col(0)},uPat:{value:pat}},ballL),vertexShader:ballVS,fragmentShader:ballFS},SOFT));
+  m.color=m.uniforms.uC.value;m.emissive=m.uniforms.uE.value;return m};
+ // rings (ball type, and the planet skin's own): rounded hoops, so they still read edge-on from paddle height
+ const hoop=(r,t,flat)=>{const g=new THREE.TorusGeometry(r,t,8,48);g.scale(1,1,flat);return g};
+ const ringGeo=BSK==='ringed'?hoop(BR*1.52,BR*.22,.2):null,bandGeo=hoop(BR*1.46,BR*.19,.5);
+ const hoopMat=()=>{const m=new THREE.ShaderMaterial(Object.assign({uniforms:Object.assign({uC:{value:col(0xffffff)}},ballL),
+  vertexShader:'varying vec3 vN,vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(transpose(inverse(mat3(modelMatrix)))*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:`uniform vec3 uC,uL;varying vec3 vN,vW;void main(){vec3 n=normalize(vN);float v=dot(n,normalize(cameraPosition-vW)),e=v/clamp(fwidth(v),1e-4,.3);if(e<-.45)discard;
+   gl_FragColor=vec4(uC*(.72+.34*smoothstep(-.4,1.,dot(n,uL)))*mix(.6,1.,smoothstep(0.,1.6,e)),clamp(e+.5,0.,1.));}`},SOFT));m.color=m.uniforms.uC.value;return m};
+ // floor shadow: dark where the ball touches, plus a soft disc thrown away from the sun; a plain fading disc under airborne balls
+ const blobGeo=new THREE.PlaneGeometry(4.4,4.4);
+ const blobMat=()=>new THREE.ShaderMaterial({uniforms:{uP:{value:new THREE.Vector3()},uZ:{value:0},uS:{value:1}},transparent:true,depthWrite:false,
+  vertexShader:'uniform vec3 uP;varying vec2 vQ;void main(){vec4 w=modelMatrix*vec4(position,1.);vQ=(w.xz-uP.xy)/uP.z;gl_Position=projectionMatrix*viewMatrix*w;w.xyz+=normalize(cameraPosition-w.xyz)*(2.+uP.z*.25);w=projectionMatrix*viewMatrix*w;gl_Position.z=w.z/w.w*gl_Position.w;}',
+  fragmentShader:`uniform float uZ,uS;varying vec2 vQ;const vec2 S=vec2(${(-SUND.x/Math.hypot(SUND.x,SUND.z)).toFixed(4)},${(-SUND.z/Math.hypot(SUND.x,SUND.z)).toFixed(4)});
+   void main(){float l=length(vQ);vec2 q=vQ-S*.735;q=vec2(dot(q,S)*${SUND.y.toFixed(4)},dot(q,vec2(-S.y,S.x)));
+    float ao=1.-smoothstep(0.,1.1,l),sh=1.-smoothstep(.62,1.15,length(q)),air=1.-smoothstep(.35,1.1,l);
+    gl_FragColor=vec4(0.,0.,0.,mix(1.-(1.-.42*uS*sh)*(1.-.55*ao),.36*air,uZ));}`});
+ const IDLE=col(0xe9e3d3);
  function mkBall(){
-  const mat=new THREE.MeshStandardMaterial({color:0xe9e3d3,emissive:0x000000,flatShading:true,roughness:.55,metalness:0,side:ringGeo?THREE.DoubleSide:THREE.FrontSide});
-  const grp=new THREE.Group(),mesh=new THREE.Mesh(ballGeo,mat);mesh.castShadow=true;grp.add(mesh);
-  if(ringGeo){const rg=new THREE.Mesh(ringGeo,mat);rg.rotation.x=-Math.PI/2+.45;mesh.add(rg)}
-  const blob=new THREE.Mesh(blobGeo,blobMat);blob.rotation.x=-Math.PI/2;
-  const band=new THREE.Mesh(bandGeo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));band.rotation.x=-Math.PI/2;band.visible=false;grp.add(band);
-  world.add(grp,blob);const v={band,mesh,grp,mat,blob,sq:0};bvs.push(v);return v}
- const queue=new THREE.InstancedMesh(ballGeo,std(0xe9e3d3,.55),7);queue.count=0;bowl.add(queue);
+  const mat=ballMat(0xe9e3d3),grp=new THREE.Group(),mesh=new THREE.Mesh(ballGeo,mat);mesh.castShadow=FACET;grp.add(mesh);
+  if(ringGeo){const rg=new THREE.Mesh(ringGeo,hoopMat());rg.material.color=rg.material.uniforms.uC.value=mat.color;rg.rotation.x=-Math.PI/2+.45;rg.renderOrder=1;grp.add(rg);grp.hoop=rg}
+  const blob=new THREE.Mesh(blobGeo,blobMat());blob.renderOrder=-1;
+  const band=new THREE.Mesh(bandGeo,hoopMat());band.rotation.x=-Math.PI/2;band.visible=false;band.renderOrder=1;grp.add(band);
+  world.add(grp,blob);const v={band,mesh,grp,mat,blob,sq:0,roll:new THREE.Quaternion(),id:null,x:0,z:0};bvs.push(v);return v}
+ const rollQ=new THREE.Quaternion(),rollA=new THREE.Vector3(),Zax=new THREE.Vector3(0,0,1);
+ const queue=new THREE.InstancedMesh(ballGeo,ballMat(0xe9e3d3),7);queue.count=0;bowl.add(queue);
  const QP=n=>n<=1?[[0,0]]:n===2?[[-11,0],[11,0]]:n===3?[[0,-12],[10.4,6],[-10.4,6]]:[[0,0],...Array.from({length:Math.min(6,n-1)},(_,j)=>[Math.cos(j/6*tau)*19,Math.sin(j/6*tau)*19])];
 
  // =================== BIOME BACKDROPS (all below / around the floating arena) ===================
@@ -740,7 +796,9 @@ function retroView(){
    vec3 c=texture2D(tS,uv).rgb;
    if(uLine>.5){float d=lin(uv),m=d;
     m=min(m,lin(uv+vec2(px.x,0.)));m=min(m,lin(uv-vec2(px.x,0.)));m=min(m,lin(uv+vec2(0.,px.y)));m=min(m,lin(uv-vec2(0.,px.y)));
-    float e=step(4.+d*.005,d-m)*step(d,2000.);c=mix(c,uInk,e*.85);}
+    float e=step(4.+d*.005,d-m)*step(d,2000.);
+    if(e>0.){m=d;for(int i=0;i<4;i++){vec2 o=uv+(i==0?vec2(px.x,0.):i==1?vec2(-px.x,0.):i==2?vec2(0.,px.y):vec2(0.,-px.y));if(texture2D(tS,o).a>.98)m=min(m,lin(o));}e=step(4.+d*.005,d-m);} // balls (alpha 0) are not outlined here
+    c=mix(c,uInk,e*.85);}
    c=floor(c*30.+bayer(cell)*.95)/30.;
    vec2 q=vUv-.5;c*=1.-dot(q,q)*.35;
    c+=uFlash*vec3(.9,.92,1.);
@@ -1068,9 +1126,10 @@ function retroView(){
   queue.instanceMatrix.needsUpdate=true;
 
   // balls (with squash & stretch along their velocity)
+  ballL.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);ballL.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);ballL.uGnd.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
   for(let i=0;i<Math.max(bvs.length,SB.length);i++){
    const b=SB[i],v=bvs[i]||mkBall();v.grp.visible=!!b;v.blob.visible=!!b;if(!b)continue;
-   const h=fl(b.x,b.y),z=b.z||0;v.grp.position.set(b.x,h+BR+z,b.y);v.mesh.rotation.set(b.x*.04,b.y*.04,0);
+   const h=fl(b.x,b.y),z=b.z||0;v.grp.position.set(b.x,h+BR+z,b.y);
    v.sq=Math.max(0,v.sq-rdt*6);const spd=Math.hypot(b.vx||0,b.vy||0),st=redM?1:1+clamp((spd-300)/2400,0,.22)-.3*v.sq,sw=1/Math.sqrt(st);
    v.grp.rotation.set(0,-Math.atan2(b.vy||0,b.vx||1),0);v.grp.scale.set(st,sw,sw);
    // Ball colour = whoever touched it last (hit, pulse, magnet, shield), always. Hot, bomb and type show as a ring around it.
@@ -1078,10 +1137,17 @@ function retroView(){
    if(b.bomb)bc=b.bomb%.5<.22?Kd83a3a:Kf4f0e6;else if(b.hot>0)bc=Kf09040;
    const lk=b.t&&typeof RULES_LOOK==='function'&&RULES_LOOK(b);if(lk){if(own<0){cc=lk[0];em=lk[1]}bc??=lk[0];v.grp.visible=lk[2];v.grp.scale.multiplyScalar(lk[3]);v.grp.position.y+=BR*(lk[3]-1)} // RULES hook: ball types (see EVENTS.md)
    if(room.fuse){bc=red?Ke04a3a:Kf4f0e6;em=red?.45:.2}
-   v.band.visible=!!bc;if(bc)v.band.material.color.copy(bc);
+   v.band.visible=!!bc;if(v.grp.hoop)v.grp.hoop.visible=!bc; /* the planet skin's ring gives way to a type ring */if(bc)v.band.material.color.copy(bc);
+   // rolling: turn about the axis across the path; the spin eases off at speed so fast balls do not flicker
+   const br=BR*(lk?lk[3]:1),mx=b.x-v.x,mz=b.y-v.z,ml=v.id===b.id?Math.hypot(mx,mz):0;v.id=b.id;v.x=b.x;v.z=b.y;
+   if(ml>.01&&ml<150){const w=ml/br;v.roll.premultiply(rollQ.setFromAxisAngle(rollA.set(mz/ml,0,-mx/ml),w/(1+w/(rdt*22+1e-3)))).normalize()}
+   v.mesh.quaternion.copy(v.grp.quaternion).invert().multiply(v.roll);
+   if(SMOOTH)v.mat.uniforms.uPat.value=b.t==='mr'?2:BPAT;
    if(b.t==='mr'&&!z&&b.cap<0)v.grp.position.y+=Math.abs(Math.sin(T*2.1+b.id))*24; // low gravity: moon rocks bound along
    v.mat.color.copy(cc);v.mat.emissive.copy(cc).multiplyScalar(em);
-   v.blob.position.set(b.x,h+1.2,b.y);const bs=z>0?BR*(1.1-Math.min(.6,z/220)):0;v.blob.visible=z>0;v.blob.scale.setScalar(Math.max(.01,bs))}
+   const air=clamp((v.grp.position.y-h-br)/30,0,1),bs=br*(1+.25*air)*(1-.45*clamp(z/220,0,1)),bu=v.blob.material.uniforms; // the shadow lies on the slope of the bowl and hides with a hidden ghost
+   v.blob.visible=v.grp.visible;v.blob.position.set(b.x,h+1,b.y);v.blob.scale.setScalar(bs);v.blob.quaternion.setFromUnitVectors(Zax,rollA.set(fl(b.x-4,b.y)-fl(b.x+4,b.y),8,fl(b.x,b.y-4)-fl(b.x,b.y+4)).normalize());
+   bu.uP.value.set(b.x,b.y,bs);bu.uZ.value=air;bu.uS.value=Math.min(1,sun.intensity)}
 
   // biome backdrop + juice systems
   for(const f of anim)f(T,dtv);updParts(dtv);mevVis(dtv,SP,SB);
@@ -1109,7 +1175,7 @@ function retroView(){
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
  function dispose(){
-  const assets=new Set([ballGeo,blobGeo,blobMat,rtS,rtS.depthTexture,finalM,quad.geometry,lampGeo,gateGeo,fieldGeo,...Object.values(boxCache)]);
+  const assets=new Set([ballGeo,blobGeo,rtS,rtS.depthTexture,finalM,quad.geometry,lampGeo,gateGeo,fieldGeo,...Object.values(boxCache)]);
   scene.traverse(o=>{assets.add(o.geometry);assets.add(o.material);assets.add(o.material?.map);if(o.isInstancedMesh)o.dispose?.()});
   for(let o of assets)o?.dispose?.();
   renderer.dispose()
@@ -1137,8 +1203,9 @@ function worldOverlay(){
    for(let b of room.balls){
     if(b.z||!b.trail)continue;
     if(MEV.hidden(room,b.x,b.y))continue;
-    let col=C[b.last]||'#d8d2c4',life=MEV.life(b);
-    for(let i=0;i<b.trail.length;i++){const [x,y,t]=b.trail[i];let k=1-(clock-t)/life;if(k<=0)continue;
+    let col=C[b.last]||'#d8d2c4',life=MEV.life(b),br=BALL_TYPES[b.t]?.r||10; // no squares on top of the ball itself
+
+    for(let i=0;i<b.trail.length;i++){const [x,y,t]=b.trail[i];let k=1-(clock-t)/life;if(k<=0||Math.hypot(x-b.x,y-b.y)<br)continue;
      let [px,py]=view.project(x,y,view.height(x,y)+10),s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}
      g.globalAlpha=k*(b.t==='co'||b.cz>0?.6:.28);g.fillStyle=b.cz>0?COSMIC[i%5]||col:col;g.fillRect(Math.round((px-s/2)/P)*P,Math.round((py-s/2)/P)*P,s,s)}
     g.globalAlpha=1
