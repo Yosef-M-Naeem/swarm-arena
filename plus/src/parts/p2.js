@@ -732,23 +732,21 @@ function rulesOverlay(){
   for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(hx+Math.cos(an)*h.r,hy+Math.sin(an)*h.r);dot(x,y,s,col,a)}
   for(let i=0;i<14;i++){const an=i*2.399,rr=h.r*Math.sqrt((i+.5)/14)*.9,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,h.k==='ic'?s*2:s,col,a*(h.k==='ic'?.45+.3*Math.sin(gt*2+i):.6))}
  }
- // pick-ups: a small floating pixel plate with a glyph, blinking before it expires
+ // pick-ups: a small floating tile with a picture of what it does, blinking before it expires
  for(const q of room.pu||[]){const d=PICKUPS[q.k];if(!d)continue;if(q.t<3&&(clock*6|0)%2)continue;
-  const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),[sx,sy]=px(q.x,q.y,1),w=S((FPV.was?FPV.px:scale)*26);if(x<-99)continue;
-  dot(sx,sy,S(w*.8),'#000',.3);g.globalAlpha=1;g.fillStyle='#0b0d15';g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,w);g.fillStyle=d.col;
-  g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,P);g.fillRect(Math.round(x-w/2),Math.round(y+w/2)-P,w,P);g.fillRect(Math.round(x-w/2),Math.round(y-w/2),P,w);g.fillRect(Math.round(x+w/2)-P,Math.round(y-w/2),P,w);
-  if(typeof ptext==='function')ptext(d.g,x,y,Math.max(1,Math.round(w/14)),d.col,'center',false)}
+  const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),[sx,sy]=px(q.x,q.y,1),w=(FPV.was?FPV.px:scale)*28;if(x<-99)continue;
+  g.globalAlpha=.3;g.fillStyle='#000';g.beginPath();g.ellipse(sx,sy,w*.5,w*.26,0,0,tau);g.fill();g.globalAlpha=1;g.fillStyle='#0b0e18';rrect(x-w/2,y-w/2,w,w,w*.24);g.fill();g.strokeStyle=d.col;g.lineWidth=Math.max(1.2,w*.07);g.stroke();iconDraw(q.k,g,x,y,w*.68/8.4)}
  // hidden ghost balls keep a faint outline so nothing is unfair
  for(const b of room.balls)if(b.t==='gh'&&!b.z&&!Engine.ghostVis(room,b)){const n=10;for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(b.x+Math.cos(an)*11,b.y+Math.sin(an)*11,10);dot(x,y,P,'#c4cbe6',.5)}}
  // team / personality tags under each seat label
  if(playing&&typeof hcap==='function')for(let i=1;i<room.N;i++){const p=room.P[i];if(p.disabled)continue;const [x,y]=view.label(i);
   const tag=room.mode==='team'?(p.team===room.P[0].team?'MATE':'RIVAL'):(!room.seats[i]&&room.ph!=='play'||room.mt<6)&&!(Net.role==='client'&&Net.humans[(i+Net.seat)%room.N])&&!(Net.role==='host'&&room.seats[i])?PERSONAS[p.pers]?.name:'';
-  if(tag){g.globalAlpha=.85;hcap(tag,x,y+(W<520?20:25),room.mode==='team'&&p.team===room.P[0].team?'#8fc3d9':'#8a8ea1','center',9)}}
+  if(tag){g.globalAlpha=.85;hcap(tag,x,y+(W<520?17:19)*HUDZ,room.mode==='team'&&p.team===room.P[0].team?'#8fc3d9':'#d5d8e4','center',8,true)}}
  // popups
  for(let i=RP.length-1;i>=0;i--){const o=RP[i],k=(clock-o.t)/1.3;if(k>=1||k<0){RP.splice(i,1);continue}
-  const [x,y]=px(o.x,o.y,30+k*40);const yy=y-o.k*(W<520?12:16);g.globalAlpha=k<.7?1:1-(k-.7)/.3;if(typeof ptext==='function')ptext(o.txt,x,yy,o.big?(W<520?1.5:2):1,o.col,'center',true)}
+  const [x,y]=px(o.x,o.y,30-k*20);const yy=y+(W<520?24:28)*HUDZ+o.k*(W<520?13:17);/* below the name tag */g.globalAlpha=k<.7?1:1-(k-.7)/.3;if(typeof ptext==='function')ptext(o.txt,x,yy,o.big?(W<520?1.6:2.1):1.25,o.col,'center',true)}
  // mode line under the top panel
- if(playing&&typeof hcap==='function'){const t=rulesStatus();if(t){g.globalAlpha=.95;const y=(W<=H?54:16)+(W<520?50:42)+(clock<until&&note?44:16);if(typeof hplate==='function'){const w=capW(t,10)+22;hplate(W/2-w/2,y-10,w,20)}hcap(t,W/2,y,'#ece7da','center',10)}}
+ if(playing&&typeof hcap==='function'){const t=rulesStatus();if(t){g.globalAlpha=.95;const y=hud.btm+(clock<until&&note?26*HUDZ+22:18);{const w=capW(t,9)+24;hplate(W/2-w/2,y-11*HUDZ,w,22*HUDZ)}hcap(t,W/2,y,UI.ink,'center',9)}}
  g.restore();g.globalAlpha=1
 }
 // ---------- menu (fallback controls when the UI has none) ----------

@@ -49,26 +49,30 @@ const FPV=(()=>{
   threats(){const c=room.c,o=[];for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY||F.veiled(b))continue;const [u,t]=Engine.arrive(c,b);if(t>1.5)continue;if(Math.abs(u)<c.G+10)o.push({u,t,b})}return o.sort((p,q)=>p.t-q.t)},
   threat:()=>F.threats()[0]||null,
   // 2D layer on top of the 3D picture: crosshair, landing marks, arrows to balls you cannot see
-  hud(){const c=room.c,p=room.P[0],X=W/2,Y=H/2,s=W<520?1:1.25,hold=p.mag&&!p.pulse;
-   g.save();g.lineWidth=1;
-   const dot=(x,y,w,h,col)=>{g.fillStyle='#05060baa';g.fillRect(Math.round(x-w/2)-1,Math.round(y-h/2)-1,w+2,h+2);g.fillStyle=col;g.fillRect(Math.round(x-w/2),Math.round(y-h/2),w,h)};
-   const col=hold?C[0]:UI.ink,r=hold?7+7*(1-Math.min(1,p.ch/charge(p))):9;
-   dot(X,Y,3,3,col);dot(X-r-4,Y,8,2,col);dot(X+r+4,Y,8,2,col);dot(X,Y+r+4,2,8,col);if(hold)dot(X,Y-r-4,2,8,col);
+  hud(){const c=room.c,p=room.P[0],X=W/2,Y=H/2,hold=p.mag&&!p.pulse,rm=window.PLUS_A11Y?.rm,z=Math.min(1.5,Math.max(1,H/720));
+   g.save();g.lineCap='round';
+   // two passes: a dark rim first, so it reads on every ground
+   const ln=(col,w,f)=>{for(const o of [1,0]){g.strokeStyle=o?'#05070d88':col;g.lineWidth=o?w+2.4:w;g.beginPath();f();g.stroke()}},tri=(x,y,dx,dy,n,col)=>{for(const o of [1,0]){const s=n*(o?1.28:1),k=o?n*.12:0;g.fillStyle=o?'#05070d99':col;g.beginPath();if(dy){g.moveTo(x,y+s*.55);g.lineTo(x-s*.72,y-s*.5-k);g.lineTo(x+s*.72,y-s*.5-k)}else{g.moveTo(x+dx*s*.55,y);g.lineTo(x-dx*(s*.5+k),y-s*.72);g.lineTo(x-dx*(s*.5+k),y+s*.72)}g.fill()}};
+   const col=hold?C[0]:UI.ink,f=hold?Math.min(1,p.ch/charge(p)):0,r=(hold?13-5*f:9)*z;
+   g.globalAlpha=hold?1:.85;disc(X,Y,2.7*z,'#05070d88');disc(X,Y,1.7*z,col);ln(col,1.8*z,()=>{for(const a of hold?[0,1,2,3]:[0,1,2]){const q=a*Math.PI/2,cx=Math.cos(q),sy=Math.sin(q);g.moveTo(X+cx*r,Y+sy*r);g.lineTo(X+cx*(r+5*z),Y+sy*(r+5*z))}});
+   if(hold&&f>0)ln(f>=1?UI.acc:col,1.8*z,()=>g.arc(X,Y,r+9*z,-Math.PI/2,-Math.PI/2+tau*f));g.globalAlpha=1;
    // Where the next two balls will land. Covered: a green mark on the front edge of your ship, at the very spot. Not covered: the little scale
    // above the hood = the goal mouth, brackets = your ship, red arrow = the ball. Bring the arrow into the brackets; a double arrow means boost.
    const th=F.threats(),wd=width(p);
-   if(th.length&&room.ph==='play'){const K=Math.min(190,W*.3)/(2*c.G),half=Math.max(9,wd*K),yy=Math.round(H*F.markY),spd=cfg.move*c.SP*(1+p.m.speed)*magSlow(p,0),k=1-th[0].t/1.5;
-    const tri=(x,y,dx,dy,n,cl)=>{for(const o of [1,0]){g.fillStyle=o?'#05060bcc':cl;for(let j=0;j<n;j++){const l=(j*2+1)*2;if(dy)g.fillRect(Math.round(x-l/2)-o,Math.round(y-j*2)-o,l+2*o,2+2*o);else g.fillRect(Math.round(x-dx*j*2)-o,Math.round(y-l/2)-o,2+2*o,l+2*o)}}};
+   if(th.length&&room.ph==='play'){const K=Math.min(190*z,W*.3)/(2*c.G),half=Math.max(11,wd*K),yy=H*F.markY,spd=cfg.move*c.SP*(1+p.m.speed)*magSlow(p,0),k=1-th[0].t/1.5;
     const list=th.slice(0,2).map((q,i)=>({off:q.u-p.u,t:q.t,i,u:q.u,safe:Math.abs(q.u-p.u)<wd}));
-    if(list.some(q=>!q.safe)){g.globalAlpha=.7;for(const s of [-1,1]){dot(X+s*half,yy,2,14,UI.ink);dot(X+s*(half-3),yy-6,4,2,UI.ink);dot(X+s*(half-3),yy+6,4,2,UI.ink)}
-     for(const q of list.reverse()){const x=X+Math.sign(q.off)*(q.safe?Math.min(half-5,Math.abs(q.off)*K):half+6+(Math.abs(q.off)-wd)*K);
-      if(q.i){g.globalAlpha=.55;dot(x,yy,4,4,UI.ink)}else if(!q.safe){const dd=Math.sign(q.off),far=Math.abs(q.off)-wd>spd*q.t;g.globalAlpha=.6+.4*k;tri(x+dd*8,yy,dd,0,5,UI.warn);if(far)tri(x+dd*17,yy,dd,0,5,UI.warn)}}}
-    for(const q of list)if(q.safe){const [a,b]=view.project(q.u,c.PY-Engine.HD,view.height(q.u,c.PY-Engine.HD)+22);if(a>10&&a<W-10&&b>0&&b<H){g.globalAlpha=q.i?.4:.55+.45*k;tri(a,b-4,0,1,q.i?4:6,'#8fd6a8')}}
+    if(list.some(q=>!q.safe)){g.globalAlpha=.85;ln(UI.ink,2*z,()=>{for(const s of [-1,1]){const x=X+s*half;g.moveTo(x-s*4*z,yy-8*z);g.lineTo(x,yy-8*z);g.lineTo(x,yy+8*z);g.lineTo(x-s*4*z,yy+8*z)}});
+     for(const q of list.reverse()){const x=X+Math.sign(q.off)*(q.safe?Math.min(half-6*z,Math.abs(q.off)*K):half+7*z+(Math.abs(q.off)-wd)*K);
+      if(q.i){g.globalAlpha=.6;disc(x,yy,3*z,UI.ink)}else if(!q.safe){const dd=Math.sign(q.off),far=Math.abs(q.off)-wd>spd*q.t;g.globalAlpha=.65+.35*k;tri(x+dd*6*z,yy,dd,0,14*z,UI.warn);if(far)tri(x+dd*17*z,yy,dd,0,14*z,UI.warn)}}}
+    for(const q of list)if(q.safe){const [a,b]=view.project(q.u,c.PY-Engine.HD,view.height(q.u,c.PY-Engine.HD)+22);if(a>10&&a<W-10&&b>0&&b<H){g.globalAlpha=q.i?.45:.6+.4*k;tri(a,b-4,0,1,(q.i?10:15)*z,'#8fe0ab')}}
     g.globalAlpha=1}
+   // key reminder: one line right under the top panel, above every name tag
    const T=F.teach;if(T){if(room.ph==='play'&&!paused){T.moved+=Math.abs(p.u-T.u)>.2?1:0;if(Math.abs(p.u-T.u)>90&&T.t>clock+1.5){F.learned=true;T.t=clock+1.5}}
-    if(clock>T.t)F.teach=null;else{g.globalAlpha=Math.min(1,(T.t-clock)*2);const y=Math.round(H*(W>H?.285:.355)),z=W<520?1.5:2;if(T.a)ptext(T.a,X,y,z,UI.ink);const w=capW(T.b,W<520?9:11)+18;g.fillStyle='#07080ecc';g.fillRect(Math.round(X-w/2),y+14,Math.round(w),20);hcap(T.b,X,y+24,UI.acc,'center',W<520?9:11);g.globalAlpha=1}}
+    if(clock>T.t)F.teach=null;else{const all=[T.a,...T.b.split(' · ')].filter(Boolean),fit=W-24;let s=11,w;const wide=()=>all.reduce((a,t)=>a+capW(t,s)+18,14);while((w=wide())>fit&&s>7)s-=.5;const h=26*HUDZ,y=(W<=H?hud.evY||hud.btm:hud.btm)+7;g.globalAlpha=Math.min(1,(T.t-clock)*2);
+     cached('teach',all+s,X-w/2,y,w,h,()=>{hplate(0,0,w,h);let x=16;all.forEach((t,i)=>{hcap(t,x,h/2,i?UI.ink:UI.acc,'left',s);x+=capW(t,s)+18;if(i<all.length-1)disc(x-9.5,h/2,1.4,UI.mute)})});g.globalAlpha=1}}
+   // balls beside you that you cannot see: a soft arrow at the edge of the picture
    for(const b of room.balls){if(b.z>60||b.cap===0||b.vy<60||F.veiled(b))continue;const rel=Math.atan2(b.x-F.eye[0],-(b.y-F.eye[2]))-F.yaw,h=F.hf*.5*.94;if(Math.abs(rel)<h||Math.hypot(b.x-p.u,b.y-c.PY)>330)continue;
-    const d=Math.sign(rel),x=d>0?W-20:20,y=Y+Math.min(H*.2,Math.max(-H*.2,(b.y-c.PY+165)*.6));g.fillStyle=C[b.last]||UI.ink;g.globalAlpha=.85;for(let j=0;j<5;j++)g.fillRect(Math.round(x+d*(j*3-6)),Math.round(y-(4-j)*3-1),3,(4-j)*6+3)}
+    const s=Math.sign(rel),x=s>0?W-22:22,y=Y+Math.min(H*.2,Math.max(-H*.2,(b.y-c.PY+165)*.6)),o=rm?0:Math.sin(clock*9)*2;ln(C[b.last]||UI.ink,3.4*z,()=>{for(const j of [0,8*z]){g.moveTo(x+s*(o-j-5*z),y-9*z);g.lineTo(x+s*(o-j+3*z),y);g.lineTo(x+s*(o-j-5*z),y+9*z)}})}
    g.restore()},
   // place the camera; called by the 3D view after its own camera work. Returns true while first person is live.
   camera(cam,dt,fl,shake,calm,world){const p=room.P[0],c=room.c;

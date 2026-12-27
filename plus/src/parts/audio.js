@@ -945,11 +945,11 @@ let auSetEl=null;
 function auBuildSettings(el){
  if(!el)return;auSetEl=el;
  if(!document.getElementById('auCss')){const st=document.createElement('style');st.id='auCss';st.textContent=
-  '.au{display:flex;flex-direction:column;gap:6px;padding:4px 0 12px;border-bottom:1px solid var(--line,#ffffff17)}.au h3{margin:8px 0 2px;font-size:11px;letter-spacing:.22em;color:var(--mute,#8a8ea1);font-weight:600}'+
+  '.au{display:flex;flex-direction:column;gap:6px;padding:4px 0 12px;border-bottom:1px solid var(--line,#ffffff17)}.au h3{margin:8px 0 2px;font-size:11px;letter-spacing:.068em;color:var(--mute,#8a8ea1);font-weight:600}'+
   '.au .aur{display:block}.au .aur .row{display:flex;justify-content:space-between}.au .aur input{width:100%}'+
-  '.au .tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.au button{min-height:44px;border:1px solid var(--line2,#ffffff30);border-radius:2px;padding:6px 10px;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}'+
+  '.au .tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.au button{min-height:44px;border:1px solid var(--line2,#ffffff30);border-radius:var(--r1);padding:6px 10px;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center}'+
   '.au button[aria-pressed=true] b{color:var(--acc,#f0b44c)}.au button b{font-weight:600}.au button:focus-visible,.au select:focus-visible,.au input:focus-visible{outline:2px solid var(--acc,#f0b44c);outline-offset:2px}'+
-  '.au .jb{display:flex;gap:6px}.au select{flex:1;min-height:44px;background:#0b0d15;color:var(--ink,#ece7da);border:1px solid var(--line2,#ffffff30);border-radius:2px;font:inherit;padding:0 8px}.au .jb button{justify-content:center;min-width:72px}';
+  '.au .jb{display:flex;gap:6px}.au select{flex:1;min-height:44px;background:#0b0d15;color:var(--ink,#ece7da);border:1px solid var(--line2,#ffffff30);border-radius:var(--r1);font:inherit;padding:0 8px}.au .jb button{justify-content:center;min-width:72px}';
   document.head.appendChild(st)}
  el.classList.add('au');
  el.innerHTML='<h3>AUDIO MIX</h3>'+AUDIO_BUSES.map(([k,l])=>'<label class="aur"><div class="row">'+l+'<output></output></div><input type="range" min="0" max="100" step="5" data-bus="'+k+'" aria-label="'+l+' volume"></label>').join('')+
