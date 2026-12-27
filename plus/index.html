@@ -2622,7 +2622,7 @@ function input(dt){
  const lim=Math.max(1,room.c.G-width(p));
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
  if(!move&&ptrT!=null&&!stick.on)target=ptrT; // where the mouse is, the paddle goes: also while the magnet is held
- else if(p.mag&&!p.pulse&&!move)target=p.u/(fp?padLim(p):lim); // no drift after letting go while slowed
+ else if(p.mag&&!p.pulse&&!move)target=p.u/padLim(p); // no drift after letting go while slowed
  p.tu=(stick.on||move||!CTL.pointer()||fp&&!FPV.mouseSteers())?(sm.x=target,sm.v=0,target):smoothTarget(dt);
  const alt=!!(keys.pulse||P1('fire')),ptr=CTL.pointer();
  // Mouse aim: slide the mouse sideways from where you grabbed; the shot leans the same way (wheel fine-tunes)
