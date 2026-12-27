@@ -84,3 +84,9 @@
 - Reads events `h g bl pulse tr boom pg use` and `p.tc`, `p.ult`, `p.inv` to see what the player did. The tactical step exists when `useTac` and `LOADOUT` do.
 - Saved: `localStorage.swarmTutor` {done:[],seen,fp}. All five done calls `UIP.graduate()` (achievement).
 - Wrapped while a lesson runs: `mode change hopper mevHud youMeter events FPV.tip`.
+
+## PHYSICS + FIRST-PERSON VIEW HEIGHT
+- Ships are solid: hull = 2·width(p) wide, 35 deep around PY (`Engine.HD` = 17.5), front corners radius 14, flanks run straight to the goal line. Contact is swept (ball surface against hull, relative to the moving ship).
+- Per ball: `spn` side spin = turn rate in rad/s (max .5, wears off; synced as last value of a snapshot ball), `slot` place in the held formation (0 = middle), `hs`/`ht` seat and time of the last hull hit. Per player: `v0` ship speed with inertia (use it, or set to 0 when you move a ship yourself).
+- `Engine.clear(r,b,bounce)` pushes a ball out of every ship · `Engine.arrive(c,b)` → [x, seconds] where a ball reaches the front of seat 0's ship · `Engine.glide(p,to,max,dt,k)` way a ship makes in dt · `Engine.curve(b,dt)` spin. Ball weight = `BALL_TYPES[k].mass`, else (radius/10)².
+- `cfg.fpHigh` 0..100 (view height). `FPV.REST` resting pitch, `FPV.high` eye height now, `FPV.back` eye distance behind PY, `FPV.cab` how far the cabin tips along. `FPV.turn(dx,dy)`: dy > 0 looks down.

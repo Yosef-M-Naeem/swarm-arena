@@ -21,7 +21,7 @@ function paintField(){
  // Aim guide: a thin dotted beam to the goal it will reach, with the first bounce previewed faintly
  let hero=room.P[0];
  if((hero.mag&&!hero.pulse||MEV.isGun(room,0))&&hero.lives>0){
-  let [x,y]=FPV.was?[hero.u,room.c.PY-1]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
+  let [x,y]=FPV.was?[hero.u,room.c.PY-36]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
   for(let seg=0;seg<2;seg++){
    const [u,v,index]=Engine.rayHit(room.c,x,y,dx,dy);
    const lx=u*room.c.cs[index]+v*room.c.sn[index],valid=room.P[index].lives>0&&Math.abs(lx)<room.c.G;
