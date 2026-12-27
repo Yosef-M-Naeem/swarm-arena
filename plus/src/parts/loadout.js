@@ -223,7 +223,7 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock})=>{
    for(const m of all){m.count=m.n;m.visible=m.n>0;if(m.n){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}}}
 };
 // radar on the dashboard: clouds, mines and walls. px,py = arena to screen, k = scale, R = rect
-LOADOUT.radar=(px,py,k,R)=>{for(const q of room.tb||[]){const X=px(q.x),Y=py(0,q.y);
+LOADOUT.radar=(px,py,k,R)=>{for(const q of room.tb||[]){const X=px(q.x),Y=py(q.y);
  if(q.k==='smoke'){const n=q.r*k;for(let j=-Math.ceil(n);j<n;j+=2){const h=Math.sqrt(Math.max(0,n*n-j*j));R(X-h,Y+j,2*h,1.6,q.s===0?'#aab0c04d':'#8d93a6e6')}}
  else if(q.k==='mine'){R(X-2.5,Y-2.5,5,5,C[q.s]);R(X-1,Y-1,2,2,'#05070c')}
  else if(q.k==='wall')R(X-1.5,Y-1.5,3,3,C[q.s]);else if(q.k==='shell')R(X-1,Y-1,2,2,'#ece7da')}};
@@ -261,21 +261,6 @@ Object.defineProperties(LOADOUT,Object.getOwnPropertyDescriptors({nope:-9,
  net:()=>{const f=LOADOUT.fit;return f.k==='custom'?f:{k:f.k}}}));
 
 setTimeout(()=>{
- // ---------- icons, same 8 x 8 format as ICONS in p4 ----------
- const D={
-  lo_shield:['#8fc3d9',['..####..','.#....#.','#..ww..#','#.w##w.#','#.w##w.#','#......#','........','.kkkkkk.']],
-  lo_twin:['#b9a6ea',['...##...','..####..','.######.','........','...ww...','..wwww..','.wwwwww.','........']],
-  lo_swarm:['#f0b44c',['...#....','..###..#','...w..##','.#.w...#','###.w...','.w...www','..www...','........']],
-  lo_smoke:['#b4b8c4',['...##...','.######.','##w#####','#w######','########','.######.','..#..#..','.#..#...']],
-  lo_freeze:['#9fdcf4',['..####..','.##ww##.','##w##w##','#w#ww#w#','#w#ww#w#','##w##w##','.##ww##.','..####..']],
-  lo_wall:['#d08a5a',['........','###w###.','###w###.','........','.#w###w#','.#w###w#','........','###w###w']],
-  lo_hook:['#d8d2c4',['....##..','....##..','....w...','....w...','#...w...','##..w..#','.##.#.##','..####..']],
-  lo_dash:['#6fd89e',['........','ww..#...','....##..','wwww###.','wwww####','....###.','ww..##..','....#...']],
-  lo_mine:['#e08ab8',['#..##..#','.#....#.','...ww...','#.wkkw.#','#.wkkw.#','...ww...','.#....#.','#..##..#']],
-  lo_curve:['#7cc6d6',['.....#..','.....##.','..######','.###.##.','.##..#..','.##.....','..w.....','..ww....']]};
- for(const k in D)ICONS[k]={col:D[k][0],px:D[k][1],
-  draw(g,cx,cy,s,a=1){s=Math.max(1,Math.round(s));const x0=Math.round(cx-4*s),y0=Math.round(cy-4*s);g.globalAlpha=a;for(let r=0;r<8;r++)for(let c=0;c<8;c++){const ch=this.px[r][c];if(ch!=='.'){g.fillStyle=ch==='#'?this.col:ch==='w'?'#f4f0e6':'#0b0d15';g.fillRect(x0+c*s,y0+r*s,s,s)}}g.globalAlpha=1},
-  url(size=32){return this['u'+size]??=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=size;this.draw(cv.getContext('2d'),size/2,size/2,size/8);return cv.toDataURL()})()}};
  // ---------- sounds: short and dry; your own are louder ----------
  const N=(x,s,k=1)=>({pan:auPanX(x),v:(s===0?1:.45)*k});
  EV_SFX.tac=(x,s,e)=>{const {pan,v}=N(x,s),id=LOADOUT.TACS[e?.[4]]?.id;
@@ -300,22 +285,22 @@ setTimeout(()=>{
 
  // ---------- the ship choice: one panel, used in the lobby before a match and in its own window ----------
  const css=document.createElement('style');css.textContent=`
-#tacBtn{flex-direction:column;gap:3px!important}#tacBtn img{width:24px;height:24px;image-rendering:pixelated}#tacBtn.wait img{opacity:.4}#tacBtn.wait{color:#9a9eb0}#tacBtn[hidden]{display:none}
+#tacBtn{flex-direction:column;gap:3px!important}#tacBtn img{width:24px;height:24px;image-rendering:auto}#tacBtn.wait img{opacity:.4}#tacBtn.wait{color:#9a9eb0}#tacBtn[hidden]{display:none}
 @media(orientation:landscape){#mobile #tacBtn{position:absolute;left:0;bottom:calc(100% - 8px)}}@media(orientation:portrait){#tStick .hint{bottom:172px}}
 #loadDlg{width:min(940px,96vw);padding:16px 18px}#loadDlg h2{margin:0;font-size:16px;letter-spacing:.2em}#loadDlg .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}#loadDlg .top button{min-width:44px;min-height:44px;border:1px solid var(--line2);border-radius:2px;display:grid;place-items:center}
 #loGo{display:block;width:100%;margin-top:12px;min-height:50px;background:var(--acc);color:#16110a;border-radius:2px;font:700 14px Space,monospace;letter-spacing:.14em}
 #lobbyDlg{width:min(980px,97vw)}#lobbyDlg .lSlots{grid-template-columns:repeat(4,1fr);gap:4px}#lobbyDlg .lSlot{min-height:28px;padding-top:3px;padding-bottom:3px;font-size:11px}#lobbyDlg:has(.yoE) .lSlots{display:none}#lobbyDlg .lBtns{position:sticky;bottom:-1px;z-index:2;background:#0c0e17;padding:6px 0}#lobbyDlg .swatches button{min-height:36px;height:36px}
 .yo{display:grid;grid-template-columns:minmax(230px,320px) 1fr;gap:12px 16px;text-align:left}.yoL,.yoR{display:grid;gap:10px;align-content:start;min-width:0}
 .yo canvas{display:block;position:static;inset:auto;z-index:auto;width:100%;height:auto}.yoSt{border-radius:4px;background:radial-gradient(ellipse at 50% 62%,#2b3148,#10131f 72%);overflow:hidden;position:relative}.yoSt b{position:absolute;left:12px;top:9px;font-size:18px;letter-spacing:.14em;text-transform:uppercase}.yoSt span{position:absolute;left:12px;bottom:9px;font-size:12px;color:#c3c0b8}
-.yoFilm{display:grid;grid-template-columns:132px 1fr;gap:10px;align-items:center;font-size:12px;line-height:1.35;color:#c3c0b8;min-height:80px}.yoFilm canvas{border-radius:3px;image-rendering:pixelated}.yoFilm b{display:block;color:var(--ink);letter-spacing:.1em;text-transform:uppercase;font-size:12px;margin-bottom:2px}
+.yoFilm{display:grid;grid-template-columns:132px 1fr;gap:10px;align-items:center;font-size:12px;line-height:1.35;color:#c3c0b8;min-height:80px}.yoFilm canvas{border-radius:3px;image-rendering:auto}.yoFilm b{display:block;color:var(--ink);letter-spacing:.1em;text-transform:uppercase;font-size:12px;margin-bottom:2px}
 .yoShips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.yo button{border:1px solid var(--line2);background:#141724;border-radius:4px;color:var(--ink);transition:background .12s,border-color .12s}.yo button:hover{border-color:#ffffff70}.yo button:focus-visible,.yo input:focus-visible,#loGo:focus-visible,#loadDlg .top button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .yo button[aria-checked=true]{border-color:var(--acc);background:#2a2316;box-shadow:inset 0 0 0 1px var(--acc)}
 .yoShips button{display:grid;justify-items:center;gap:1px;padding:6px 4px 8px;min-height:96px}.yoShips img{width:100%;max-width:132px;aspect-ratio:156/80}.yoShips b{font-size:12px;letter-spacing:.1em;text-transform:uppercase}.yoShips small{font-size:11px;color:#9a9eb0}
 .yoP{display:grid;gap:6px}.yoP>div{display:grid;grid-template-columns:74px 1fr;gap:8px;align-items:center}.yo .lb{font:600 11px Space,monospace;letter-spacing:.08em;color:#9a9eb0}
-.yoC{display:flex;flex-wrap:wrap;gap:6px}.yoC button,.yoC span{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 10px 4px 7px;font-size:12px;letter-spacing:.04em}.yoC span{min-height:36px;padding-left:0}.yoC img{width:24px;height:24px;image-rendering:pixelated}
+.yoC{display:flex;flex-wrap:wrap;gap:6px}.yoC button,.yoC span{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 10px 4px 7px;font-size:12px;letter-spacing:.04em}.yoC span{min-height:36px;padding-left:0}.yoC img{width:24px;height:24px;image-rendering:auto}
 .yoA{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}.yoA label,.yoA div{display:grid;grid-template-columns:74px 1fr 20px;gap:8px;align-items:center;min-height:32px}.yoA output{font:600 12px Space,monospace;text-align:right}.yoA input{width:100%;min-width:0;height:28px;accent-color:var(--acc);margin:0}
 .yoA u{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--v),#ffffff1c 0)}.yoE{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font:600 12px Space,monospace;letter-spacing:.06em}.yoE button{min-height:40px;padding:0 14px;font:inherit}.yoE b{color:var(--acc)}.yoE.no b{color:#f08a7a}
-.loBadge{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.loB{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border:1px solid var(--line2);border-radius:2px;background:#12141f;flex:1 1 130px}.loB img{width:32px;height:32px;image-rendering:pixelated}.loB small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}.loB b{font-size:13px;letter-spacing:.08em}
+.loBadge{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.loB{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border:1px solid var(--line2);border-radius:2px;background:#12141f;flex:1 1 130px}.loB img{width:32px;height:32px;image-rendering:auto}.loB small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}.loB b{font-size:13px;letter-spacing:.08em}
 .loBadge button,.loShip{min-height:48px;padding:0 18px;border:1px solid var(--acc);color:var(--acc);border-radius:2px;font:600 11px Space,monospace;letter-spacing:.12em;text-transform:uppercase}.loBadge button:hover,.loBadge button:focus-visible,.loShip:hover,.loShip:focus-visible{background:var(--acc);color:#16110a;outline:0}.loShip{display:flex;align-items:center;gap:12px;margin:10px 0;padding:2px 14px 2px 6px}.loShip img{height:44px}.puLeg .loPic{width:52px;height:auto;image-rendering:auto}
 @media(max-width:760px){.yo{grid-template-columns:1fr}.yoSt canvas{height:min(150px,24vh);object-fit:cover}.yoShips{grid-template-columns:repeat(4,1fr);gap:5px}.yoShips small{display:none}.yoShips button{min-height:70px}.yoShips b{font-size:10px;letter-spacing:.02em}.yoA{grid-template-columns:1fr}.yoL{grid-template-columns:1fr}.yoP>div{grid-template-columns:1fr;gap:3px}#loGo{position:sticky;bottom:-8px}#lobbyDlg .lSlots{display:none}}
 @media(max-height:560px) and (min-width:700px){#lobbyDlg .lSlots{display:none}.yo{gap:6px 12px;grid-template-columns:210px 1fr}.yoShips button{min-height:60px;padding:2px}.yoShips img{max-width:84px}.yoShips small{display:none}.yoFilm{grid-template-columns:90px 1fr;font-size:11px}#loadDlg{padding:8px 12px}#loadDlg .top{margin-bottom:4px}}`;document.head.appendChild(css);

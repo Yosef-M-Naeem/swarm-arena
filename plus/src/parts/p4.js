@@ -114,32 +114,6 @@ const VFX=(()=>{
  },true);
  return api})();
 
-// ---------- shared pixel icon set (VISUALS). ICONS[kind] = {col, px:[8 rows], draw(g,cx,cy,s,a=1), url(size=32)}
-// '#' = kind colour, 'w' = light, 'k' = dark outline, '.' = empty. Used for floor pick-ups, the inventory under
-// each paddle, and free for the HUD / legend / end screen (see plus/features/EVENTS.md).
-const ICONS=(()=>{const D={
- sh:['#8fc3d9',['.######.','#wwwwww#','#w####w#','#w####w#','#w####w#','.#w##w#.','..#ww#..','...##...']],
- wd:['#f0b44c',['........','.k....k.','kk....kk','wwwwwwww','########','kk....kk','.k....k.','........']],
- sl:['#9aa7e8',['########','.#wwww#.','..#ww#..','...##...','...##...','..#..#..','.#.ww.#.','########']],
- mb:['#7cc6d6',['.##..##.','#ww##ww#','#w####w#','.##..##.','...##...','..#ww#..','..#w##..','...##...']],
- fz:['#cfe8f0',['...#....','.#.#.#..','..###...','#######.','..###...','.#.#.#..','...#....','........']],
- hp:['#6fd89e',['..####..','..#ww#..','###ww###','#wwwwww#','#wwwwww#','###ww###','..#ww#..','..####..']],
- mg:['#e08ab8',['ww....ww','##....##','##....##','##....##','##....##','.##..##.','..####..','........']],
- bn:['#e8b83c',['..####..','.##ww##.','##w#####','###ww###','#####w##','.##ww##.','..####..','........']],
- bomb:['#d85a5a',['.....ww.','....w...','..####..','.##w###.','.#w####.','.######.','.######.','..####..']],
- shield:null,freeze:null,heal:null,wide:null,
- pulse:['#f4f0e6',['..####..','.#....#.','#..##..#','#.#ww#.#','#.#ww#.#','#..##..#','.#....#.','..####..']],
- ult:['#f0c050',['...##...','.#.##.#.','..####..','########','..####..','.#.##.#.','...##...','........']],
- mag:['#e08ab8',['########','##....##','##....##','........','...ww...','..wwww..','...ww...','........']]};
- const al={bm:'bomb',shield:'sh',freeze:'fz',heal:'hp',wide:'wd',stasis:'sl',multi:'mb',magnet:'mg',bounty:'bn'},LIGHT='#f4f0e6',DARK='#0b0d15',I={};
- for(const k in D){const d=D[k]||D[al[k]];I[k]={col:d[0],px:d[1],
-  draw(g,cx,cy,s,a=1){s=Math.max(1,Math.round(s));const x0=Math.round(cx-4*s),y0=Math.round(cy-4*s);g.globalAlpha=a;
-   for(let r=0;r<8;r++)for(let c=0;c<8;c++){const ch=d[1][r][c];if(ch==='.')continue;g.fillStyle=ch==='#'?d[0]:ch==='w'?LIGHT:DARK;g.fillRect(x0+c*s,y0+r*s,s,s)}
-   g.globalAlpha=1},
-  url(size=32){const cv=document.createElement('canvas');cv.width=cv.height=size;const x=cv.getContext('2d');this.draw(x,size/2,size/2,size/8);return cv.toDataURL()}}}
- for(const k in al)if(!I[k])I[k]=I[al[k]];
- return I})();
-function iconDraw(k,g2,x,y,s,a){const i=ICONS[k];if(i)i.draw(g2,x,y,s,a);return !!i}
 let pixSize=2; // size of one art pixel in CSS px (worldOverlay snaps trails to it)
 function retroView(){
  let BOWLZ=room.c.BOWLZ||150;
@@ -1125,16 +1099,10 @@ function worldOverlay(){
     g.globalAlpha=1
    }
 
-   // floor pick-ups: replace RULES' letter with the picture of what it does (same plate, drawn on top)
-   const S=v=>Math.max(P,Math.round(v/P)*P);
-   if(typeof PICKUPS!=='undefined')for(const q of room.pu||[]){if(!PICKUPS[q.k]||!ICONS[q.k])continue;if(q.t<3&&(clock*6|0)%2)continue;
-    const [x,y]=view.project(q.x,q.y,view.height(q.x,q.y)+14+Math.sin(clock*3+q.id)*4),w=S((FPV.was?FPV.px:scale)*26),iw=w-2*P;
-    g.globalAlpha=1;g.fillStyle='#0b0d15';g.fillRect(Math.round(x-w/2)+P,Math.round(y-w/2)+P,iw,iw);ICONS[q.k].draw(g,x,y,Math.max(1,Math.floor(iw/8.5)))}
    // inventory: small icons under each paddle (p.inv, max 3)
-   if(view.ship&&room.ph!=='lobby')for(let i=FPV.was?room.N:0;i<room.N;i++){const p=room.P[i],inv=p?.inv;if(!inv||!inv.length||p.lives<=0||p.disabled)continue;
-    const [sx,sy]=view.ship(i),s=Math.max(2,Math.round(scale*2.2)),cw=s*10;
-    for(let j=0;j<inv.length;j++){const cx=sx+(j-(inv.length-1)/2)*cw,cy=sy+Math.max(26,scale*34);
-     g.globalAlpha=.8;g.fillStyle='#0b0d15';g.fillRect(Math.round(cx-cw/2+1),Math.round(cy-cw/2+1),cw-2,cw-2);iconDraw(inv[j],g,cx,cy,s)}}
+   if(view.ship&&room.ph!=='lobby')for(let i=FPV.was?room.N:0;i<room.N;i++){const p=room.P[i],inv=p?.inv;if(!inv||!inv.length||p.lives<=0||p.disabled||i===0&&playing)continue; /* your own items are on the buttons */
+    const [sx,sy]=view.ship(i),z=Math.max(13,scale*17),cw=z+5,cy=sy+Math.max(24,scale*34);
+    for(let j=0;j<inv.length;j++){const cx=sx+(j-(inv.length-1)/2)*(cw+3);g.globalAlpha=.85;g.fillStyle='#0b0e18';rrect(cx-cw/2,cy-cw/2,cw,cw,5);g.fill();g.globalAlpha=1;iconDraw(inv[j],g,cx,cy,z/8.4)}}
    g.globalAlpha=1;
-   for(let b of room.balls)if(b.bomb){let [x,y]=view.project(b.x,b.y,view.height(b.x,b.y)+42);text(Math.ceil(b.bomb),x,y,18,'#f0a0a0','Turbo')}
+   for(let b of room.balls)if(b.bomb){let [x,y]=view.project(b.x,b.y,view.height(b.x,b.y)+42);ptext(Math.ceil(b.bomb),x,y,1.9,'#ffb4a6')}
 }
