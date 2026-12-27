@@ -68,7 +68,7 @@ const TUTOR=(()=>{
   {name:'MINI MATCH',txt:'First to 3 goals',ic:'trophy',seats:4,steps:()=>[
    {id:'match',n:3,free:1,say:()=>L.shop?'NEXT ROUND · SCORE '+(3-L.got)+' MORE':L.got?'SCORE '+(3-L.got)+' MORE':'SHOOT 3 BALLS INTO ANY OTHER GOAL',on(){L.turn=0},
     tick(dt){const r=room;if(r.ph!=='play')return;L.mt=(L.mt||0)+dt;r.waves=[1];L.wait-=dt;if(r.balls.length<2&&L.wait<=0){L.wait=1.6;const s=L.turn++%r.N,[x,y]=Engine.toW(r.c,s,(Math.random()-.5)*(s?1.1:.7)*r.c.G,r.c.PY),a=Math.atan2(y,x),v=r.c.base(1)*.8;
-      r.balls.push({id:r.nid++,x:Math.cos(a)*25,y:Math.sin(a)*25,z:r.c.BOWLZ,vz:90,vx:Math.cos(a)*v,vy:Math.sin(a)*v,hot:0,last:-1,prev:-1,cap:-1,t:0,bk:0,age:0});r.aim={seats:[s],ang:a};r.ev.push(['wave',0,1,+a.toFixed(3)])}
+      r.balls.push(mkBall({id:r.nid++,x:Math.cos(a)*25,y:Math.sin(a)*25,z:r.c.BOWLZ,vz:90,vx:Math.cos(a)*v,vy:Math.sin(a)*v,hot:0,last:-1,prev:-1,cap:-1,t:0,bk:0,age:0}));r.aim={seats:[s],ang:a};r.ev.push(['wave',0,1,+a.toFixed(3)])}
      for(const b of r.balls){b.age=(b.age||0)+dt;if(b.age>16){r.balls=r.balls.filter(q=>q!==b);break}
       if(L.mt>35&&b.last===0&&b.bolt>.2&&!b.seek){let g=null,bd=1e9;for(let i=1;i<r.N;i++){const [x,y]=Engine.toW(r.c,i,(r.P[i].u>0?-1:1)*r.c.G*.5,r.c.A),n=Math.abs(Math.atan2(b.vy,b.vx)-Math.atan2(y-b.y,x-b.x));if(n<bd){bd=n;g=[x,y]}}[b.tx,b.ty]=g;b.seek=1.5}}}, // it takes long: your shots find the goal
     ev(e){const r=room;if(e[0]==='g'&&e[3]!==0&&e[5]===0){got();if(L.got===1&&!L.shop)L.shop=.9}},goals:1}]}];

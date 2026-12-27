@@ -41,10 +41,10 @@ let squashFx=.6;
 function frame(now){
  syncFields();
  let rdt=Math.min(.1,(now-last)/1000);last=now;
- const run=!paused&&!panel.open&&!$('draft').open,guest=Net.role==='client'&&playing;
+ const run=!paused&&(!panel.open||Net.role==='host')&&!$('draft').open,guest=Net.role==='client'&&playing;
  if(guest){if(run)input(rdt);else room.P[0].fire=false;netClientTick(rdt);UIP.ev();events()}
  else if(run){
-  if(playing)input(rdt);
+  if(playing&&!panel.open)input(rdt);
   acc+=rdt;
   while(acc>=Engine.DT){Engine.step(room);acc-=Engine.DT;clock+=Engine.DT;
    for(let b of room.balls)if(!b.z){
@@ -57,7 +57,7 @@ function frame(now){
   if(playing&&room.ph==='over'){
    UIP.over();
    $('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';$('go').firstElementChild.textContent='PLAY AGAIN';
-   netHostTick(0);if(Net.role==='host')netPushSnap();room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
+   netHostTick(0);if(Net.role==='host'){netPushSnap();for(const t of [120,350,800])setTimeout(()=>{if(Net.role==='host'&&!playing&&Net.mine.s)netSet({s:Net.mine.s})},t)}room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
   if(!playing&&(room.ph==='over'||room.ph==='lobby'))Engine.startGame(room); // attract mode keeps the bots playing behind the menu
  }
  netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);TUTOR.tick(run?rdt:0);
@@ -127,7 +127,7 @@ function frame(now){
  }
 // The browser stops animation frames in a hidden tab, which used to freeze everyone when the host switched tabs. A worker clock keeps the host going.
 function loop(t){requestAnimationFrame(loop);frame(t)}
-try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=()=>{if(document.hidden&&playing&&Net.role)frame(performance.now())}}catch{}
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));w.onmessage=()=>{if(playing&&Net.role&&(document.hidden||performance.now()-last>250))frame(performance.now())}}catch{}
 // music volume slider in the settings panel (audio.js owns musicVolume)
 function syncMusic(){if(typeof musicVolume!=='function'){$('musicRow').hidden=true;return}const v=Math.round(musicVolume()*100);$('musVol').value=v;$('musOut').value=v?v+'%':'off'}
 $('musVol').oninput=e=>{musicVolume(e.target.value/100);syncMusic()};$('tune').addEventListener('click',syncMusic);syncMusic();

@@ -88,7 +88,7 @@ function cxNear(r,x,y,s,max=40){let best=null,bd=max;for(const b of r.balls){if(
 function cxHot(r,b,p,s){if(!b)return;b.hot=3;b.xd=Math.max(b.xd||0,p.m.dmg||0);cxFx(r,s,'crit',b.x,b.y)}
 function cxSplit(r,b,s){if(!b||r.balls.length>60||MEV.full(r))return;const a=.32,c=Math.cos(a),n=Math.sin(a),{vx,vy}=b;
  b.vx=vx*c-vy*n;b.vy=vx*n+vy*c;
- r.balls.push({id:r.nid++,x:b.x,y:b.y,z:0,vz:0,vx:vx*c+vy*n,vy:-vx*n+vy*c,hot:b.hot||0,xd:b.xd||0,last:b.last,prev:b.prev,cap:-1,surge:.4,trail:[]});
+ r.balls.push(mkBall({id:r.nid++,x:b.x,y:b.y,vx:vx*c+vy*n,vy:-vx*n+vy*c,hot:b.hot||0,xd:b.xd||0,last:b.last,prev:b.prev,surge:.4}));
  cxFx(r,s,'split',b.x,b.y)}
 // ---------- engine wrapper: react to the step's events on the host / solo ----------
 const cxStep0=Engine.step;
