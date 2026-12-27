@@ -21,7 +21,7 @@ const SOC=(()=>{
  const iconSVG=i=>{const [n,c,rows]=EMO[i];let r='';rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch!=='.')r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+(ch==='1'?c:'#1a1420')+'"/>'}));
   return '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" style="stroke:none">'+r+'</svg>'};
  const opt={lock:false,spec:true};
- let shown=[],toasts=[],lastEmo=0,lastChat=0,seq=0,hostN=0,emoLog=[],chatLog=[],seenEm=-1,seenCh=-1,lastSocKey='',lastSoc=null,specIds=new Set(),
+ let stepI=-1,stepT=0;let shown=[],toasts=[],lastEmo=0,lastChat=0,seq=0,hostN=0,emoLog=[],chatLog=[],seenEm=-1,seenCh=-1,lastSocKey='',lastSoc=null,specIds=new Set(),
   reserve={},kicked=new Set(),toks={},stale=new Set(),cd=null,forceArm=0,lastPg=0,pgT=0,rtt=null,lost=0,botEmoT=0,barOpen=false,barT=0,migrating=false;
  let tok='';try{tok=sessionStorage.swarmTok||(sessionStorage.swarmTok=Math.random().toString(36).slice(2,10))}catch{tok=Math.random().toString(36).slice(2,10)}
  const now=()=>performance.now(),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,7 +31,7 @@ const SOC=(()=>{
 #socFx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #emoBar{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);display:flex;gap:4px;z-index:6;padding:4px;background:#0d0f18cc;border:1px solid var(--line2);border-radius:2px}
 #emoBar button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:2px;position:relative}
-#emoBar button:hover,#emoBar button:focus-visible{border-color:var(--ink);outline:0}#emoBar svg{width:26px;height:26px}
+#emoBar button:hover,#emoBar button:focus-visible{border-color:var(--ink);outline:0}#emoBar button.sel{border-color:var(--acc);background:#2a2316;transform:translateY(-4px)}#emoBar svg{width:26px;height:26px}
 #emoBar kbd{position:absolute;left:1px;top:1px;min-width:0;padding:1px 2px;font-size:8px;border:0;background:none;color:var(--mute)}
 #emoBar.touch{left:auto;right:12px;bottom:110px;transform:none;flex-direction:row;flex-wrap:wrap;width:200px}#emoBar.touch.lefty{right:auto;left:12px}
 .socRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -309,5 +309,7 @@ const SOC=(()=>{
   syncBar();
   if(Net.role==='client'&&now()-(tick.pg||0)>2000){tick.pg=now();lastPg=Math.round(now()%1e6);pgT=now();netSet({pg:lastPg})}}
  setInterval(()=>{if(Net.role==='client'&&!playing&&now()-(tick.pg||0)>2000){tick.pg=now();lastPg=Math.round(now()%1e6);pgT=now();netSet({pg:lastPg,tok})}if(Net.role==='client'&&Net.mine.tok!==tok)netSet({tok});syncBar()},500);
- return {emote,say,tick,hostGate,toggleBar(){barOpen=!barOpen;barT=now();syncBar()},ev(e){botEv(e)},qr,relink,derive,get rtt(){return rtt},opt,PHRASES,EMO,specIds}
+ return {icon:iconSVG,emote,say,tick,hostGate,toggleBar(){barOpen=!barOpen;barT=now();syncBar()},
+  // one button is enough: every press steps to the next emote, let it rest and it is sent (1-8 and clicks still work)
+  stepEmote(){if(!playing||Net.spec)return;const n=bar.children.length;stepI=barOpen&&stepI>=0?(stepI+1)%n:0;barOpen=true;barT=now();syncBar();[...bar.children].forEach((b,i)=>b.classList.toggle('sel',i===stepI));clearTimeout(stepT);stepT=setTimeout(()=>{const i=stepI;stepI=-1;[...bar.children].forEach(b=>b.classList.remove('sel'));if(barOpen&&i>=0){barOpen=false;syncBar();emote(i)}},1100)},ev(e){botEv(e)},qr,relink,derive,get rtt(){return rtt},opt,PHRASES,EMO,specIds}
 })();

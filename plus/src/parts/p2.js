@@ -1,4 +1,4 @@
- return '<button class="tier'+t+'" style="--tone:'+tone+';--mist:'+tone+'40;--rar:'+tc+'" onclick="pick('+j+')"><small><b>'+(j+1)+'</b>'+type+'</small><svg aria-hidden="true" viewBox="0 0 160 110"><circle cx="80" cy="55" r="51" opacity=".3" stroke-dasharray="2 7"/>'+symbols[cat]+'</svg><strong>'+n+'</strong><span>'+txt+'</span><i>'+'★'.repeat(t+1)+' '+tn+'</i></button>'
+ return '<button class="tier'+t+'" style="--tone:'+tone+';--mist:'+tone+'40;--rar:'+tc+'" onclick="pick('+j+')"><small>'+CTL.glyph('k:Digit'+(j+1)+'|')+'<span class="ty">'+type+'</span></small><svg aria-hidden="true" viewBox="0 0 160 110"><circle cx="80" cy="55" r="51" opacity=".3" stroke-dasharray="2 7"/>'+symbols[cat]+'</svg><strong>'+n+'</strong><span>'+txt+'</span><i>'+'★'.repeat(t+1)+' '+tn+'</i></button>'
 }
 function draft(){
  const p=room.P[0];offers=offerFor(p,room.lv);

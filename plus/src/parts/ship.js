@@ -33,7 +33,7 @@ const SHIP=(()=>{
  function html(){return '<div class="shipEd"><div class="shipTop"><canvas id="shView" width="420" height="190" role="img" aria-label="Preview of your ship"></canvas>'+
   '<div class="shipRow" id="shTools"></div></div>'+
   '<canvas id="shGrid" width="'+L*24+'" height="'+(D*24+18)+'" tabindex="0" role="application" aria-label="Ship grid, 23 long and 7 wide. Arrow keys move, space paints, Page up and Page down change the layer."></canvas>'+
-  '<div class="shipRow" id="shMore"></div><small>Drag to paint, right-click to erase. The dim line is the full paddle width: it is always there, so the hit area stays the same for every design. Friends see your ship online.</small></div>'}
+  '<div class="shipRow" id="shMore"></div><small>Mouse: drag to paint, right-click to erase. The dim line is the full paddle width: it is always there, so the hit area stays the same for every design. Friends see your ship online.</small></div>'}
  function tools(){const c=PCOL();$('shTools').innerHTML=btn('p2','<i style="background:'+c+'"></i>Your colour',paint===2)+btn('p4','<i style="background:'+hue(4)+'"></i>Light colour',paint===4)+btn('p1','<i style="background:#ecebe6"></i>White',paint===1)+btn('p3','<i style="background:'+GREY+'"></i>Grey',paint===3)+btn('p0','Erase',paint===0)+'<span class="sp"></span><span id="shCnt" aria-live="polite"></span>';
   $('shMore').innerHTML=[0,1,2,3].map(i=>btn('l'+i,'Layer '+(i+1),layer===i)).join('')+btn('mir','Mirror',mirror)+btn('undo','Undo',null,undo.length?'':' disabled')+btn('clear','Clear')+btn('rot','Turn preview')+
    '<span class="sp"></span>'+Object.keys(START).map(k=>btn('t:'+k,k)).join('')+btn('use',VFX.opt.paddle==='custom'?'In use ✓':'Use this ship').replace('<button','<button class="use"')}
@@ -43,7 +43,7 @@ const SHIP=(()=>{
    if(!v&&b){q.globalAlpha=.28;q.fillStyle=hue(b);q.fillRect(X+5,Y+5,13,13);q.globalAlpha=1}
    if(!v&&layer===0&&z===3){q.fillStyle=shade(c,.35);q.fillRect(X,Y+9,23,5)}
    if(v){const h=hue(v);q.fillStyle=h;q.fillRect(X,Y,23,23);q.fillStyle=shade(h,.7);q.fillRect(X,Y+18,23,5)}}
-  if(kb){q.strokeStyle='#fff';q.lineWidth=2;q.strokeRect(cur[0]*24+1,cur[1]*24+19,21,21)}
+  if(kb)for(const [k,w] of [['#05060b',6],['#f0b44c',3]]){q.strokeStyle=k;q.lineWidth=w;q.strokeRect(cur[0]*24+1,cur[1]*24+19,21,21)}
   const n=cnt(a),e=$('shCnt');if(e){e.textContent=n+' / '+MAX+' BLOCKS';e.className=full>performance.now()||n>=MAX?'full':''}}
  function drawView(){const cv=$('shView');if(!cv)return;const q=cv.getContext('2d'),c=PCOL(),s=11;q.fillStyle='#0b0d15';q.fillRect(0,0,cv.width,cv.height);
   const R=(x,z)=>rot===0?[x,z]:rot===1?[z,L-1-x]:rot===2?[L-1-x,D-1-z]:[D-1-z,x],W2=rot%2?D:L,Z2=rot%2?L:D,l=[];
@@ -63,7 +63,7 @@ const SHIP=(()=>{
   g2.oncontextmenu=e=>e.preventDefault();
   g2.onpointerdown=e=>{e.preventDefault();e.stopPropagation();kb=false;down=true;last=null;val=e.button===2?0:paint;push();try{g2.setPointerCapture(e.pointerId)}catch{}go(e)};
   g2.onpointermove=e=>{if(down)go(e)};g2.onpointerup=g2.onpointercancel=()=>{if(down){down=false;tools();redraw()}};
-  g2.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d)cur=[Math.max(0,Math.min(L-1,cur[0]+d[0])),Math.max(0,Math.min(D-1,cur[1]+d[1]))];else if(e.key===' '){push();put(cur[0],cur[1],a[at(cur[0],layer,cur[1])]===paint?0:paint)}else if(e.key==='PageUp')layer=Math.min(H-1,layer+1);else if(e.key==='PageDown')layer=Math.max(0,layer-1);else return;e.preventDefault();e.stopPropagation();kb=true;tools();redraw()};
+  g2.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d)cur=[Math.max(0,Math.min(L-1,cur[0]+d[0])),Math.max(0,Math.min(D-1,cur[1]+d[1]))];else if(e.key===' '){push();put(cur[0],cur[1],a[at(cur[0],layer,cur[1])]===paint?0:paint)}else if(e.key==='Paint'||e.key==='Wipe'){if(a[at(cur[0],layer,cur[1])]!==(e.key==='Wipe'?0:paint)){push();put(cur[0],cur[1],e.key==='Wipe'?0:paint)}}else if(e.key==='Enter'){}else if(e.key==='PageUp')layer=Math.min(H-1,layer+1);else if(e.key==='PageDown')layer=Math.max(0,layer-1);else return;e.preventDefault();e.stopPropagation();kb=true;tools();redraw()};
   document.querySelector('.shipEd').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;e.stopPropagation();const k=b.dataset.s;
    if(k[0]==='p'&&k.length===2)paint=+k[1];else if(k[0]==='l')layer=+k[1];else if(k==='mir')mirror=!mirror;else if(k==='rot')rot=(rot+1)%4;
    else if(k==='undo'){if(undo.length){a=undo.pop();save()}}else if(k==='clear'){push();a=new Uint8Array(N);save()}
