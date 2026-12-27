@@ -69,8 +69,9 @@ const BALL_TYPES={
 const BT_KEYS=Object.keys(BALL_TYPES),LV_BY=Object.fromEntries(BOT_LEVELS.map(l=>[l.id,l]));
 // Every ball has the same fields from birth: the browser can then run the ball code at full speed. New per-ball fields go in here (0 / -1 / null = not set).
 const BALL0={x:.5,y:.5,z:.5,vx:.5,vy:.5,vz:.5,hot:.5,bolt:.5,surge:.5,seek:.5,cz:.5,spn:.5,bomb:.5,xd:.5,tx:.5,ty:.5,zt:.5,ht:.5,hcd:.5,wcd:.5};
-for(const k in BALL0)BALL0[k]=0;Object.assign(BALL0,{id:0,last:-1,prev:-1,cap:-1,pcap:-1,hs:-1,slot:0,t:0,bk:0,zs:0,bd:0,by:-1,web:0,ev:0,dead:false,trail:null});
+for(const k in BALL0)BALL0[k]=0;Object.assign(BALL0,{id:0,last:-1,prev:-1,cap:-1,pcap:-1,hs:-1,slot:0,t:'x',bk:0,zs:0,bd:0,by:-1,web:0,ev:0,dead:false,trail:[]});BALL0.t=0;BALL0.trail=null;
 const mkBall=o=>Object.assign({...BALL0},o);
+{const q=mkBall({});for(const k in q){const v=q[k];q[k]=1;q[k]=v}} // tells the browser that every field changes later
 const PICKUPS={
  sh:{name:'Shield',g:'S',col:'#8fc3d9'},wd:{name:'Wide',g:'W',col:'#f0b44c'},sl:{name:'Stasis',g:'T',col:'#9aa7e8'},mb:{name:'Multiball',g:'M',col:'#7cc6d6'},
  fz:{name:'Freeze',g:'F',col:'#cfe8f0'},hp:{name:'Heal',g:'H',col:'#6fd89e'},mg:{name:'Magnet+',g:'C',col:'#e08ab8'},bn:{name:'Bounty',g:'$',col:'#e8b83c'},bm:{name:'Bomb',g:'B',col:'#e07050'}};
@@ -241,6 +242,9 @@ const Engine = (() => {
 
   // mode: 'shot' = aimed power shot (pulse pressed while magnet held), 'minor' = magnet released without pulse, 'radial' = pulse on its own
   function shoot(r, s, mode) {
+    const q = trigger(r, s, mode); for (const b of r.balls) fling(r, b, s, q); return q;
+  }
+  function trigger(r, s, mode) {
     const c = r.c, p = r.P[s], radial = mode === 'radial', q = Math.min(1, p.ch / (radial ? pulseCharge(p) : charge(p)));
     const f = mode === 'shot' ? Math.max(.45, q) : mode === 'minor' ? 0 : Math.max(.35, q); // a quick tap still gives a real pulse
     p.mag = false; p.pulse = false; p.held = 0; p.ch = 0;
@@ -248,22 +252,22 @@ const Engine = (() => {
     if (radial) p.pc = cdv; else p.cd = cdv;
     const range = radial ? pulseRange(p) : reach(p), theta = p.aim * 1.48;
     const [ox, oy] = toW(c, s, p.u, c.PY), [adx, ady] = toW(c, s, Math.sin(theta), -Math.cos(theta)), hit = rayHit(c, ox, oy, adx, ady);
-    for (const b of r.balls) {
-      if (b.z > 0) continue;
-      const [lx, ly] = toL(c, s, b.x, b.y);
-      const dd = Math.hypot(lx - p.u, ly - c.PY); if (dd > range) continue;
-      const fall = radial ? Math.max(.15, 1 - dd / range) : 1;
-      let dx, dy;
-      if (radial) { dx = lx - p.u + p.vu * .035; dy = ly - (c.A + 30); } else { dx = Math.sin(theta); dy = -Math.cos(theta); }
-      const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
-      const sp = (mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * (radial ? .9 + .65 * fall : 1.55) + 760 * f * fall * (radial ? cfg.pulsePow : cfg.power)) * (1 + p.m.shot + (radial ? .1 : .15)))) * (b.t === 'gi' ? .6 : b.t === 'hv' ? .85 : 1);
-      const [wx, wy] = toW(c, s, dx, dy);
-      b.vx = wx * sp; b.vy = wy * sp; touch(b, s); b.cap = -1; b.bk = b.spn = 0;
-      if (mode === 'minor') { b.surge = .35; }
-      else { b.bolt = .29; b.trail = []; if (f > .85) { b.hot = 3; b.xd = p.m.dmg; } if (!radial && p.m.seek) { b.seek = 1.5; b.tx = hit[0]; b.ty = hit[1]; } }
-    }
     r.ev.push([mode === 'minor' ? 'mp' : 'bl', Math.round(ox), Math.round(oy), s, f, radial ? 'r' : 0]);
     if (radial) r.ev.push(['pulse', Math.round(ox), Math.round(oy), s, Math.round(range), f]);
+    return { mode, radial, f, range, theta, hx: hit[0], hy: hit[1], u: p.u, vu: p.vu };
+  }
+  function fling(r, b, s, q) {
+      if (b.z > 0) return;
+      const c = r.c, p = r.P[s], { mode, radial, f, range, theta } = q, cs = c.cs[s], sn = c.sn[s], lx = b.x * cs + b.y * sn, ly = -b.x * sn + b.y * cs;
+      const dd = Math.hypot(lx - q.u, ly - c.PY); if (dd > range) return;
+      const fall = radial ? Math.max(.15, 1 - dd / range) : 1;
+      let dx, dy;
+      if (radial) { dx = lx - q.u + q.vu * .035; dy = ly - (c.A + 30); } else { dx = Math.sin(theta); dy = -Math.cos(theta); }
+      const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+      const sp = (mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * (radial ? .9 + .65 * fall : 1.55) + 760 * f * fall * (radial ? cfg.pulsePow : cfg.power)) * (1 + p.m.shot + (radial ? .1 : .15)))) * (b.t === 'gi' ? .6 : b.t === 'hv' ? .85 : 1);
+      b.vx = (dx * cs - dy * sn) * sp; b.vy = (dx * sn + dy * cs) * sp; touch(b, s); b.cap = -1; b.bk = b.spn = 0;
+      if (mode === 'minor') { b.surge = .35; }
+      else { b.bolt = .29; b.trail = []; if (f > .85) { b.hot = 3; b.xd = p.m.dmg; } if (!radial && p.m.seek) { b.seek = 1.5; b.tx = q.hx; b.ty = q.hy; } }
   }
 
   function pickTarget(r, s) {
@@ -422,10 +426,10 @@ const Engine = (() => {
       if (p.lives <= 0) { p.mag = false; p.fire = false;
         if (play && r.mode === 'survival' && !r.seats[s] && !p.disabled) { p.rs = (p.rs > 0 ? p.rs : 8.001) - dt; if (p.rs <= 0) { p.rs = 0; p.lives = 3; p.cb = 0; const [x, y] = toW(c, s, 0, c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), s]); } }
         continue; }
-      if (!r.seats[s]) botThink(r, s);
+      const st = r.seats[s], far = st?.remote && !st.away; if (!st || st.away) botThink(r, s);
       p.reload=Math.max(0,p.reload-dt);const lim = Math.max(1, G - width(p) - 10), tg = Math.max(-1, Math.min(1, p.tu)) * lim;
-      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
-      const m = MEV.move(r, s, glide(p, tg, mx, dt, r.seats[s]?.remote ? 90 : 32), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt; if (!m || Math.abs(p.u) >= lim) p.v0 = p.vu;
+      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (far ? 1.3 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
+      const m = MEV.move(r, s, far ? Math.max(-mx * dt, Math.min(mx * dt, tg - p.u)) : glide(p, tg, mx, dt, 32), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt; if (!m || Math.abs(p.u) >= lim) p.v0 = p.vu;
       if (!play) { p.mag = p.pulse = p.fire = p.ultQ = false; p.ch = 0; continue; }
       if (p.ultQ) { p.ultQ = false; if (p.ult >= 1 && !MEV.isGun(r, s)) ultimate(r, s); }
       if (p.shd > 0) p.shd = Math.max(0, p.shd - dt);
@@ -519,35 +523,50 @@ const Engine = (() => {
       if(b.surge>0)b.surge-=dt;
       if (b.hot > 0) b.hot -= dt;
       if (b.cz > 0) b.cz -= dt;
-      if (b.seek > 0) { b.seek -= dt; const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx); const want = Math.atan2(b.ty - b.y, b.tx - b.x), da = ((want - ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; }
+      if (b.seek > 0) home(b, dt);
       const was = b.cap; b.cap = -1;
       magnets(r, b, br, bsb, ty, was);
-      if (b.cap < 0) flight(r, b, br, bsb);
+      if (b.cap < 0) {
+        if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a); [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca]; }
+        flight(r, b, br, bsb);
+      }
       b.x += b.vx * dt; b.y += b.vy * dt;
       // pick-ups: a ball you touched last claims what it rolls over
       if (b.last >= 0) for (const q of r.pu) if (!q.dead && Math.hypot(b.x - q.x, b.y - q.y) < 22 + br) { if (grab(r, q, b, add)) q.dead = true; }
       sides(r, b, br, ty);
+  }
+  const home = (b, dt) => { b.seek -= dt; const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx); const want = Math.atan2(b.ty - b.y, b.tx - b.x), da = ((want - ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; };
+  // a magnet pulls: false = out of reach. u, vu = where the ship is (guests pass the past)
+  function pull(r, s, b, u, vu, was, br, ty, dt) {
+    const c = r.c, p = r.P[s], PY = c.PY;
+        const cs = c.cs[s], sn = c.sn[s], lx = b.x * cs + b.y * sn, ly = -b.x * sn + b.y * cs;
+        if (Math.hypot(lx - u, ly - PY) >= reach(p)) return false;
+        let vx = b.vx * cs + b.vy * sn, vy = -b.vx * sn + b.vy * cs;
+        if (was !== s) { let o = 0; for (const q of r.balls) if (q !== b && q.id !== b.id && q.cap === s) o |= 1 << q.slot; b.slot = 0; while (b.slot < 7 && o >> b.slot & 1) b.slot++; b.spn = 0; }
+        const hx=u+SLOT[b.slot][0], hy=PY-HD-br-8.5+SLOT[b.slot][1];
+        const grip=1-Math.exp(-dt*132*(ty.grip||1));
+        vx+=((hx-lx)*24+vu*.85-vx)*grip; vy+=((hy-ly)*24-vy)*grip; b.bolt=0; b.seek=0;
+        b.vx = vx * cs - vy * sn; b.vy = vx * sn + vy * cs; b.cap = s; return true;
+  }
+  // the shield bubble: 0 = not touching, 1 = inside, 2 = thrown back
+  function bubble(r, s, b, u, br, bsb) {
+    const c = r.c, R0 = shieldR(r.P[s]), cs = c.cs[s], sn = c.sn[s], dx = b.x * cs + b.y * sn - u, dy = -b.x * sn + b.y * cs - c.PY, d = Math.hypot(dx, dy) || 1; if (d >= R0 + br) return 0;
+        let nx = dx / d, ny = dy / d; if (ny > -.3) { const n2 = Math.hypot(nx, .5) || 1; nx /= n2; ny = -.5 / n2; }
+        let vx = b.vx * cs + b.vy * sn, vy = -b.vx * sn + b.vy * cs; const vn = vx * nx + vy * ny; b.cap = -1; if (vn >= 60) return 1;
+        const sp = Math.min(1300, Math.max(bsb * 1.35, Math.hypot(vx, vy) * 1.08)); vx -= 2 * Math.min(vn, 0) * nx; vy -= 2 * Math.min(vn, 0) * ny; vx += nx * sp * .4; vy += ny * sp * .4; const n = Math.hypot(vx, vy) || 1; vx = vx / n * sp; vy = vy / n * sp; b.vx = vx * cs - vy * sn; b.vy = vx * sn + vy * cs; b.surge = .5; b.bk = 0; return 2;
   }
   // magnets and ultimate shields
   function magnets(r, b, br, bsb, ty, was) {
       const c = r.c, N = r.N, PY = c.PY, dt = DT;
       if (!ty.nomag) for (let s = 0; s < N; s++) { // magnets
         const p = r.P[s]; if (r.fuse || !p.mag || p.pulse || p.lives <= 0) continue;
-        const cs = c.cs[s], sn = c.sn[s], lx = b.x * cs + b.y * sn, ly = -b.x * sn + b.y * cs;
-        if (Math.hypot(lx - p.u, ly - PY) >= reach(p)) continue;
-        let vx = b.vx * cs + b.vy * sn, vy = -b.vx * sn + b.vy * cs;
-        if (was !== s) { let u = 0; for (const q of r.balls) if (q !== b && q.cap === s) u |= 1 << q.slot; b.slot = 0; while (b.slot < 7 && u >> b.slot & 1) b.slot++; b.spn = 0; }
-        const hx=p.u+SLOT[b.slot][0], hy=PY-HD-br-8.5+SLOT[b.slot][1];
-        const grip=1-Math.exp(-dt*132*(ty.grip||1));
-        vx+=((hx-lx)*24+p.vu*.85-vx)*grip; vy+=((hy-ly)*24-vy)*grip; b.bolt=0; b.seek=0;
-        b.vx = vx * cs - vy * sn; b.vy = vx * sn + vy * cs; if (b.pcap !== s && b.last >= 0 && b.last !== s) { p.st.saves++; ultGain(p, .03); } b.pcap = s; b.cap = s; touch(b,s); break;
+        if (!pull(r, s, b, p.u, p.vu, was, br, ty, dt)) continue;
+        if (b.pcap !== s && b.last >= 0 && b.last !== s) { p.st.saves++; ultGain(p, .03); } b.pcap = s; touch(b,s); break;
       }
       // Ultimate shield: a reverse magnet, every ball that reaches the bubble rebounds into the arena
       for (let s = 0; s < N; s++) { const p = r.P[s]; if (!(p.shd > 0) || p.lives <= 0 || b.cap === s) continue;
-        const R0 = shieldR(p), [lx, ly] = toL(c, s, b.x, b.y), dx = lx - p.u, dy = ly - PY, d = Math.hypot(dx, dy) || 1; if (d >= R0 + br) continue;
-        let nx = dx / d, ny = dy / d; if (ny > -.3) { const n2 = Math.hypot(nx, .5) || 1; nx /= n2; ny = -.5 / n2; }
-        let [vx, vy] = toL(c, s, b.vx, b.vy); const vn = vx * nx + vy * ny; b.cap = -1;
-        if (vn < 60) { const sp = Math.min(1300, Math.max(bsb * 1.35, Math.hypot(vx, vy) * 1.08)); vx -= 2 * Math.min(vn, 0) * nx; vy -= 2 * Math.min(vn, 0) * ny; vx += nx * sp * .4; vy += ny * sp * .4; const n = Math.hypot(vx, vy) || 1; [b.vx, b.vy] = toW(c, s, vx / n * sp, vy / n * sp); b.surge = .5; b.bk = 0; if (b.last !== s && b.last >= 0) p.st.saves++;
+        const k = bubble(r, s, b, p.u, br, bsb); if (!k) continue;
+        if (k === 2) { if (b.last !== s && b.last >= 0) p.st.saves++;
           if (!(r.gt - (p.shE || -9) < .06)) { p.shE = r.gt; r.ev.push(['shb', Math.round(b.x), Math.round(b.y), s]); } }
         touch(b, s); b.seek = 0; break; }
   }
@@ -555,7 +574,6 @@ const Engine = (() => {
   function flight(r, b, br, bsb) {
       const c = r.c, N = r.N, A = c.A, dt = DT;
       {
-        if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a); [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca]; }
         const sp = Math.hypot(b.vx, b.vy) || 1, hi = bsb * 1.25; let ns = sp;
         if (b.spn) curve(b, dt);
         if(sp===1 && !b.vx && !b.vy)b.vx=bsb; if (sp > hi && !(b.bolt>0) && !(b.surge>0)) ns = sp - (sp - hi) * 0.7 * dt; else if (sp < bsb * 0.9) ns = sp + (bsb - sp) * 2 * dt;
@@ -579,23 +597,48 @@ const Engine = (() => {
         }
       }
   }
+  // ---- solid things, on H = the ball seen from one side (x along the goal line, y toward it). 0 = no contact, 1 = touching, 2 = bounced ----
+  const H = { x: .5, y: .5, vx: .5, vy: .5 };
+  const speedUp = b => { const q = kf(Math.hypot(H.vx, H.vy)); H.vx *= q; H.vy *= q; b.surge = .7; b.bk = (b.bk || 0) + 1; };
+  // rounded corner: an arc of radius RF, tangent to both sides; this seat handles the half next to it
+  function corner(c, b, br) {
+    if (!(H.y > c.A - c.RF && Math.abs(H.x) > c.G)) return 0;
+    const sg = Math.sign(H.x) || 1, dx = H.x - sg * c.G, dy = H.y - (c.A - c.RF), dist = Math.hypot(dx, dy), phi = Math.atan2(dx * sg, dy);
+    if (!(phi > 0 && phi <= Math.PI / c.N + 1e-6 && dist > c.RF - br)) return 0;
+    const nx = -dx / dist, ny = -dy / dist, vn = H.vx * nx + H.vy * ny, push = dist - (c.RF - br);
+    H.x += nx * push; H.y += ny * push; if (vn >= 0) return 1;
+    H.vx -= 2 * vn * nx; H.vy -= 2 * vn * ny; if (b.spn) { H.vx -= ny * b.spn * 80; H.vy += nx * b.spn * 80; b.spn *= .4; } speedUp(b); return 2;
+  }
+  // the goal of a side that is out is a wall
+  function plank(c, b, br) { H.y = c.A - br; if (!(H.vy > 0)) return false; H.vy = -H.vy; if (b.spn) { H.vx += b.spn * 80; b.spn *= .4; } speedUp(b); return true; }
+  // the ship itself, at u and moving with vu
+  function hull(c, b, s, u, vu, rico, w, br, dt, gt) {
+    const rx = H.x - u, ry = H.y - c.PY; if (!(ry > -HD - br - 12 && Math.abs(rx) < w + br + 20)) return 0;
+    const mx = (H.vx - vu) * dt, my = H.vy * dt, t = b.cap === s ? (gap(w, rx, ry, br) < 0 ? 1 : -1) : sweep(w, rx - mx, ry - my, mx, my, br); if (t < 0) return 0;
+    // surface touches surface: stop there, then rebound off the real contact normal
+    let cx = rx - mx * (1 - t), cy = ry - my * (1 - t); const g = Math.min(0, gap(w, cx, cy, br)), nx = hn[0], ny = hn[1]; cx -= nx * g; cy -= ny * g;
+    const vn = (H.vx - vu) * nx + H.vy * ny;
+    if (vn >= 0) { const g2 = gap(w, rx, ry, br); if (g2 < 0) { H.x -= hn[0] * g2; H.y -= hn[1] * g2; } return 1; }
+    H.x = u + cx; H.y = c.PY + cy;
+    if (b.cap === s) { H.vx -= vn * nx; H.vy -= vn * ny; return 1; } // a held ball slides round the hull
+    if (b.hs === s && gt - b.ht < .2) { H.vx -= 2 * vn * nx; H.vy = -Math.abs(H.vy - 2 * vn * ny); const n = Math.hypot(H.vx, H.vy); if (n > 1700) { H.vx *= 1700 / n; H.vy *= 1700 / n; } return 1; } // still brushing the same ship (or pinned between it and something): only a push, no second hit
+    const ns = Math.min(Math.hypot(H.vx, H.vy) * (1.06 + rico) + 10 + Math.max(0, vu * nx) * .4, 1550), slip = H.vx - vu, sq = (b.spn || 0) * 90;
+    H.vx -= 2 * vn * nx; H.vy -= 2 * vn * ny; H.vx -= ((cx / w) * 160 + vu * .25 + sq) * ny; // where you hit it steers, a moving ship drags it along, spin kicks
+    b.spn = Math.max(-.5, Math.min(.5, (b.spn || 0) * .35 - slip * ny * .0004));
+    const n = Math.hypot(H.vx, H.vy) || 1; const lo = -.35 - .5 * (1 + ny); // never flatter than this: a save goes back into the arena, off the flank even more so
+    let dx = H.vx / n, dy = H.vy / n; if (dy > lo) { dy = lo; dx = ((ny > -.7 ? nx : dx) < 0 ? -1 : 1) * Math.sqrt(1 - lo * lo); }
+    H.vx = dx * ns; H.vy = dy * ns; const out = (H.vx - vu) * nx + H.vy * ny; if (out < 40) { H.vx += (40 - out) * nx; H.vy += (40 - out) * ny; } // always leaves the hull
+    return 2;
+  }
   // walls, corners, goals and ships
   function sides(r, b, br, ty) {
       const c = r.c, N = r.N, A = c.A, G = c.G, PY = c.PY, dt = DT;
       for (let s = 0; s < N && !b.dead; s++) {
         if (-b.x * c.sn[s] + b.y * c.cs[s] + br + 14 < Math.min(A - c.RF, PY - HD)) continue; // nowhere near this side
         const p = r.P[s], alive = p.lives > 0;
-        const cs = c.cs[s], sn = c.sn[s]; let lx = b.x * cs + b.y * sn, ly = -b.x * sn + b.y * cs, lvx = b.vx * cs + b.vy * sn, lvy = -b.vx * sn + b.vy * cs, ch = false;
-        if(ly>A-c.RF && Math.abs(lx)>G){
-          // rounded corner: an arc of radius RF, tangent to both sides; this seat handles the half next to it
-          const sg=Math.sign(lx)||1, dx=lx-sg*G, dy=ly-(A-c.RF), dist=Math.hypot(dx,dy), phi=Math.atan2(dx*sg,dy);
-          if(phi>0 && phi<=Math.PI/N+1e-6 && dist>c.RF-br){
-            const nx=-dx/dist,ny=-dy/dist,vn=lvx*nx+lvy*ny,push=dist-(c.RF-br);
-            lx+=nx*push;ly+=ny*push;
-            if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;if(b.spn){lvx-=ny*b.spn*80;lvy+=nx*b.spn*80;b.spn*=.4}const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
-            ch=true;
-          }
-        }
+        const cs = c.cs[s], sn = c.sn[s]; let ch = false; H.x = b.x * cs + b.y * sn; H.y = -b.x * sn + b.y * cs; H.vx = b.vx * cs + b.vy * sn; H.vy = -b.vx * sn + b.vy * cs;
+        const k = corner(c, b, br); if (k) { ch = true; if (k === 2) r.ev.push(['wall',b.x,b.y,s,1]); }
+        const lx = H.x, ly = H.y;
         if (ly + br > A) {
           if (alive && Math.abs(lx) < G) {
             if (ly >= A) {
@@ -625,41 +668,52 @@ const Engine = (() => {
               if (p.lives <= 0) { if (p.m.phoenix) { p.m.phoenix = 0; p.lives = 2; r.ev.push(['phoenix', wx, wy, s]); } else { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
               b.dead = true; break;
             }
-          } else { ly = A - br; if (lvy > 0){ lvy = -lvy; if(b.spn){lvx+=b.spn*80;b.spn*=.4} const q=kf(Math.hypot(lvx,lvy)); lvx*=q; lvy*=q; b.surge=.7; b.bk=(b.bk||0)+1; r.ev.push(['wall',b.x,b.y,s,0]);} ch = true; }
+          } else { if (plank(c, b, br)) r.ev.push(['wall',b.x,b.y,s,0]); ch = true; }
         }
-        const w = width(p), rx = lx - p.u, ry = ly - PY; let hit = false;
-        if (alive && ry > -HD - br - 12 && Math.abs(rx) < w + br + 20) {
-          const mx = (lvx - p.vu) * dt, my = lvy * dt, t = b.cap === s ? (gap(w, rx, ry, br) < 0 ? 1 : -1) : sweep(w, rx - mx, ry - my, mx, my, br);
-          if (t >= 0) { // surface touches surface: stop there, then rebound off the real contact normal
-            let cx = rx - mx * (1 - t), cy = ry - my * (1 - t); const g = Math.min(0, gap(w, cx, cy, br)), nx = hn[0], ny = hn[1]; cx -= nx * g; cy -= ny * g;
-            const vn = (lvx - p.vu) * nx + lvy * ny; ch = true;
-            if (vn < 0) {
-              lx = p.u + cx; ly = PY + cy;
-              if (b.cap === s) { lvx -= vn * nx; lvy -= vn * ny; } // a held ball slides round the hull
-              else if (b.hs === s && r.gt - b.ht < .2) { lvx -= 2 * vn * nx; lvy = -Math.abs(lvy - 2 * vn * ny); const n = Math.hypot(lvx, lvy); if (n > 1700) { lvx *= 1700 / n; lvy *= 1700 / n; } } // still brushing the same ship (or pinned between it and something): only a push, no second hit
-              else {
-                hit = true; const ns = Math.min(Math.hypot(lvx, lvy) * (1.06 + p.m.rico) + 10 + Math.max(0, p.vu * nx) * .4, 1550), slip = lvx - p.vu, sq = (b.spn || 0) * 90;
-                lvx -= 2 * vn * nx; lvy -= 2 * vn * ny; lvx -= ((cx / w) * 160 + p.vu * .25 + sq) * ny; // where you hit it steers, a moving ship drags it along, spin kicks
-                b.spn = Math.max(-.5, Math.min(.5, (b.spn || 0) * .35 - slip * ny * .0004));
-                const n = Math.hypot(lvx, lvy) || 1; const lo = -.35 - .5 * (1 + ny); // never flatter than this: a save goes back into the arena, off the flank even more so
-                let dx = lvx / n, dy = lvy / n; if (dy > lo) { dy = lo; dx = ((ny > -.7 ? nx : dx) < 0 ? -1 : 1) * Math.sqrt(1 - lo * lo); }
-                lvx = dx * ns; lvy = dy * ns; const out = (lvx - p.vu) * nx + lvy * ny; if (out < 40) { lvx += (40 - out) * nx; lvy += (40 - out) * ny; } // always leaves the hull
-              }
-            } else { const g2 = gap(w, rx, ry, br); if (g2 < 0) { lx -= hn[0] * g2; ly -= hn[1] * g2; } }
-          }
-        }
+        const k2 = alive ? hull(c, b, s, p.u, p.vu, p.m.rico, width(p), br, dt, r.gt) : 0, hit = k2 === 2; if (k2) ch = true;
         if (hit) {
           b.ht = r.gt; b.hs = s;
           const sv = b.last >= 0 && b.last !== s && b.pcap !== s; if (sv) { p.st.saves++; ultGain(p, .03); } else ultGain(p, .012); b.pcap = -1;
           touch(b,s); b.bk = 0; const mu0 = mult(p); p.cb++; p.st.h++; p.st.hits++; p.st.cb = Math.max(p.st.cb, p.cb); p.score += mu0;
-          const [wx, wy] = toW(c, s, lx, ly); r.ev.push(['h', Math.round(wx), Math.round(wy), s]);
+          const [wx, wy] = toW(c, s, H.x, H.y); r.ev.push(['h', Math.round(wx), Math.round(wy), s]);
           if (mult(p) > mu0) r.ev.push(['cb', Math.round(wx), Math.round(wy), s, mult(p)]);
           if (b.t === 'au') { trick(r, s, 6, 100, wx, wy); b.t = 0; }
           else if (b.t === 'md') { if (r.mode === 'king') p.score += 100; else p.lives = Math.min(c.LIVES, p.lives + 1); r.ev.push(['pg', Math.round(wx), Math.round(wy), s, PU_KEYS.indexOf('hp')]); b.t = 0; }
-          else if (b.t === 'sp') { [b.x, b.y] = toW(c, s, lx, ly); [b.vx, b.vy] = toW(c, s, lvx, lvy); ch = false; split(r, b, add); }
+          else if (b.t === 'sp') { [b.x, b.y] = toW(c, s, H.x, H.y); [b.vx, b.vy] = toW(c, s, H.vx, H.vy); ch = false; split(r, b, add); }
         }
-        if (ch) { b.x = lx * cs - ly * sn; b.y = lx * sn + ly * cs; b.vx = lvx * cs - lvy * sn; b.vy = lvx * sn + lvy * cs; }
+        if (ch) { b.x = H.x * cs - H.y * sn; b.y = H.x * sn + H.y * cs; b.vx = H.vx * cs - H.vy * sn; b.vy = H.vx * sn + H.vy * cs; }
       }
+  }
+  // ---- online guests: the same physics for one ball between two snapshots. me = {u, vu, mag, t}: my ship at that moment (null when watching). No goals, no points. ----
+  function air(r, v) { bs = v; hzA = r.mode === 'practice' || twist(r, 'storm') ? (twist(r, 'storm') ? 1.4 : 1) : Math.max(0, Math.min(1, (r.gt - 50) / 15));
+    if (hzA > 0) for (const h of r.hz) { h.px = h.o ? Math.cos(h.a + h.w * r.gt) * h.o : h.x; h.py = h.o ? Math.sin(h.a + h.w * r.gt) * h.o : h.y; } }
+  function fly(r, b, me, dt) {
+    const c = r.c, N = r.N, ty = BT(b), br = ty.r || c.BR, bsb = bs * (ty.spd || 1);
+    if (b.z > 0) { b.vz -= (b.t === 'mr' ? 520 : 1500) * dt; b.z += b.vz * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.z <= 0) b.z = b.vz = 0; return; }
+    if (b.web) return;
+    if (b.cap > 0) { b.x += b.vx * dt; b.y += b.vy * dt; return; } // in a rival's magnet
+    if (b.bolt > 0) b.bolt -= dt; if (b.surge > 0) b.surge -= dt; if (b.hot > 0) b.hot -= dt; if (b.cz > 0) b.cz -= dt; if (b.bomb > 0) b.bomb = Math.max(.01, b.bomb - dt); if (b.seek > 0) home(b, dt);
+    const was = b.cap; b.cap = -1; const p0 = r.P[0];
+    if (me && p0.lives > 0) {
+      if (me.mag === 1 && !ty.nomag && !r.fuse && pull(r, 0, b, me.u, me.vu, was, br, ty, dt)) touch(b, 0);
+      else if (p0.shd > 0) { const k = bubble(r, 0, b, me.u, br, bsb); if (k) { touch(b, 0); b.seek = 0; if (k === 2) r.ev.push(['shb', Math.round(b.x), Math.round(b.y), 0]); } }
+    }
+    if (b.cap < 0) {
+      if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a), vx = b.vx; b.vx = vx * ca - b.vy * sa; b.vy = vx * sa + b.vy * ca; }
+      flight(r, b, br, bsb);
+    }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    for (let s = 0; s < N; s++) {
+      const cs = c.cs[s], sn = c.sn[s]; if (-b.x * sn + b.y * cs + br + 14 < Math.min(c.A - c.RF, c.PY - HD)) continue;
+      const p = r.P[s], alive = p.lives > 0, own = me && s === 0; let ch = 0;
+      H.x = b.x * cs + b.y * sn; H.y = -b.x * sn + b.y * cs; H.vx = b.vx * cs + b.vy * sn; H.vy = -b.vx * sn + b.vy * cs;
+      const k = corner(c, b, br); if (k) { ch = 1; if (k === 2) r.ev.push(['wall', b.x, b.y, s, 1]); }
+      if (H.y + br > c.A) { if (alive && Math.abs(H.x) < c.G) { if (H.y >= c.A + 6) { b.x -= b.vx * dt; b.y -= b.vy * dt; return; } } // in the goal: wait there for the host's word
+        else { ch = 1; if (plank(c, b, br)) r.ev.push(['wall', b.x, b.y, s, 0]); } }
+      if (alive) { const h = hull(c, b, s, own ? me.u : p.u, own ? me.vu : p.vu || 0, p.m.rico, width(p), br, dt, me ? me.t : r.gt);
+        if (h) { ch = 1; if (h === 2) { b.hs = s; b.ht = me ? me.t : r.gt; touch(b, s); b.bk = 0; if (own) { const [x, y] = toW(c, s, H.x, H.y); r.ev.push(['h', Math.round(x), Math.round(y), 0]); } } } }
+      if (ch) { b.x = H.x * cs - H.y * sn; b.y = H.x * sn + H.y * cs; b.vx = H.vx * cs - H.vy * sn; b.vy = H.vx * sn + H.vy * cs; }
+    }
   }
   // ---- balls against balls ----
   function pairs(r) {
@@ -722,7 +776,7 @@ const Engine = (() => {
     if (r.ph !== 'play') MEV.reset(r);
   }
   function startGameR(r) { if (RULES.cur().mode === 'daily' && r.seats.some(Boolean)) { const m = Math.random; Math.random = mulberry(RULES.daily().seed ^ 0x5eed); try { startGame(r); } finally { Math.random = m; } } else startGame(r); }
-  return {DT,mkRoom,startGame:startGameR,step,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain,clear,curve,arrive,glide,HD};
+  return {DT,mkRoom,startGame:startGameR,step,air,fly,trigger,fling,bs:()=>bs,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain,clear,curve,arrive,glide,HD};
 })();
 
 // ================= RULES presentation: ball looks (p4 hook), floor overlay, popups, menu, online helpers =================
