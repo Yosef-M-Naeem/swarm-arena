@@ -28,7 +28,7 @@ const MEV=(()=>{
  const xpOf=r=>r.P.reduce((a,p)=>a+p.st.hits+p.st.saves*2+p.st.gf*3,0);
  const free=r=>r.balls.reduce((a,b)=>a+(b.web?0:1),0),count=(r,t)=>r.balls.reduce((a,b)=>a+(b.t===t?1:0),0);
  const nextSeat=(r)=>{const al=alive(r);if(!al.length)return 0;r.me.rs=((r.me.rs??Math.floor(Math.random()*al.length))+1+Math.floor(Math.random()*2))%al.length;return al[r.me.rs]};
- function put(r,o){r.balls.push(Object.assign({id:r.nid++,x:0,y:0,z:0,vz:0,vx:0,vy:0,hot:0,last:-1,prev:-1,cap:-1,t:0,bk:0,ev:1},o))}
+ function put(r,o){r.balls.push(mkBall({id:r.nid++,ev:1,...o}))}
  // a ball from the bowl (or the volcano's mouth) toward a living player
  function lob(r,t,z,vz,k=1){const c=r.c,s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy,gx),sp=c.base(r.lv)*.85*k;put(r,{x:Math.cos(a)*20,y:Math.sin(a)*20,z,vz,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t})}
  // the round's own waves keep coming during an event; this only fills in once they are used up
