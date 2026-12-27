@@ -11,17 +11,21 @@ const COCKPIT=(()=>{
   return {u,w:wide,h:54,side:narrow?68:108,css:u/d,lift:mr&&W/2+wide*u/d/2>mr.left-4?Math.round(H-mr.top+6):5,btn:mr?H-mr.top:0}}
  const fovOf=()=>{const b=cfg.fpFov||74;return W/H<1?Math.min(92,b+16):b};
 
- // ---------- box builder: shaded boxes with vertex colours, darker towards the bottom, one shared pixel-grain texture ----------
+ // ---------- box builder: shaded boxes with bevelled edges and vertex colours, darker towards the bottom, one shared fine-grain texture ----------
  function builder(gz=1){
   const P=[],K=[],U=[],m=new THREE.Matrix4(),v=new THREE.Vector3(),n=new THREE.Vector3(),c=new THREE.Color(),q=new THREE.Quaternion(),a=new THREE.Vector3(),b2=new THREE.Vector3(),o={};
   // face: normal, 4 corners (counter-clockwise from outside), axes for the grain
   const F=[[[1,0,0],[[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]],2,1],[[-1,0,0],[[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]],2,1],[[0,1,0],[[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]],0,2],[[0,-1,0],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]],0,2],[[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],0,1],[[0,0,-1],[[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]],0,1]];
   o.m=m;o.reset=()=>(m.identity(),o);
   // box: centre, size, colour, k = brightness (1 = plain), g = how much darker the lower edge gets
-  o.b=(x,y,z,w,h,dp,col,k=1,g=.25)=>{c.set(col);const s=[w/2,h/2,dp/2];
-   for(const [no,co,ax,ay] of F){n.set(...no).transformDirection(m);const L=(.76+.24*n.y+.1*n.z-.05*n.x)*k;
-    for(const i of [0,1,2,0,2,3]){const e=co[i];v.set(x+e[0]*s[0],y+e[1]*s[1],z+e[2]*s[2]).applyMatrix4(m);P.push(v.x,v.y,v.z);const f=L*(no[1]?1:1-g*(e[1]<0?1:0));K.push(c.r*f,c.g*f,c.b*f);
-     const pv=[x+e[0]*s[0],y+e[1]*s[1],z+e[2]*s[2]];U.push(pv[ax]*(ax===2?gz:1)/16,pv[ay]*(ay===2?gz:1)/16)}}return o};
+  o.b=(x,y,z,w,h,dp,col,k=1,g=.25)=>{c.set(col);const s=[w/2,h/2,dp/2],e=Math.min(.32,.16*Math.min(w,h,dp)),bev=e>.03?e:0;
+   const lit=(N,y1)=>{n.set(...N).normalize().transformDirection(m);return (.76+.24*n.y+.1*n.z-.05*n.x)*k*(N[1]>.9?1:1-g*(y1<0?1:0))};
+   const vert=(q,f,ax,ay)=>{v.set(...q).applyMatrix4(m);P.push(v.x,v.y,v.z);K.push(c.r*f,c.g*f,c.b*f);U.push(q[ax]*(ax===2?gz:1)/16,q[ay]*(ay===2?gz:1)/16)};
+   // corner (signs co) of the face on axis a: the other two axes are pulled in by the bevel
+   const at=(co,a)=>[0,1,2].map(i=>[x,y,z][i]+co[i]*(s[i]-(i===a?0:bev)));
+   for(const [no,co,ax,ay] of F){const a=no.findIndex(t=>t);for(const i of [0,1,2,0,2,3])vert(at(co[i],a),lit(no,co[i][1]),ax,ay)}
+   if(bev)for(let a=0;a<3;a++)for(let b=a+1;b<3;b++){const r=3-a-b;for(const i of [-1,1])for(const j of [-1,1]){const A=[0,0,0],B=[0,0,0],N=[0,0,0];A[a]=B[a]=N[a]=i;A[b]=B[b]=N[b]=j;A[r]=-1;B[r]=1;const L=lit(N,N[1])*1.12,q=[at(A,a),at(B,a),at(B,b),at(A,b)],o_=i*j*(b-a===1?1:-1)<0?[0,1,2,0,2,3]:[0,2,1,0,3,2];for(const t of o_)vert(q[t],L,a===0?1:0,2)}}
+   return o};
   // beam from p to r, tw wide and th high
   o.beam=(p,r,tw,th,col,k)=>{const M=m.clone();a.set(...p);b2.set(...r);const len=a.distanceTo(b2),mid=a.clone().lerp(b2,.5);v.copy(b2).sub(a).normalize();q.setFromUnitVectors(new THREE.Vector3(0,1,0),v);m.multiply(new THREE.Matrix4().compose(mid,q,new THREE.Vector3(1,1,1)));o.b(0,0,0,tw,len,th,col,k,.1);m.copy(M);return o};
   o.geo=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));return g};
@@ -31,43 +35,45 @@ const COCKPIT=(()=>{
  function sunlit(m,o){m.extensions={derivatives:true};m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,o);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vC;').replace('#include <begin_vertex>','#include <begin_vertex>\nvC=position;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-   varying vec3 vC;uniform vec3 uSun,uSunC;uniform vec4 uGlass;
+   varying vec3 vC;uniform vec3 uSun,uSunC;float cSp=0.;uniform vec4 uGlass;
    float win(float v,float a,float b,float s){return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v));}`).replace('#include <color_fragment>',`#include <color_fragment>
    {vec3 n=normalize(cross(dFdx(vC),dFdy(vC)));if(dot(n,vC)>0.)n=-n;vec3 L=uSun;float s=.7,sx=L.x<0.?-1.:1.;
     vec2 a=(vC+L*((uGlass.y-vC.y)/L.y)).xz;float mid=(uGlass.z+uGlass.w)*.5; // where the ray meets the roof
     float roof=win(a.x,-uGlass.x+.6,uGlass.x-.6,s)*win(a.y,uGlass.z+4.8,uGlass.w-.8,s)*(1.-win(a.x,-.45,.45,.3))*(1.-win(a.y,mid-.9,mid+.1,.3));
-    vec3 b=vC+L*((sx*${CW}.-vC.x)/L.x);float side=win(b.y,${SILL}.+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
+    vec3 b=vC+L*((sx*${CW}.-vC.x)/L.x);float side=win(b.y,${SILL.toFixed(2)}+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
     float up=max(roof,side),k=up*max(dot(n,L),0.);
-    diffuseColor.rgb*=.8+uSunC*(1.5*k);diffuseColor.rgb+=uSunC*k*.045;}`)};return m}
- function grain(){const n=32,t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d');let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const v=Math.round((.93+.07*r()-(j%16===0||i%32===0?.07:0))*255);x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(i,j,1,1)}
-  const T=new THREE.CanvasTexture(t);T.wrapS=T.wrapT=THREE.RepeatWrapping;T.magFilter=T.minFilter=THREE.NearestFilter;T.generateMipmaps=false;return T}
+    float nv=max(dot(n,-normalize(vC)),0.);diffuseColor.rgb*=.74+uSunC*(1.35*k);diffuseColor.rgb+=uSunC*up*(.02*k+.3*pow(max(dot(reflect(normalize(vC),n),L),0.),22.))+(.35*diffuseColor.rgb+.02)*pow(1.-nv,4.);}`)};return m}
+ function grain(){const n=128,t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d'),I=x.createImageData(n,n);let s=7;const r=()=>(s=s*16807%2147483647)/2147483647,a=new Float32Array(n*n);
+  for(const [c,k] of [[8,.5],[32,.3],[128,.2]]){const q=Array.from({length:c*c},r),z=n/c;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const u=i/z,v=j/z,i0=u|0,j0=v|0,f=u-i0,g=v-j0,G=(A,B)=>q[(B%c)*c+A%c];a[j*n+i]+=k*((G(i0,j0)*(1-f)+G(i0+1,j0)*f)*(1-g)+(G(i0,j0+1)*(1-f)+G(i0+1,j0+1)*f)*g)}}
+  for(let i=0;i<n*n;i++){const v=Math.round((.95+.1*(a[i]-.5))*255);I.data.set([v,v,v,255],i*4)}x.putImageData(I,0,0);
+  const T=new THREE.CanvasTexture(t);T.wrapS=T.wrapT=THREE.RepeatWrapping;T.minFilter=THREE.LinearMipmapLinearFilter;T.magFilter=THREE.LinearFilter;return T}
 
- // make(env): one cockpit per arena view. env: sun (the key light), low (low quality: no light patches), world (arena group), renderer, PC (seat colours), PAL (arena palette), shipFn (voxel design of your ship), fl (floor height)
- function make({world,renderer,PC,PAL,shipFn,fl,sun,low}){
+ // make(env): one cockpit per arena view. env: sun (the key light), low (low quality: no light patches), world (arena group), renderer, PC (seat colours), PAL (arena palette), shipFn (voxel design of your ship), fl (floor height), vox(f) (the ship as a bevelled model), mat() (a new lacquer / metal / glass material for it)
+ function make({world,renderer,PC,PAL,shipFn,fl,sun,low,vox,mat}){
   const gl=renderer.getContext(),me=PC[0].clone(),hex=k=>'#'+k.getHexString(),mix=(a,b,t)=>new THREE.Color(a).lerp(new THREE.Color(b),t);
   const D0='#141722',D1='#232736',D2='#30354a',D3='#434960',IV='#c9c4b4',LEA='#503a2e',LE2='#6a4d3a',BR='#a8864c',T1=hex(me),T2=hex(me.clone().multiplyScalar(.6)),T3=hex(me.clone().multiplyScalar(.36));
   const ship=new THREE.Group();ship.visible=false;world.add(ship);
   const cab=new THREE.Group();ship.add(cab); // sways a little; the hood does not
-  const tex=grain(),sunU={uSun:{value:new THREE.Vector3(-.5,.8,.2)},uSunC:{value:new THREE.Color(1,1,1)},uGlass:{value:new THREE.Vector4(14.5,17,-16,6)}},cabM=(low?m=>m:sunlit)(new THREE.MeshBasicMaterial({vertexColors:true,map:tex}),sunU),hoodM=new THREE.MeshBasicMaterial({vertexColors:true,map:tex});
+  const tex=grain(),sunU={uSun:{value:new THREE.Vector3(-.5,.8,.2)},uSunC:{value:new THREE.Color(1,1,1)},uGlass:{value:new THREE.Vector4(14.5,17,-16,6)}},cabM=(low?m=>m:sunlit)(new THREE.MeshBasicMaterial({vertexColors:true,map:tex}),sunU),hoodM=mat(),neckM=new THREE.MeshBasicMaterial({vertexColors:true,map:tex});
   // The cockpit always wins against the world outside (it is closer than anything), without clearing the depth picture the outline pass needs.
   const near=o=>{o.frustumCulled=false;o.renderOrder=-5; /* first: what the cabin covers is never shaded */o.onBeforeRender=()=>gl.depthRange(0,.01);o.onAfterRender=()=>gl.depthRange(0,1);return o};
   let cabin=null,panel=null,key='',L=null,geo=null;
 
   // ---------- hood: the top view of your own ship design, stretched to the exact catching width ----------
-  const hood=(()=>{const B=builder(),pal={w:'#dcdad2',l:'#b9b9bd',k:'#2c2f3d',p:T1,d:T2,g:'#7d818f',s:hex(mix(T1,'#ffffff',.26)),e:hex(mix(T1,'#ffffff',.2)),c:'#33507a'};
-   const cw=110/23,cz=5,HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
-   for(let x=0;x<23;x++)for(let z=0;z<7;z++){const X=(x-11)*cw,Z=(z-3)*cz,out=z<3&&Math.hypot(Math.max(0,Math.abs(X)-55+HR),Math.max(0,-Z-PT+HR))>HR;if(out)continue;
-    let ch='',top=0;for(let y=0;y<5;y++){const v=shipFn(x-11,y,z);if(v&&pal[v]){ch=v;top=y}}
-    const h=ch?[0,0,1.8,3.6,5][top]:-1.6,col=ch?pal[ch]:T3,sh=(x+z)%2?.95:1;B.b(X,-1.5+h/2,Z,cw,3+h,cz,col,(ch?.88:.8)*sh,.3).b(X,-8,Z,cw,10,cz,z===0||x===0||x===22?T3:D1,.8,.6)}
-   // bumper: one clean line around the front, right on the surface balls touch
-   const rim=(x,z,w,a)=>{B.m.makeTranslation(x,0,z).multiply(new THREE.Matrix4().makeRotationY(a));B.b(0,-.2,.5,w,4.4,1.6,T1,1.15,.35).b(0,-3.2,.3,w,1.2,1.6,D0,1,0)};
-   rim(0,-PT,82.4,0);for(const s of [-1,1]){for(let j=0;j<4;j++){const a=(j+.5)*Math.PI/8;rim(s*(55-HR+Math.sin(a)*HR),-PT+HR-Math.cos(a)*HR,5.9,-s*a)}rim(s*55,PT-HR/2-3.5,2*PT-HR,-s*Math.PI/2)}B.reset();
-   for(const s of [-1,1])B.b(s*53.6,3.4,-1,2.2,3.4,3.4,'#dcdad2',1.05,.3).b(s*53.6,5.6,-1,2.2,1.2,3.4,T1,1.3,.1).b(s*27.5,1.2,-PT+1.2,.9,3.2,3,IV,.95);
-   B.b(0,1.3,-PT+1.2,1.3,3.4,3,IV,1);
-   const m=near(new THREE.Mesh(B.geo(),hoodM));ship.add(m);return m})();
+  // The same bevelled model as seen from outside, only lower, with a rounded bumper right on the surface balls touch.
+  const hood=(()=>{const g=new THREE.Group(),cw=110/23,cz=5,HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
+   const out=(x,z)=>{const X=(x-11)*cw,Z=(z-3)*cz;return z<3&&Math.hypot(Math.max(0,Math.abs(X)-55+HR),Math.max(0,-Z-PT+HR))>HR};
+   const top=vox((x,y,z)=>out(x+11,z)?'':shipFn(x,y,z)||(y===0?'q':''));top.scale.y=.36;top.position.y=-2.6;g.add(top);
+   // bumper: a rounded bar around the front, swept along the outline
+   const path=[],R2=[];path.push([-55,PT,-1,0]);for(let j=0;j<=10;j++){const a=j/10*Math.PI/2;path.push([-55+HR-Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR,-Math.cos(a),-Math.sin(a)])}for(let j=10;j>=0;j--){const a=j/10*Math.PI/2;path.push([55-HR+Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR,Math.cos(a),-Math.sin(a)])}path.push([55,PT,1,0]);
+   for(let j=0;j<=12;j++){const a=j/12*Math.PI*2,q=v=>Math.sign(v)*Math.pow(Math.abs(v),.6);R2.push([-1.5+1.5*q(Math.cos(a)),-.4+2.3*q(Math.sin(a)),Math.cos(a),Math.sin(a)])}
+   const P=[],N=[],Cc=[],Kk=[],I=[],tc=new THREE.Color(T1),n=R2.length;
+   for(const [x,z,nx,nz] of path)for(const [o,y,no,ny] of R2){P.push(x+nx*o,y,z+nz*o);N.push(nx*no,ny,nz*no);Cc.push(tc.r,tc.g,tc.b);Kk.push(0)}
+   for(let i=0;i<path.length-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+n;I.push(a,a+1,b,b,a+1,b+1)}
+   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));bg.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));bg.setAttribute('color',new THREE.Float32BufferAttribute(Cc,3));bg.setAttribute('aK',new THREE.Float32BufferAttribute(Kk,1));bg.setIndex(I);g.add(new THREE.Mesh(bg,hoodM));
+   g.traverse(o=>{if(o.isMesh){near(o);o.receiveShadow=true;o.castShadow=false;if(!o.material.isMeshBasicMaterial)o.material=hoodM}});ship.add(g);return g})();
   // the narrow body between your ship and the cabin (z runs 0 .. 1 from the ship to under your seat)
-  const neck=(()=>{const B=builder(30);B.b(0,-9,.5,38,11,1,D1,.9,.5).b(0,-3.2,.5,38,.8,1,D2,1,0).b(0,-2.4,.5,9,1,1,T2,.95,0);for(const s of [-1,1])B.b(s*18.6,-2.6,.5,1.2,1,1,D3,1,0).b(s*11,-2.4,.5,5,.7,.9,D0,.9,0);const m=near(new THREE.Mesh(B.geo(),hoodM));ship.add(m);return m})();
+  const neck=(()=>{const B=builder(30);B.b(0,-9,.5,38,11,1,D1,.9,.5).b(0,-3.2,.5,38,.8,1,D2,1,0).b(0,-2.4,.5,9,1,1,T2,.95,0);for(const s of [-1,1])B.b(s*18.6,-2.6,.5,1.2,1,1,D3,1,0).b(s*11,-2.4,.5,5,.7,.9,D0,.9,0);const m=near(new THREE.Mesh(B.geo(),neckM));ship.add(m);return m})();
 
   // ---------- small moving parts and lamps: one instanced mesh ----------
   const ND=32,dyn=near(new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),ND)),dm=new THREE.Object3D(),tc=new THREE.Color(),tint=new THREE.Color(),tintH=new THREE.Color(),K0=new THREE.Color(0),KRED=new THREE.Color(.95,.28,.2),KACC=new THREE.Color('#f0b44c'),KIV=new THREE.Color(IV),KGR=new THREE.Color('#5c5f6b'),KD=new THREE.Color('#2a2e3e'),KICE=new THREE.Color(.62,.86,1);
@@ -76,7 +82,7 @@ const COCKPIT=(()=>{
   for(let i=0;i<ND;i++)put(i,0,-999,0,.001,.001,.001,K0);
 
   // lane lights: two rows of small studs on the floor, straight ahead of the paddle ends, so you can judge a ball while it is still far away
-  const NL=7,lane=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:me.clone().lerp(new THREE.Color('#ffffff'),.15).multiplyScalar(.8)}),NL*2);lane.frustumCulled=false;lane.visible=false;world.add(lane);
+  const NL=7,lane=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:me.clone().lerp(new THREE.Color('#ffffff'),.15).multiplyScalar(.8)}),NL*2);lane.frustumCulled=false;lane.visible=false;lane.userData.noMir=1;world.add(lane);
   function lanes(p,c,wd){let i=0;for(const s of [-1,1])for(let j=0;j<NL;j++){const X=p.u+s*wd,Z=c.PY-PT-14-j*24;dm.position.set(X,fl(X,Z)+.6,Z);dm.rotation.set(0,0,0);dm.scale.set(2.6-j*.12,1,8-j*.7);dm.updateMatrix();lane.setMatrixAt(i++,dm.matrix)}lane.instanceMatrix.needsUpdate=true}
 
   // ---------- the screens: one canvas, drawn over the finished picture at full resolution ----------
@@ -188,7 +194,7 @@ const COCKPIT=(()=>{
    sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
    tint.copy(amb).multiplyScalar(dv).lerp(me,mg*.1).lerp(KICE,ice*.4).lerp(KRED,hs*.5);cabM.color.copy(tint);
-   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);hoodM.color.copy(tintH);
+   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(1,1,1).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
    // lamps, lever, needle
    const one=p.lives===1,warn=hs>.02?hs:one?(calm?.7:.55+.3*Math.sin(clk*2.2)):p.lives===2?.3:.08;
    const hw=g.hw,ww=g.ww,yw=g.yw,zw=g.zw,cx=hw+ww/2;let i=0;
@@ -219,9 +225,9 @@ const COCKPIT=(()=>{
    if(dz<=0)return false;const q=cy/Math.max(.1,cz),s=ax/Math.max(.1,cz);if(q>(s<g.rr?g.qr:s<g.pr?g.qs:g.qw)&&s<CW/22)return true;
    const t=H0.hy/dy;if(t<1){const z=dz*t;if(z<H0.hz&&Math.abs(dx*t-H0.hx)<(z>H0.hz-2*PT?H0.wd:19))return true}
    return false}
-  return {update,
+  return {update,group:ship,
    hide(){if(ship.visible){ship.visible=lane.visible=false;A.hides=NONE;lives=0;hit=0}},
    // the screens go on top of the finished picture, at full resolution
    overlay(cam){if(!ship.visible)return;cab.updateWorldMatrix(true,false);ovG.matrix.copy(cab.matrixWorld);ovG.matrixWorldNeedsUpdate=true;const a=renderer.autoClear;renderer.autoClear=false;renderer.render(ov,cam);renderer.autoClear=a},
-   dispose(){world.remove(ship);world.remove(lane);for(const o of [cabin,hood,neck,dyn,lane])if(o){o.geometry.dispose();o.dispose?.()}panel?.geometry.dispose();for(const o of [tex,ptex,cabM,hoodM,dyn.material,lane.material,pM])o.dispose();A.hides=NONE;A.panel=null}}}
+   dispose(){world.remove(ship);world.remove(lane);hood.traverse(o=>o.geometry?.dispose());for(const o of [cabin,neck,dyn,lane])if(o){o.geometry.dispose();o.dispose?.()}panel?.geometry.dispose();for(const o of [tex,ptex,cabM,hoodM,neckM,dyn.material,lane.material,pM])o.dispose();A.hides=NONE;A.panel=null}}}
  return A})();
