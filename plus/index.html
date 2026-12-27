@@ -3984,7 +3984,7 @@ function make(o){
   const P=[],cr=(x,z,y,r,h,tx,tz)=>{const ring=(yy,rr,dx,dz)=>Array.from({length:6},(_,i)=>{const a=(i+.2)/6*tau;return [x+dx+Math.cos(a)*rr,yy,z+dz+Math.sin(a)*rr]}),a=ring(y,r,0,0),b=ring(y+h*.72,r*.92,tx*.72,tz*.72),t=[x+tx*1.05,y+h,z+tz*1.05];
     for(let i=0;i<6;i++){const j=(i+1)%6;P.push(...a[i],...b[i],...b[j],...a[i],...b[j],...a[j],...b[i],...t,...b[j])}};
   if(kind==='pillar'){cr(0,0,0,.78,1,.05,.02);cr(.5,.35,0,.4,.6,.2,.12);cr(-.55,.2,0,.36,.48,-.22,.05);cr(.1,-.6,0,.38,.42,.05,-.2)}
-  else for(let i=0;i<13;i++){const u=i/12-.5,s=Math.sin(i*5.3);cr(u*.94,s*8,-9,.055+.02*Math.abs(s),26+13*Math.abs(Math.sin(i*2.1)),u*.05,s*7)}
+  else for(let i=0;i<13;i++){const u=i/12-.5,s=Math.sin(i*5.3);cr(u*.98,(i%2?13:-13)+s*3,-4,.06+.025*Math.abs(s),32+16*Math.abs(Math.sin(i*2.1)),u*.05,s*5-(i%2?5:-5))}
   const g=new THREE.BufferGeometry(),a=new Float32Array(P);
   g.setAttribute('position',new THREE.BufferAttribute(a,3));return g}
  const iceA=iceGeo('pad');{const a=iceA.attributes.position.array;for(let i=2;i<a.length;i+=3)a[i]*=1.6}
