@@ -1,8 +1,8 @@
 // ===== Cockpit: the inside of your ship in first person. Hood, dashboard with live screens, doors, canopy, seat. Drawn only while FPV is live. =====
 // Everything is in ship space: origin = your eye, -z = into the arena, y = up. It rides (and leans) with the ship and never turns with your head.
-// The hood is the honest part: its front edge is the line where balls hit you and its two end posts stand exactly at the ends of the paddle.
+// The hood is the honest part: it is your ship at its true size (same outline as the engine's hull), so a ball stops exactly where it touches it.
 const COCKPIT=(()=>{
- const HOOD=15,PT=8,ZR=-20,CW=22,SILL=-19; // hood height above the floor, paddle half depth, rear end of the hood, cabin half width, door top
+ const HOOD=15,PT=Engine.HD,CW=22;let SILL=-19; // hood height above the floor, half depth of the ship, cabin half width, door top (lower when you sit higher)
  const NONE=()=>false,A={make,hides:NONE,panel:null,on:()=>FPV.was&&!!A.panel};
  // Screen layout. One "dot" (u) is a whole number of device pixels, so every glyph stays razor sharp when you look ahead.
  function layout(){
@@ -42,15 +42,19 @@ const COCKPIT=(()=>{
   let cabin=null,panel=null,key='',L=null,geo=null;
 
   // ---------- hood: the top view of your own ship design, stretched to the exact catching width ----------
-  const hood=(()=>{const B=builder(38),pal={w:'#dcdad2',l:'#b9b9bd',k:'#2c2f3d',p:T1,d:T2,g:'#7d818f',s:hex(mix(T1,'#ffffff',.26)),e:hex(mix(T1,'#ffffff',.2)),c:'#33507a'};
-   const cw=110/23,cz=.6/7; // z runs 0 (front edge) .. 1 (rear); your design fills the front, where you can see it
-   B.b(0,-1.4,.8,110,3,.4,T3,.95).b(0,.3,.62,104,.5,.03,D3,1).b(0,.3,.8,3,.5,.36,T2,1);for(const s of [-1,1])B.b(s*30,.3,.8,34,.6,.26,D2,1);
-   for(let x=0;x<23;x++)for(let z=0;z<7;z++){let ch='',top=0;for(let y=0;y<5;y++){const v=shipFn(x-11,y,z);if(v&&pal[v]){ch=v;top=y}}
-    const h=ch?Math.min(2,top)*1.1:0,col=ch?pal[ch]:T3,sh=(x+z)%2?.95:1;B.b((x-11)*cw,-1.5+h/2,(z+.5)*cz,cw,3+h,cz,col,(ch?.86:.8)*sh,.35)}
-   B.b(0,.6,.025,110,4.4,.05,T1,1.18,.3).b(0,.5,.06,110,4.3,.02,D0,.8,0); // the contact line
-   for(const s of [-1,1]){B.b(s*54.1,2.6,.035,1.8,4,.07,'#dcdad2',1.05,.3).b(s*54.1,5.1,.035,1.8,1.2,.07,T1,1.3,.1).b(s*27.5,1.1,.03,.9,4,.065,IV,.95)}
-   B.b(0,1.2,.03,1.2,4.2,.065,IV,1);
+  const hood=(()=>{const B=builder(),pal={w:'#dcdad2',l:'#b9b9bd',k:'#2c2f3d',p:T1,d:T2,g:'#7d818f',s:hex(mix(T1,'#ffffff',.26)),e:hex(mix(T1,'#ffffff',.2)),c:'#33507a'};
+   const cw=110/23,cz=5,HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
+   for(let x=0;x<23;x++)for(let z=0;z<7;z++){const X=(x-11)*cw,Z=(z-3)*cz,out=z<3&&Math.hypot(Math.max(0,Math.abs(X)-55+HR),Math.max(0,-Z-PT+HR))>HR;if(out)continue;
+    let ch='',top=0;for(let y=0;y<5;y++){const v=shipFn(x-11,y,z);if(v&&pal[v]){ch=v;top=y}}
+    const h=ch?[0,0,1.8,3.6,5][top]:-1.6,col=ch?pal[ch]:T3,sh=(x+z)%2?.95:1;B.b(X,-1.5+h/2,Z,cw,3+h,cz,col,(ch?.88:.8)*sh,.3).b(X,-8,Z,cw,10,cz,z===0||x===0||x===22?T3:D1,.8,.6)}
+   // bumper: one clean line around the front, right on the surface balls touch
+   const rim=(x,z,w,a)=>{B.m.makeTranslation(x,0,z).multiply(new THREE.Matrix4().makeRotationY(a));B.b(0,-.2,.5,w,4.4,1.6,T1,1.15,.35).b(0,-3.2,.3,w,1.2,1.6,D0,1,0)};
+   rim(0,-PT,82.4,0);for(const s of [-1,1]){for(let j=0;j<4;j++){const a=(j+.5)*Math.PI/8;rim(s*(55-HR+Math.sin(a)*HR),-PT+HR-Math.cos(a)*HR,5.9,-s*a)}rim(s*55,PT-HR/2-3.5,2*PT-HR,-s*Math.PI/2)}B.reset();
+   for(const s of [-1,1])B.b(s*53.6,3.4,-1,2.2,3.4,3.4,'#dcdad2',1.05,.3).b(s*53.6,5.6,-1,2.2,1.2,3.4,T1,1.3,.1).b(s*27.5,1.2,-PT+1.2,.9,3.2,3,IV,.95);
+   B.b(0,1.3,-PT+1.2,1.3,3.4,3,IV,1);
    const m=near(new THREE.Mesh(B.geo(),hoodM));ship.add(m);return m})();
+  // the narrow body between your ship and the cabin (z runs 0 .. 1 from the ship to under your seat)
+  const neck=(()=>{const B=builder(30);B.b(0,-9,.5,38,11,1,D1,.9,.5).b(0,-3.2,.5,38,.8,1,D2,1,0).b(0,-2.4,.5,9,1,1,T2,.95,0);for(const s of [-1,1])B.b(s*18.6,-2.6,.5,1.2,1,1,D3,1,0).b(s*11,-2.4,.5,5,.7,.9,D0,.9,0);const m=near(new THREE.Mesh(B.geo(),hoodM));ship.add(m);return m})();
 
   // ---------- small moving parts and lamps: one instanced mesh ----------
   const ND=32,dyn=near(new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),ND)),dm=new THREE.Object3D(),tc=new THREE.Color(),tint=new THREE.Color(),tintH=new THREE.Color(),K0=new THREE.Color(0),KRED=new THREE.Color(.95,.28,.2),KACC=new THREE.Color('#f0b44c'),KIV=new THREE.Color(IV),KGR=new THREE.Color('#5c5f6b'),KD=new THREE.Color('#2a2e3e'),KICE=new THREE.Color(.62,.86,1);
@@ -69,7 +73,7 @@ const COCKPIT=(()=>{
 
   // Interior, built for this window size and field of view, so the screens sit at the bottom of the view and the canopy frames it.
   function build(){
-   L=layout();const hf=Math.tan(fovOf()*Math.PI/360),asp=W/H,ZD=24,per=2*ZD*hf/(H*d),pw=L.w*L.u*per,ph=L.h*L.u*per,u=L.u*per,sw=L.side*u,rw=pw-2*sw;
+   SILL=-19-34*Math.max(0,-FPV.REST-.17)/.3;L=layout();const hf=Math.tan(fovOf()*Math.PI/360),asp=W/H,ZD=24,per=2*ZD*hf/(H*d),pw=L.w*L.u*per,ph=L.h*L.u*per,u=L.u*per,sw=L.side*u,rw=pw-2*sw;
    const cy=-ZD*hf+L.lift*d*per+ph/2,rest=new THREE.Matrix4().makeRotationX(FPV.REST),top=cy+ph/2,sTop=top-8*u,hw=Math.min(CW-1,pw/2+.7);
    if(cabin){cab.remove(cabin);cabin.geometry.dispose();ovG.remove(panel);panel.geometry.dispose()}
    const B=builder(),R=-FPV.REST,wy=(py,z=ZD)=>py*Math.cos(R)-z*Math.sin(R),wz=(py,z=ZD)=>-py*Math.sin(R)-z*Math.cos(R);
@@ -106,7 +110,7 @@ const COCKPIT=(()=>{
    for(const s of [-1,1]){for(let i=0;i<3;i++)B.b(s*(12+i*3.4),-8,17.3,.7,19,.7,i===1?BR:D3,.9,.3);B.b(s*15.4,8.5,17.2,8,6,.6,D2,1.05).b(s*15.4,8.5,16.9,6.8,4.8,.3,D0,1,0);for(let i=0;i<4;i++)B.b(s*15.4,6.9+i*1.1,16.7,6,.4,.3,D3,1,0);B.b(s*15.4,14,17,3,1,.6,'#e2c58a',1.35,0)}
    B.b(0,-22,10.5,17,28,3.4,LEA,1,.4).b(0,-4.2,10.8,10,7.5,3,LEA,1.05,.3).b(0,-4.2,9.4,6.5,5,.5,LE2,1,.2).b(0,-.3,10.8,10.4,.4,3.2,T2,1,0);
    for(const s of [-1,1])B.b(s*6,-4.2,9.3,2.2,6.8,4.6,LEA,1.1,.3).b(s*9.4,-20,8.6,2.2,22,5.6,LEA,1.05,.4).b(s*7.1,-4.2,9.1,.3,6.8,4.7,T2,1,0);
-   B.b(0,-42,-3,CW*2,1.5,44,D0,1).b(0,-41,-8,14,.4,18,D2,.9);for(const s of [-1,1])B.b(s*6,-34,-19,4.4,.8,5,BR,.85).b(s*6,-37,-21,.8,6,.8,D3,1);
+   B.b(0,SILL-23,-3,CW*2,1.5,44,D0,1).b(0,SILL-22,-8,14,.4,18,D2,.9);for(const s of [-1,1])B.b(s*6,SILL-15,-19,4.4,.8,5,BR,.85).b(s*6,SILL-18,-21,.8,6,.8,D3,1);
    cabin=near(new THREE.Mesh(B.geo(),cabM));cab.add(cabin);
    const pg=new THREE.PlaneGeometry(pw,ph);pg.applyMatrix4(new THREE.Matrix4().makeTranslation(0,cy,-ZD+.02));pg.applyMatrix4(rest);panel=new THREE.Mesh(pg,pM);panel.frustumCulled=false;ovG.add(panel);
    cvs.width=L.w*L.u;cvs.height=L.h*L.u;ptex.dispose();ptex.needsUpdate=true;A.panel={w:L.w*L.css,h:L.h*L.css,lift:L.lift,btn:L.btn};
@@ -158,13 +162,13 @@ const COCKPIT=(()=>{
   let sw=0,hit=0,lives=0,lev=0,mg=0,clk=0,dv=1,ice=0;
   const sunT=new THREE.Color(PAL.sun).lerp(new THREE.Color('#ffffff'),.6),amb=new THREE.Color(PAL.hor||'#808080').lerp(new THREE.Color('#ffffff'),.72);
   function update(dt,day,calm,shk){
-   const p=room.P[0],c=room.c,F=FPV,k2=W+'x'+H+'x'+d+'x'+HUDZ+'x'+cfg.fpFov+'x'+$('mobile').hidden+'x'+$('mobile').offsetTop;if(k2!==key){key=k2;build()}
+   const p=room.P[0],c=room.c,F=FPV,k2=W+'x'+H+'x'+d+'x'+HUDZ+'x'+cfg.fpFov+'x'+FPV.REST.toFixed(3)+'x'+$('mobile').hidden+'x'+$('mobile').offsetTop;if(k2!==key){key=k2;build()}
    clk+=dt;ship.position.set(F.eye[0],F.eye[1],F.eye[2]);ship.rotation.set(0,0,F.roll);
    const v=Math.max(-1,Math.min(1,(p.vu||0)/Math.max(1,cfg.boost))),wd=width(p),g=geo;
    const s=calm||!shk?0:1;lev+=(v*1.4-lev)*Math.min(1,dt*10);sw+=(-v*s-sw)*Math.min(1,dt*5);
-   cab.position.set(sw*.22,s*Math.sin(clk*1.15)*.045,0);cab.rotation.z=s*(sw*.006+Math.sin(clk*.8)*.0012);
+   cab.position.set(sw*.22,s*Math.sin(clk*1.15)*.045,0);cab.rotation.x=F.cab;cab.rotation.z=s*(sw*.006+Math.sin(clk*.8)*.0012);
    // hood: exactly on the paddle line, exactly as wide as the paddle
-   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-(F.back+PT));hood.scale.set(wd/55,1,F.back+PT+ZR);
+   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/55;neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
    if(p.lives<lives)hit=1;lives=p.lives;hit=Math.max(0,hit-dt*.85);
    const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
@@ -191,17 +195,17 @@ const COCKPIT=(()=>{
    for(let j=0;j<6;j++){const t=(clk*.22+j/6)%1,on=one&&!calm&&ww>3?1:0,sc=on*(.35+t*1.3)*(1-t);tc.copy(KGR).multiplyScalar(.55+.5*t);put(i++,-(hw+ww*.88)+Math.sin(t*5+j*2)*.5-t*1.4,yw+.6+t*8,zw-1.5,Math.max(.001,sc),Math.max(.001,sc),Math.max(.001,sc),tc,t*2,t*3)}
    dyn.instanceMatrix.needsUpdate=true;dyn.instanceColor.needsUpdate=true;
    if(last<0||clk-last>1/15){last=clk;screens(p)}
-   lanes(p,c,wd);lane.visible=ship.visible=true;Object.assign(H0,{q:g,wd,hz:F.back+PT,hy:F.high-HOOD,hx:p.u-F.eye[0]});A.hides=hides}
-  const H0={q:null,wd:55,hz:58,hy:38,hx:0};
+   lanes(p,c,wd);lane.visible=ship.visible=true;Object.assign(H0,{q:g,wd,a:F.cab,hz:F.back+PT,hy:F.high-HOOD,hx:p.u-F.eye[0]});A.hides=hides}
+  const H0={q:null,a:0,wd:55,hz:58,hy:38,hx:0};
   // is this floor point (world x, z, height) behind the lower part of the cockpit? used by the 2D layer
-  function hides(X,Y,hh){const e=FPV.eye,dx=X-e[0],dz=e[2]-Y,dy=e[1]-hh,ax=Math.abs(dx),g=H0.q;if(dy<=0)return false;
-   if(dy>ax*(-SILL/CW))if(dz<=0||ax/dz>CW/24)return true;
-   if(dz<=0)return false;const q=dy/dz,s=ax/dz;if(q>(s<g.rr?g.qr:s<g.pr?g.qs:g.qw)&&s<CW/22)return true;
-   const t=H0.hy/dy;if(t<1){const z=dz*t;if(z<H0.hz&&Math.abs(dx*t-H0.hx)<H0.wd)return true}
+  function hides(X,Y,hh){const e=FPV.eye,dx=X-e[0],dz=e[2]-Y,dy=e[1]-hh,ax=Math.abs(dx),g=H0.q,ca=Math.cos(H0.a),sa=-Math.sin(H0.a),cz=dz*ca+dy*sa,cy=dy*ca-dz*sa;if(dy<=0)return false; // cz, cy: the same direction seen from the tipped cabin
+   if(cy>ax*(-SILL/CW))if(cz<=0||ax/cz>CW/24)return true;
+   if(dz<=0)return false;const q=cy/Math.max(.1,cz),s=ax/Math.max(.1,cz);if(q>(s<g.rr?g.qr:s<g.pr?g.qs:g.qw)&&s<CW/22)return true;
+   const t=H0.hy/dy;if(t<1){const z=dz*t;if(z<H0.hz&&Math.abs(dx*t-H0.hx)<(z>H0.hz-2*PT?H0.wd:19))return true}
    return false}
   return {update,
    hide(){if(ship.visible){ship.visible=lane.visible=false;A.hides=NONE;lives=0;hit=0}},
    // the screens go on top of the finished picture, at full resolution
    overlay(cam){if(!ship.visible)return;cab.updateWorldMatrix(true,false);ovG.matrix.copy(cab.matrixWorld);ovG.matrixWorldNeedsUpdate=true;const a=renderer.autoClear;renderer.autoClear=false;renderer.render(ov,cam);renderer.autoClear=a},
-   dispose(){world.remove(ship);world.remove(lane);for(const o of [cabin,hood,dyn,lane])if(o){o.geometry.dispose();o.dispose?.()}panel?.geometry.dispose();for(const o of [tex,ptex,cabM,hoodM,dyn.material,lane.material,pM])o.dispose();A.hides=NONE;A.panel=null}}}
+   dispose(){world.remove(ship);world.remove(lane);for(const o of [cabin,hood,neck,dyn,lane])if(o){o.geometry.dispose();o.dispose?.()}panel?.geometry.dispose();for(const o of [tex,ptex,cabM,hoodM,dyn.material,lane.material,pM])o.dispose();A.hides=NONE;A.panel=null}}}
  return A})();

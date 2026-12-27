@@ -279,12 +279,13 @@ evMax:['Most balls in play during an event',2,20,1,8,'','New balls wait while th
 ultDur:['Ultimate shield time',2,15,.5,10,' s','How long the big shield stays up'],
 draftT:['Shop + card timer (0 = off)',0,60,5,30,' s','Time for the shop and the cards together'],
 angle:['Camera height',32,90,1,35,'°','Low = 3D view, 90 = straight from above'],
+fpHigh:['First person: view height',0,100,5,35,' %','Low = right behind your ship. High = you look down on it from above. Looking up or down in a match moves you around this height'],
 fpFov:['First person: field of view',55,100,1,74,'°','Higher = you see more around you'],
 fpSens:['First person: look speed',.3,3,.05,1,'×','How fast your head turns with the mouse or stick'],
 pix:['Pixel size',1,6,1,1,' px','Bigger = more retro']};
 const TUNE=[['Rounds and waves','How many balls come, and when',['rounds','ballR','waveMax','wave','rate']],['Balls','How balls move',['speed','kick','bowlH']],['Paddle','How your ship moves',['move','boost']],
 ['Magnet and shot','Hold the magnet to catch balls, then fire them where you aim',['magRad','magCool','hold','power','cool']],['Pulse','A push without the magnet: throws every ball near you away, no aiming',['pulseRad','pulsePow','pulseHold','pulseCool']],
-['Map events','Volcano, hurricane, black hole and the others',['evRate','evDur','evMax']],['Ultimate and shop','',['ultDur','draftT']],['Picture','Only changes how it looks for you',['angle','fpFov','fpSens','pix']]];
+['Map events','Volcano, hurricane, black hole and the others',['evRate','evDur','evMax']],['Ultimate and shop','',['ultDur','draftT']],['Picture','Only changes how it looks for you',['angle','fpHigh','fpFov','fpSens','pix']]];
 let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}');if(localStorage.swarmTune!=='4'){saved={};localStorage.swarmTune='4'}}catch{} // new defaults replace the old saved values once
 function change(k,v){let a=defs[k];$(k).value=v;cfg[k]=+$(k).value;$(k+'Out').value=cfg[k]+a[5];try{localStorage.swarmRetro2=JSON.stringify(cfg)}catch{}}
 $('sliders').innerHTML=TUNE.map(([t,d,L],i)=>'<details class="tune"'+(i?'':' open')+'><summary>'+t+(d?'<small>'+d+'</small>':'')+'</summary>'+L.map(k=>{const [name,min,max,step,,,hint]=defs[k];return '<label><div class="row">'+name+'<output id="'+k+'Out"></output></div><small>'+hint+'</small><input id="'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"></label>'}).join('')+'</details>').join('');
@@ -581,7 +582,7 @@ const RULES=(()=>{
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 const Engine = (() => {
-  const DT = 1 / 240, PT = 8, MAXHOLD = 4, tau = 2 * Math.PI;
+  const DT = 1 / 240, MAXHOLD = 4, tau = 2 * Math.PI;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const mk = o => { o.PY = o.A - 24; o.cs = []; o.sn = []; for (let s = 0; s < o.N; s++) { const a = s * 2 * Math.PI / o.N; o.cs.push(Math.cos(a)); o.sn.push(Math.sin(a)); }
     o.L = o.A * Math.tan(Math.PI / o.N); o.T = Math.max(38, o.L * .1); o.RF = o.T / Math.tan(Math.PI / o.N); o.G = o.L - o.T; // every corner is a smooth arc (radius RF) that starts where the goal mouth ends
@@ -611,7 +612,46 @@ const Engine = (() => {
   function resetPlayers(r) { r.P.forEach((p, i) => { Object.assign(p, newP(r.c), { name: r.seats[i] ? 'YOU' : 'BOT', pers: i % PERSONAS.length }); }); }
   const mates = (r, a, b) => r.mode === 'team' && a >= 0 && b >= 0 && r.P[a].team === r.P[b].team;
   const BT = b => BALL_TYPES[b.t] || NOBT, NOBT = {};
-  const rad = b => (b.t && BALL_TYPES[b.t].r) || 10;
+  const rad = b => (b.t && BALL_TYPES[b.t].r) || 10, mass = b => BT(b).mass || (rad(b) / 10) ** 2; // weight: by kind, else by size
+  // ---- solid ships: the body is as wide as the paddle and as deep as the model, with round front corners (HR). Behind its middle the flanks run
+  // straight on to the goal line, so nothing gets wedged behind a ship. Positions are relative to the middle of the ship, y < 0 = in front of it. ----
+  const HD = 17.5, HR = 14, hn = [0, -1]; // half depth, corner radius, normal found by the last gap()
+  function gap(w, x, y, br) { // free space between the hull and a ball of radius br
+    const k = Math.min(HR, w), sg = x < 0 ? -1 : 1, qx = Math.abs(x) - w + k, qy = (y < 0 ? -y : 0) - HD + k;
+    if (qx > 0 && qy > 0) { const d = Math.hypot(qx, qy); hn[0] = sg * qx / d; hn[1] = -qy / d; return d - k - br; }
+    if (qy >= qx) { hn[0] = 0; hn[1] = -1; return qy - k - br; }
+    hn[0] = sg; hn[1] = 0; return qx - k - br;
+  }
+  // first touch on the way from (x,y) to (x+mx,y+my): 0..1, or -1. No speed is too fast for it.
+  function sweep(w, x, y, mx, my, br) {
+    const len = Math.hypot(mx, my) || 1e-9; let t = 0;
+    for (let i = 0; i < 14; i++) { const g = gap(w, x + mx * t, y + my * t, br); if (g < .02) return t; if ((t += g / len) > 1) return -1; }
+    return t;
+  }
+  // push a ball out of every ship; bounce = also turn it round (guests, between two snapshots)
+  function clear(r, b, bounce) {
+    const c = r.c, br = rad(b);
+    for (let s = 0; s < r.N; s++) { const p = r.P[s], ly = -b.x * c.sn[s] + b.y * c.cs[s]; if (!(p.lives > 0) || ly < c.PY - HD - br || ly > c.A) continue;
+      const [lx] = toL(c, s, b.x, b.y), g = gap(width(p), lx - p.u, ly - c.PY, br); if (g >= 0) continue;
+      const nx = hn[0], ny = hn[1]; [b.x, b.y] = toW(c, s, lx - nx * g, ly - ny * g);
+      if (bounce) { const [vx, vy] = toL(c, s, b.vx, b.vy), vn = (vx - (p.vu || 0)) * nx + vy * ny; if (vn < 0) [b.vx, b.vy] = toW(c, s, vx - 2 * vn * nx, Math.min(vy - 2 * vn * ny, 0)); } }
+  }
+  // spin bends the path a little and wears off
+  const curve = (b, dt) => { const a = b.spn * dt, vx = b.vx; b.vx -= b.vy * a; b.vy += vx * a; b.spn *= 1 - 1.4 * dt; if (Math.abs(b.spn) < .01) b.spn = 0; };
+  // where and when a ball reaches the front of seat 0's ship: [x, seconds]
+  function arrive(c, b) {
+    const Y = c.PY - HD - rad(b), t = (Y - b.y) / b.vy; if (!b.spn || t <= 0) return [b.x + b.vx * Math.max(0, t), Math.max(0, t)];
+    const q = { x: b.x, y: b.y, vx: b.vx, vy: b.vy, spn: b.spn }, h = t / 8; let T = 0;
+    while (T < t * 2) { curve(q, h); if (q.vy < 20) break; if (q.y + q.vy * h >= Y) { const l = (Y - q.y) / q.vy; return [q.x + q.vx * l, T + l]; } q.x += q.vx * h; q.y += q.vy * h; T += h; }
+    return [b.x + b.vx * t, t];
+  }
+  // ships have weight: they pick up speed, brake and settle. Returns the way made in dt; max = top speed, k = how tightly it follows.
+  function glide(p, to, max, dt, k = 32) {
+    let d = 0; if (!(dt > 0)) return 0; // the first frame of a match can come with a small negative dt
+    for (let n = Math.ceil(dt / .005), h = dt / n; n > 0; n--) { const a = Math.max(max, Math.abs(p.v0 || 0), 200) * 40 * h, want = Math.max(-max, Math.min(max, (to - p.u - d) * k)); p.v0 = (p.v0 || 0) + Math.max(-a, Math.min(a, want - (p.v0 || 0))); d += p.v0 * h; }
+    return d;
+  }
+  const SLOT = [[0, 0], [-21, 0], [21, 0], [-10.5, -19], [10.5, -19], [-31.5, -19], [31.5, -19], [0, -38]]; // how held balls stack in front of the ship
   // Pick who the next wave is aimed at: consecutive living players, rotating every wave.
   // 1 ball -> one player, 3 -> three neighbours, bigger waves cover everyone. r.aim.ang = direction the bowl tips.
   function nextAim(r) {
@@ -693,7 +733,7 @@ const Engine = (() => {
       const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
       const sp = (mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * (radial ? .9 + .65 * fall : 1.55) + 760 * f * fall * (radial ? cfg.pulsePow : cfg.power)) * (1 + p.m.shot + (radial ? .1 : .15)))) * (b.t === 'gi' ? .6 : b.t === 'hv' ? .85 : 1);
       const [wx, wy] = toW(c, s, dx, dy);
-      b.vx = wx * sp; b.vy = wy * sp; touch(b, s); b.cap = -1; b.bk = 0;
+      b.vx = wx * sp; b.vy = wy * sp; touch(b, s); b.cap = -1; b.bk = b.spn = 0;
       if (mode === 'minor') { b.surge = .35; }
       else { b.bolt = .29; b.trail = []; if (f > .85) { b.hot = 3; b.xd = p.m.dmg; } if (!radial && p.m.seek) { b.seek = 1.5; b.tx = hit[0]; b.ty = hit[1]; } }
     }
@@ -840,8 +880,8 @@ const Engine = (() => {
         continue; }
       if (!r.seats[s]) botThink(r, s);
       p.reload=Math.max(0,p.reload-dt);const lim = Math.max(1, G - width(p) - 10), tg = Math.max(-1, Math.min(1, p.tu)) * lim;
-      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * dt * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
-      const m = MEV.move(r, s, Math.max(-mx, Math.min(mx, tg - p.u)), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt;
+      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
+      const m = MEV.move(r, s, glide(p, tg, mx, dt, r.seats[s]?.remote ? 90 : 32), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt; if (!m || Math.abs(p.u) >= lim) p.v0 = p.vu;
       if (!play) { p.mag = p.pulse = p.fire = p.ultQ = false; p.ch = 0; continue; }
       if (p.ultQ) { p.ultQ = false; if (p.ult >= 1 && !MEV.isGun(r, s)) ultimate(r, s); }
       if (p.shd > 0) p.shd = Math.max(0, p.shd - dt);
@@ -930,15 +970,16 @@ const Engine = (() => {
       if (b.hot > 0) b.hot -= dt;
       if (b.cz > 0) b.cz -= dt;
       if (b.seek > 0) { b.seek -= dt; const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx); const want = Math.atan2(b.ty - b.y, b.tx - b.x), da = ((want - ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; }
-      b.cap = -1;
+      const was = b.cap; b.cap = -1;
       if (!ty.nomag) for (let s = 0; s < N; s++) { // magnets
         const p = r.P[s]; if (r.fuse || !p.mag || p.pulse || p.lives <= 0) continue;
         const [lx, ly] = toL(c, s, b.x, b.y);
         if (Math.hypot(lx - p.u, ly - PY) >= reach(p)) continue;
         let [vx, vy] = toL(c, s, b.vx, b.vy);
-        const hx=p.u+((b.id%3)-1)*20, hy=PY-36-(b.id%2)*18;
+        if (was !== s) { let u = 0; for (const q of r.balls) if (q !== b && q.cap === s) u |= 1 << q.slot; b.slot = 0; while (b.slot < 7 && u >> b.slot & 1) b.slot++; b.spn = 0; }
+        const hx=p.u+SLOT[b.slot][0], hy=PY-HD-br-8.5+SLOT[b.slot][1];
         const grip=1-Math.exp(-dt*132*(ty.grip||1));
-        vx+=((hx-lx)*24+p.vu-vx)*grip; vy+=((hy-ly)*24-vy)*grip; b.bolt=0; b.seek=0;
+        vx+=((hx-lx)*24+p.vu*.85-vx)*grip; vy+=((hy-ly)*24-vy)*grip; b.bolt=0; b.seek=0;
         [b.vx, b.vy] = toW(c, s, vx, vy); if (b.pcap !== s && b.last >= 0 && b.last !== s) { p.st.saves++; ultGain(p, .03); } b.pcap = s; b.cap = s; touch(b,s); break;
       }
       // Ultimate shield: a reverse magnet, every ball that reaches the bubble rebounds into the arena
@@ -952,6 +993,7 @@ const Engine = (() => {
       if (b.cap < 0) {
         if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a); [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca]; }
         const sp = Math.hypot(b.vx, b.vy) || 1, hi = bsb * 1.25; let ns = sp;
+        if (b.spn) curve(b, dt);
         if(sp===1 && !b.vx && !b.vy)b.vx=bsb; if (sp > hi && !(b.bolt>0) && !(b.surge>0)) ns = sp - (sp - hi) * 0.7 * dt; else if (sp < bsb * 0.9) ns = sp + (bsb - sp) * 2 * dt;
         b.vx *= ns / sp; b.vy *= ns / sp;
         let m = -1e9; for (let s = 0; s < N; s++) { const l = -b.x * c.sn[s] + b.y * c.cs[s]; if (l > m) m = l; }
@@ -976,6 +1018,7 @@ const Engine = (() => {
       // pick-ups: a ball you touched last claims what it rolls over
       if (b.last >= 0) for (const q of r.pu) if (!q.dead && Math.hypot(b.x - q.x, b.y - q.y) < 22 + br) { if (grab(r, q, b, add)) q.dead = true; }
       for (let s = 0; s < N && !b.dead; s++) {
+        if (-b.x * c.sn[s] + b.y * c.cs[s] + br + 14 < Math.min(A - c.RF, PY - HD)) continue; // nowhere near this side
         const p = r.P[s], alive = p.lives > 0;
         let [lx, ly] = toL(c, s, b.x, b.y), [lvx, lvy] = toL(c, s, b.vx, b.vy), ch = false;
         if(ly>A-c.RF && Math.abs(lx)>G){
@@ -984,7 +1027,7 @@ const Engine = (() => {
           if(phi>0 && phi<=Math.PI/N+1e-6 && dist>c.RF-br){
             const nx=-dx/dist,ny=-dy/dist,vn=lvx*nx+lvy*ny,push=dist-(c.RF-br);
             lx+=nx*push;ly+=ny*push;
-            if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
+            if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;if(b.spn){lvx-=ny*b.spn*80;lvy+=nx*b.spn*80;b.spn*=.4}const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
             ch=true;
           }
         }
@@ -1017,14 +1060,31 @@ const Engine = (() => {
               if (p.lives <= 0) { if (p.m.phoenix) { p.m.phoenix = 0; p.lives = 2; r.ev.push(['phoenix', wx, wy, s]); } else { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
               b.dead = true; break;
             }
-          } else { ly = A - br; if (lvy > 0){ lvy = -lvy; const q=kf(Math.hypot(lvx,lvy)); lvx*=q; lvy*=q; b.surge=.7; b.bk=(b.bk||0)+1; r.ev.push(['wall',b.x,b.y,s,0]);} ch = true; }
+          } else { ly = A - br; if (lvy > 0){ lvy = -lvy; if(b.spn){lvx+=b.spn*80;b.spn*=.4} const q=kf(Math.hypot(lvx,lvy)); lvx*=q; lvy*=q; b.surge=.7; b.bk=(b.bk||0)+1; r.ev.push(['wall',b.x,b.y,s,0]);} ch = true; }
         }
-        if (alive && b.cap!==s && lvy > 0 && ly + br > PY - PT && ly - br < PY + PT && Math.abs(lx - p.u) < width(p) + br * 0.6) {
-          const sp0 = Math.hypot(lvx, lvy), ns = Math.min(sp0 * (1.06+p.m.rico) + 10, 1550);
-          lvx += ((lx - p.u) / width(p)) * 160 + p.vu * 0.25; lvy = -Math.abs(lvy);
-          let n = Math.hypot(lvx, lvy) || 1, dx = lvx / n, dy = lvy / n;
-          if (dy > -0.35) { dy = -0.35; dx = (dx < 0 ? -1 : 1) * Math.sqrt(1 - 0.1225); }
-          lvx = dx * ns; lvy = dy * ns; ly = PY - PT - br; ch = true;
+        const w = width(p), rx = lx - p.u, ry = ly - PY; let hit = false;
+        if (alive && ry > -HD - br - 12 && Math.abs(rx) < w + br + 20) {
+          const mx = (lvx - p.vu) * dt, my = lvy * dt, t = b.cap === s ? (gap(w, rx, ry, br) < 0 ? 1 : -1) : sweep(w, rx - mx, ry - my, mx, my, br);
+          if (t >= 0) { // surface touches surface: stop there, then rebound off the real contact normal
+            let cx = rx - mx * (1 - t), cy = ry - my * (1 - t); const g = Math.min(0, gap(w, cx, cy, br)), nx = hn[0], ny = hn[1]; cx -= nx * g; cy -= ny * g;
+            const vn = (lvx - p.vu) * nx + lvy * ny; ch = true;
+            if (vn < 0) {
+              lx = p.u + cx; ly = PY + cy;
+              if (b.cap === s) { lvx -= vn * nx; lvy -= vn * ny; } // a held ball slides round the hull
+              else if (b.hs === s && r.gt - b.ht < .2) { lvx -= 2 * vn * nx; lvy = -Math.abs(lvy - 2 * vn * ny); const n = Math.hypot(lvx, lvy); if (n > 1700) { lvx *= 1700 / n; lvy *= 1700 / n; } } // still brushing the same ship (or pinned between it and something): only a push, no second hit
+              else {
+                hit = true; const ns = Math.min(Math.hypot(lvx, lvy) * (1.06 + p.m.rico) + 10 + Math.max(0, p.vu * nx) * .4, 1550), slip = lvx - p.vu, sq = (b.spn || 0) * 90;
+                lvx -= 2 * vn * nx; lvy -= 2 * vn * ny; lvx -= ((cx / w) * 160 + p.vu * .25 + sq) * ny; // where you hit it steers, a moving ship drags it along, spin kicks
+                b.spn = Math.max(-.5, Math.min(.5, (b.spn || 0) * .35 - slip * ny * .0004));
+                const n = Math.hypot(lvx, lvy) || 1; const lo = -.35 - .5 * (1 + ny); // never flatter than this: a save goes back into the arena, off the flank even more so
+                let dx = lvx / n, dy = lvy / n; if (dy > lo) { dy = lo; dx = ((ny > -.7 ? nx : dx) < 0 ? -1 : 1) * Math.sqrt(1 - lo * lo); }
+                lvx = dx * ns; lvy = dy * ns; const out = (lvx - p.vu) * nx + lvy * ny; if (out < 40) { lvx += (40 - out) * nx; lvy += (40 - out) * ny; } // always leaves the hull
+              }
+            } else { const g2 = gap(w, rx, ry, br); if (g2 < 0) { lx -= hn[0] * g2; ly -= hn[1] * g2; } }
+          }
+        }
+        if (hit) {
+          b.ht = r.gt; b.hs = s;
           const sv = b.last >= 0 && b.last !== s && b.pcap !== s; if (sv) { p.st.saves++; ultGain(p, .03); } else ultGain(p, .012); b.pcap = -1;
           touch(b,s); b.bk = 0; const mu0 = mult(p); p.cb++; p.st.h++; p.st.hits++; p.st.cb = Math.max(p.st.cb, p.cb); p.score += mu0;
           const [wx, wy] = toW(c, s, lx, ly); r.ev.push(['h', Math.round(wx), Math.round(wy), s]);
@@ -1040,12 +1100,16 @@ const Engine = (() => {
     for (const q of add) if (!MEV.full(r)) r.balls.push(q);
     const bl = r.balls;
     for (let i = 0; i < bl.length; i++) for (let j = i + 1; j < bl.length; j++) {
-      const a = bl[i], b = bl[j]; if (a.dead || b.dead || a.web || b.web || a.z > 0 || b.z > 0 || a.t === 'gh' || b.t === 'gh') continue;
+      const a = bl[i], b = bl[j]; if (Math.abs(a.x - b.x) > 60 || Math.abs(a.y - b.y) > 60) continue; if (a.dead || b.dead || a.web || b.web || a.z > 0 || b.z > 0 || a.t === 'gh' || b.t === 'gh') continue;
       const ra = rad(a), rb = rad(b), dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
       if (d2 < (ra + rb) * (ra + rb) && d2 > 0) {
-        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, ma = BT(a).mass || 1, mb = BT(b).mass || 1, wa = 2 * mb / (ma + mb), wb = 2 * ma / (ma + mb);
+        // go back to the moment they touched: that is where the true contact normal is
+        const R = ra + rb, ux = b.vx - a.vx, uy = b.vy - a.vy, uu = ux * ux + uy * uy, ud = dx * ux + dy * uy; let nx = dx, ny = dy;
+        if (ud < 0 && uu > 1) { const t = Math.min(dt * 1.5, (ud + Math.sqrt(ud * ud + uu * (R * R - d2))) / uu); nx -= ux * t; ny -= uy * t; }
+        const d = Math.sqrt(d2), nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        const rel = ux * nx + uy * ny, ma = mass(a), mb = mass(b), wa = 2 * mb / (ma + mb), wb = 2 * ma / (ma + mb);
         if (rel < -200)r.ev.push(["clack",a.x,a.y]);if (rel < 0) { a.vx += rel * nx * wa; a.vy += rel * ny * wa; b.vx -= rel * nx * wb; b.vy -= rel * ny * wb; }
-        const sep = (ra + rb - d), sa = sep * mb / (ma + mb), sb = sep * ma / (ma + mb); a.x -= nx * sa; a.y -= ny * sa; b.x += nx * sb; b.y += ny * sb;
+        const sep = R - d, sa = sep * mb / (ma + mb), sb = sep * ma / (ma + mb); a.x -= nx * sa; a.y -= ny * sa; b.x += nx * sb; b.y += ny * sb; clear(r, a); clear(r, b);
       }
     }
     r.balls = bl.filter(b => !b.dead);
@@ -1087,7 +1151,7 @@ const Engine = (() => {
     if (r.ph !== 'play') MEV.reset(r);
   }
   function startGameR(r) { if (RULES.cur().mode === 'daily' && r.seats.some(Boolean)) { const m = Math.random; Math.random = mulberry(RULES.daily().seed ^ 0x5eed); try { startGame(r); } finally { Math.random = m; } } else startGame(r); }
-  return {DT,mkRoom,startGame:startGameR,step,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain};
+  return {DT,mkRoom,startGame:startGameR,step,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain,clear,curve,arrive,glide,HD};
 })();
 
 // ================= RULES presentation: ball looks (p4 hook), floor overlay, popups, menu, online helpers =================
@@ -2688,8 +2752,15 @@ setInterval(()=>{if(LOCK.on()&&(!playing||$('draft').open||panel.open||document.
 // ===== First-person view: you sit inside your ship. FPV owns the look angles, the eye position, looking/aiming input and the 2D helpers. =====
 // yaw > 0 = right, pitch > 0 = up. Seat 0 is at the bottom of the arena, so seat-local and world coordinates are the same for the player.
 const FPV=(()=>{
- const YMAX=1.75,PUP=.85,PDN=-.42,REST=-.17; // REST = where you look when sitting still; the dashboard is built around it
- const F={REST,high:53,back:50,yaw:0,pitch:REST,u:0,vy:0,roll:0,fov:74,was:false,eye:[0,60,520],lx:null,ly:null,
+ const YMAX=1.75,PUP=.8,DOWN=.5,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>t*t*(3-2*t);
+ // The seat for the "view height" setting: high = eye above the floor, REST = where you look when sitting still. The higher you sit the more you look down,
+ // so your ship always lies right above the dashboard (which is built around REST) and the far goals stay in the picture.
+ const far=()=>62*Math.max(0,(cfg.fpHigh??35)-35)/65; // from high up the seat also moves back, or the dashboard would cover the ship
+ const seat=back=>{const k=(cfg.fpHigh??35)/100,h=Math.min(100,cfg.fpFov||74)*Math.PI/360,dash=Math.atan(.56*Math.tan(h));
+  const lim=Math.max(.06,Math.atan(Math.tan(h)*(.9-2*Math.ceil((hud.btm||66)/22)*22/H))); // look down no further than this: the far goals and their names stay below the top panel
+  const high=Math.min(36+84*k**1.15+(back-far()-50)*(.62-.3*k),15+Math.tan(Math.min(1.3,lim+dash-.05))*(back+17)),f=Math.atan((high-15)/(back+17)),r=Math.atan((high-15)/(back-17));
+  return {high,rest:-cl(f+.03+(r-f)*k*.8-dash,.04,lim)}};
+ const F={REST:-.2,high:56,seatH:56,back:50,lift:0,lv:0,cab:0,yaw:0,pitch:-.2,padY:0,u:0,vy:0,roll:0,fov:74,markY:.69,was:false,eye:[0,60,520],lx:null,ly:null,
   want:()=>VFX.opt.cam==='first',
   // live = the picture is first person right now (knocked out, watching online, menu, photo mode and couch 2P use the arena camera)
   on:()=>F.want()&&playing&&!!view&&couchSeat==null&&!Net.spec&&!VFX.photoOn&&room.P[0].lives>0&&!room.P[0].disabled,
@@ -2700,8 +2771,8 @@ const FPV=(()=>{
    const lk=touch?'DRAG THE '+(INP.left?'LEFT':'RIGHT')+' SIDE TO LOOK':pad?'RIGHT STICK LOOKS':mouse?'HOLD '+L('mag')+' TO AIM':CTL.pointer()?'MOUSE LOOKS':L('aimL')+' '+L('aimR')+' LOOK';
    const bo=touch?'':(!pad&&!mouse&&INP.dash?'TAP TWICE':L('boost'))+' = BOOST';
    F.teach={t:clock+(F.learned?4:14),a:mv,b:[lk,bo,!touch&&v?v+' = VIEW':''].filter(Boolean).join(' · '),u:room.P[0].u,moved:0}},
-  reset(){F.yaw=0;F.pitch=REST;F.seat=0;F.u=room.P[0].u;F.roll=0;F.lx=null},
-  turn(dx,dy){F.yaw=Math.max(-YMAX,Math.min(YMAX,F.yaw+dx));F.pitch=Math.max(PDN,Math.min(PUP,F.pitch-dy))},
+  reset(){F.REST=seat(F.back).rest;F.yaw=0;F.pitch=F.REST;F.lift=F.lv=F.padY=0;F.seat=0;F.u=room.P[0].u;F.roll=0;F.lx=null},
+  turn(dx,dy){F.yaw=Math.max(-YMAX,Math.min(YMAX,F.yaw+dx));const lo=F.REST-DOWN,q=dy>0?F.pitch-lo:PUP-F.pitch;F.pitch=cl(F.pitch-dy*Math.min(1,.12+q*6),lo,PUP)}, // the last bit goes softly,
   mouseSteers:()=>CTL.scheme==='mouse'&&!isTouch(),
   // mouse / touch: movement turns your head. In the "Mouse only" scheme it slides the ship while the magnet is off (your head only leans along and
   // comes back, so you never end up at the far end staring at the wall) and turns your head while the magnet is held.
@@ -2711,19 +2782,22 @@ const FPV=(()=>{
     if(e.pointerType==='touch'){if(e.type!=='pointermove'){F.pid=e.pointerId;F.lx=e.clientX;F.ly=e.clientY;return}if(e.pointerId!==F.pid)return} // the newest finger looks; two fingers must not pull the view between them
     mx=F.lx==null?0:e.clientX-F.lx;my=F.lx==null?0:e.clientY-F.ly;F.lx=e.clientX;F.ly=e.clientY}
    if(e.pointerType==='mouse'&&!CTL.pointer())return;
-   const k=(e.pointerType==='touch'?.0055:.0021)*INP.sens*(cfg.fpSens||1),st=e.pointerType==='mouse'&&F.mouseSteers()&&!holding();F.turn(mx*k*(st?.3:1),my*k);
+   const k=(e.pointerType==='touch'?.0055:.0021)*INP.sens*(cfg.fpSens||1),st=e.pointerType==='mouse'&&F.mouseSteers()&&!holding();if(my)F.padY=0;F.turn(mx*k*(st?.3:1),my*k);
    if(st)target=Math.max(-1,Math.min(1,target+mx*k*1.5))},
   // sticks and aim keys turn the view too; called once per frame from input()
   look(dt,gp,keysX){const dz=Math.max(.16,INP.dz),cv=v=>Math.abs(v)<dz?0:Math.sign(v)*((Math.abs(v)-dz)/(1-dz))**1.6,s=cfg.fpSens||1;
-   const x=cv(gp?.axes[2]||0)*2.9+keysX*1.7,y=cv(gp?.axes[3]||0)*1.7;if(x||y)F.turn(x*dt*s,y*dt*s);if(F.mouseSteers()&&!holding())F.yaw*=Math.exp(-dt*1.6)},
+   const x=cv(gp?.axes[2]||0)*2.9+keysX*1.7,y=cv(gp?.axes[3]||0)*1.7;if(x||y)F.turn(x*dt*s,y*dt*s);
+   // controller: let go of the stick and your head slowly comes back to its normal height (the mouse stays where you put it)
+   if(y)F.padY=.35;else if(F.padY>0&&(F.padY-=dt)<=0){F.padY=1e-6;F.pitch+=(F.REST-F.pitch)*(1-Math.exp(-dt*1.8));if(Math.abs(F.pitch-F.REST)<.004)F.padY=0}
+  if(F.mouseSteers()&&!holding())F.yaw*=Math.exp(-dt*1.6)},
   // the shot leaves the ship but must land where the crosshair points: aim at the wall point the eye sees
   aim(p){const c=room.c,ya=Math.max(-1.45,Math.min(1.45,F.yaw)),dx=Math.sin(ya),dy=-Math.cos(ya),g=c.G-2;
    const x0=Math.max(-g,Math.min(g,p.u+dx*F.back/-dy)),[tx,ty]=Engine.rayHit(c,x0,c.PY-1,dx,dy);
-   p.aim=Math.max(-1,Math.min(1,Math.atan2(tx-p.u,-(ty-c.PY))/1.48))},
+   p.aim=Math.max(-1,Math.min(1,Math.atan2(tx-p.u,-(ty-c.PY+36))/1.48))}, // 36 = how far in front of the ship held balls sit
   // the sandstorm hides balls from everyone unless they are close (same distance as the arena view): hints must not give them away
   veiled:b=>MEV.hidden(room,b.x,b.y)&&Math.hypot(b.x-room.P[0].u,b.y-room.c.PY)>=300,
   // balls that will cross your line, soonest first: {u, t, b}
-  threats(){const c=room.c,o=[];for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY||F.veiled(b))continue;const t=(c.PY-b.y)/b.vy;if(t>1.5)continue;const u=b.x+b.vx*t;if(Math.abs(u)<c.G+10)o.push({u,t,b})}return o.sort((p,q)=>p.t-q.t)},
+  threats(){const c=room.c,o=[];for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY||F.veiled(b))continue;const [u,t]=Engine.arrive(c,b);if(t>1.5)continue;if(Math.abs(u)<c.G+10)o.push({u,t,b})}return o.sort((p,q)=>p.t-q.t)},
   threat:()=>F.threats()[0]||null,
   // 2D layer on top of the 3D picture: crosshair, landing marks, arrows to balls you cannot see
   hud(){const c=room.c,p=room.P[0],X=W/2,Y=H/2,s=W<520?1:1.25,hold=p.mag&&!p.pulse;
@@ -2734,13 +2808,13 @@ const FPV=(()=>{
    // Where the next two balls will land. Covered: a green mark on the front edge of your ship, at the very spot. Not covered: the little scale
    // above the hood = the goal mouth, brackets = your ship, red arrow = the ball. Bring the arrow into the brackets; a double arrow means boost.
    const th=F.threats(),wd=width(p);
-   if(th.length&&room.ph==='play'){const K=Math.min(190,W*.3)/(2*c.G),half=Math.max(9,wd*K),yy=Math.round(H*.69),spd=cfg.move*c.SP*(1+p.m.speed)*magSlow(p,0),k=1-th[0].t/1.5;
+   if(th.length&&room.ph==='play'){const K=Math.min(190,W*.3)/(2*c.G),half=Math.max(9,wd*K),yy=Math.round(H*F.markY),spd=cfg.move*c.SP*(1+p.m.speed)*magSlow(p,0),k=1-th[0].t/1.5;
     const tri=(x,y,dx,dy,n,cl)=>{for(const o of [1,0]){g.fillStyle=o?'#05060bcc':cl;for(let j=0;j<n;j++){const l=(j*2+1)*2;if(dy)g.fillRect(Math.round(x-l/2)-o,Math.round(y-j*2)-o,l+2*o,2+2*o);else g.fillRect(Math.round(x-dx*j*2)-o,Math.round(y-l/2)-o,2+2*o,l+2*o)}}};
     const list=th.slice(0,2).map((q,i)=>({off:q.u-p.u,t:q.t,i,u:q.u,safe:Math.abs(q.u-p.u)<wd}));
     if(list.some(q=>!q.safe)){g.globalAlpha=.7;for(const s of [-1,1]){dot(X+s*half,yy,2,14,UI.ink);dot(X+s*(half-3),yy-6,4,2,UI.ink);dot(X+s*(half-3),yy+6,4,2,UI.ink)}
      for(const q of list.reverse()){const x=X+Math.sign(q.off)*(q.safe?Math.min(half-5,Math.abs(q.off)*K):half+6+(Math.abs(q.off)-wd)*K);
       if(q.i){g.globalAlpha=.55;dot(x,yy,4,4,UI.ink)}else if(!q.safe){const dd=Math.sign(q.off),far=Math.abs(q.off)-wd>spd*q.t;g.globalAlpha=.6+.4*k;tri(x+dd*8,yy,dd,0,5,UI.warn);if(far)tri(x+dd*17,yy,dd,0,5,UI.warn)}}}
-    for(const q of list)if(q.safe){const [a,b]=view.project(q.u,c.PY-8,view.height(q.u,c.PY-8)+21);if(a>10&&a<W-10&&b>0&&b<H){g.globalAlpha=q.i?.4:.55+.45*k;tri(a,b-4,0,1,q.i?4:6,'#8fd6a8')}}
+    for(const q of list)if(q.safe){const [a,b]=view.project(q.u,c.PY-Engine.HD,view.height(q.u,c.PY-Engine.HD)+22);if(a>10&&a<W-10&&b>0&&b<H){g.globalAlpha=q.i?.4:.55+.45*k;tri(a,b-4,0,1,q.i?4:6,'#8fd6a8')}}
     g.globalAlpha=1}
    const T=F.teach;if(T){if(room.ph==='play'&&!paused){T.moved+=Math.abs(p.u-T.u)>.2?1:0;if(Math.abs(p.u-T.u)>90&&T.t>clock+1.5){F.learned=true;T.t=clock+1.5}}
     if(clock>T.t)F.teach=null;else{g.globalAlpha=Math.min(1,(T.t-clock)*2);const y=Math.round(H*(W>H?.285:.355)),z=W<520?1.5:2;if(T.a)ptext(T.a,X,y,z,UI.ink);const w=capW(T.b,W<520?9:11)+18;g.fillStyle='#07080ecc';g.fillRect(Math.round(X-w/2),y+14,Math.round(w),20);hcap(T.b,X,y+24,UI.acc,'center',W<520?9:11);g.globalAlpha=1}}
@@ -2752,12 +2826,20 @@ const FPV=(()=>{
    // you sit in the ship: no lag between the eye and the paddle (guests get their own ship smoothed)
    if(Net.role==='client')F.u+=(p.u-F.u)*(Math.abs(p.u-F.u)>160?1:1-Math.exp(-dt*45));else F.u=p.u;
    // seat position: far enough back (and a bit higher) to see both ends of the paddle, whatever its width, your window or your field of view
-   const base=cfg.fpFov||74,rest=W/H<1?Math.min(92,base+16):base,bk=Math.max(50,Math.min(W/H<1?112:118,width(p)/(.84*Math.tan(rest*Math.PI/360)*W/H)-8));F.back+=(bk-F.back)*(F.seat?1-Math.exp(-dt*4):1);F.seat=1;F.high=53+(F.back-50)*.62;
+   const base=cfg.fpFov||74,rest=W/H<1?Math.min(92,base+16):base,bk=Math.max(50,Math.min(W/H<1?112:118,width(p)/(.84*Math.tan(rest*Math.PI/360)*W/H)-17))+far();F.back+=(bk-F.back)*(F.seat?1-Math.exp(-dt*4):1);const S=seat(F.back);
+   if(F.REST!==S.rest){F.pitch+=S.rest-F.REST;F.REST=S.rest}F.seatH+=(S.high-F.seatH)*(F.seat?1-Math.exp(-dt*6):1);F.seat=1;
+   // look down and you rise above your ship, look up and you sink a little (a smooth crane, never faster than your eyes can follow)
+   const o=F.pitch-F.REST,to=calm?0:o<0?44*ease(cl(-o/DOWN,0,1)):-Math.min(14,F.seatH-32)*ease(cl(o/.6,0,1)),n=Math.ceil(dt/.01);
+   for(let i=0,h=dt/n;i<n;i++){F.lv+=(49*(to-F.lift)-14*F.lv)*h;F.lift+=F.lv*h}F.high=F.seatH+F.lift;
+   F.cab+=(Math.min(0,o)*.9*Math.max(0,Math.cos(F.yaw))-F.cab)*(1-Math.exp(-dt*16)); // the dashboard tips along, so it never covers the ship you are looking at
+
    const v=(p.vu||0)/Math.max(1,cfg.boost);
    F.roll+=((calm?0:-Math.max(-1,Math.min(1,v))*.02)-F.roll)*Math.min(1,dt*5);
    const want=base+(!calm&&p.fast&&Math.abs(v)>.3?2.5:0);F.fov+=(want-F.fov)*Math.min(1,dt*6);
    const e=F.eye;e[0]=F.u;e[1]=fl(F.u,c.PY)+F.high;e[2]=c.PY+F.back;
    cam.fov=W/H<1?Math.min(92,F.fov+16):F.fov;cam.aspect=W/H;cam.near=3;cam.updateProjectionMatrix();F.hf=2*Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect);
+   F.markY=cl(.45+.5*Math.tan(Math.min(1.4,Math.atan((F.high-15)/(F.back+17))+F.pitch))/Math.tan(cam.fov*Math.PI/360),.57,.71); // the landing scale floats just in front of the ship
+  
    cam.up.set(0,1,0);cam.rotation.order='YXZ';
    const q=shake>0?shake*.012:0;cam.rotation.set(F.pitch+(Math.random()-.5)*q,-F.yaw+(Math.random()-.5)*q,0);
    world.updateWorldMatrix(true,false); // the ship leans, your head turns inside it, and a tilting arena carries both
@@ -2768,9 +2850,9 @@ setTimeout(()=>{const b=$('viewSeg');for(const e of b.children){e.onclick=()=>VF
 
 // ===== Cockpit: the inside of your ship in first person. Hood, dashboard with live screens, doors, canopy, seat. Drawn only while FPV is live. =====
 // Everything is in ship space: origin = your eye, -z = into the arena, y = up. It rides (and leans) with the ship and never turns with your head.
-// The hood is the honest part: its front edge is the line where balls hit you and its two end posts stand exactly at the ends of the paddle.
+// The hood is the honest part: it is your ship at its true size (same outline as the engine's hull), so a ball stops exactly where it touches it.
 const COCKPIT=(()=>{
- const HOOD=15,PT=8,ZR=-20,CW=22,SILL=-19; // hood height above the floor, paddle half depth, rear end of the hood, cabin half width, door top
+ const HOOD=15,PT=Engine.HD,CW=22;let SILL=-19; // hood height above the floor, half depth of the ship, cabin half width, door top (lower when you sit higher)
  const NONE=()=>false,A={make,hides:NONE,panel:null,on:()=>FPV.was&&!!A.panel};
  // Screen layout. One "dot" (u) is a whole number of device pixels, so every glyph stays razor sharp when you look ahead.
  function layout(){
@@ -2810,15 +2892,19 @@ const COCKPIT=(()=>{
   let cabin=null,panel=null,key='',L=null,geo=null;
 
   // ---------- hood: the top view of your own ship design, stretched to the exact catching width ----------
-  const hood=(()=>{const B=builder(38),pal={w:'#dcdad2',l:'#b9b9bd',k:'#2c2f3d',p:T1,d:T2,g:'#7d818f',s:hex(mix(T1,'#ffffff',.26)),e:hex(mix(T1,'#ffffff',.2)),c:'#33507a'};
-   const cw=110/23,cz=.6/7; // z runs 0 (front edge) .. 1 (rear); your design fills the front, where you can see it
-   B.b(0,-1.4,.8,110,3,.4,T3,.95).b(0,.3,.62,104,.5,.03,D3,1).b(0,.3,.8,3,.5,.36,T2,1);for(const s of [-1,1])B.b(s*30,.3,.8,34,.6,.26,D2,1);
-   for(let x=0;x<23;x++)for(let z=0;z<7;z++){let ch='',top=0;for(let y=0;y<5;y++){const v=shipFn(x-11,y,z);if(v&&pal[v]){ch=v;top=y}}
-    const h=ch?Math.min(2,top)*1.1:0,col=ch?pal[ch]:T3,sh=(x+z)%2?.95:1;B.b((x-11)*cw,-1.5+h/2,(z+.5)*cz,cw,3+h,cz,col,(ch?.86:.8)*sh,.35)}
-   B.b(0,.6,.025,110,4.4,.05,T1,1.18,.3).b(0,.5,.06,110,4.3,.02,D0,.8,0); // the contact line
-   for(const s of [-1,1]){B.b(s*54.1,2.6,.035,1.8,4,.07,'#dcdad2',1.05,.3).b(s*54.1,5.1,.035,1.8,1.2,.07,T1,1.3,.1).b(s*27.5,1.1,.03,.9,4,.065,IV,.95)}
-   B.b(0,1.2,.03,1.2,4.2,.065,IV,1);
+  const hood=(()=>{const B=builder(),pal={w:'#dcdad2',l:'#b9b9bd',k:'#2c2f3d',p:T1,d:T2,g:'#7d818f',s:hex(mix(T1,'#ffffff',.26)),e:hex(mix(T1,'#ffffff',.2)),c:'#33507a'};
+   const cw=110/23,cz=5,HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
+   for(let x=0;x<23;x++)for(let z=0;z<7;z++){const X=(x-11)*cw,Z=(z-3)*cz,out=z<3&&Math.hypot(Math.max(0,Math.abs(X)-55+HR),Math.max(0,-Z-PT+HR))>HR;if(out)continue;
+    let ch='',top=0;for(let y=0;y<5;y++){const v=shipFn(x-11,y,z);if(v&&pal[v]){ch=v;top=y}}
+    const h=ch?[0,0,1.8,3.6,5][top]:-1.6,col=ch?pal[ch]:T3,sh=(x+z)%2?.95:1;B.b(X,-1.5+h/2,Z,cw,3+h,cz,col,(ch?.88:.8)*sh,.3).b(X,-8,Z,cw,10,cz,z===0||x===0||x===22?T3:D1,.8,.6)}
+   // bumper: one clean line around the front, right on the surface balls touch
+   const rim=(x,z,w,a)=>{B.m.makeTranslation(x,0,z).multiply(new THREE.Matrix4().makeRotationY(a));B.b(0,-.2,.5,w,4.4,1.6,T1,1.15,.35).b(0,-3.2,.3,w,1.2,1.6,D0,1,0)};
+   rim(0,-PT,82.4,0);for(const s of [-1,1]){for(let j=0;j<4;j++){const a=(j+.5)*Math.PI/8;rim(s*(55-HR+Math.sin(a)*HR),-PT+HR-Math.cos(a)*HR,5.9,-s*a)}rim(s*55,PT-HR/2-3.5,2*PT-HR,-s*Math.PI/2)}B.reset();
+   for(const s of [-1,1])B.b(s*53.6,3.4,-1,2.2,3.4,3.4,'#dcdad2',1.05,.3).b(s*53.6,5.6,-1,2.2,1.2,3.4,T1,1.3,.1).b(s*27.5,1.2,-PT+1.2,.9,3.2,3,IV,.95);
+   B.b(0,1.3,-PT+1.2,1.3,3.4,3,IV,1);
    const m=near(new THREE.Mesh(B.geo(),hoodM));ship.add(m);return m})();
+  // the narrow body between your ship and the cabin (z runs 0 .. 1 from the ship to under your seat)
+  const neck=(()=>{const B=builder(30);B.b(0,-9,.5,38,11,1,D1,.9,.5).b(0,-3.2,.5,38,.8,1,D2,1,0).b(0,-2.4,.5,9,1,1,T2,.95,0);for(const s of [-1,1])B.b(s*18.6,-2.6,.5,1.2,1,1,D3,1,0).b(s*11,-2.4,.5,5,.7,.9,D0,.9,0);const m=near(new THREE.Mesh(B.geo(),hoodM));ship.add(m);return m})();
 
   // ---------- small moving parts and lamps: one instanced mesh ----------
   const ND=32,dyn=near(new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial(),ND)),dm=new THREE.Object3D(),tc=new THREE.Color(),tint=new THREE.Color(),tintH=new THREE.Color(),K0=new THREE.Color(0),KRED=new THREE.Color(.95,.28,.2),KACC=new THREE.Color('#f0b44c'),KIV=new THREE.Color(IV),KGR=new THREE.Color('#5c5f6b'),KD=new THREE.Color('#2a2e3e'),KICE=new THREE.Color(.62,.86,1);
@@ -2837,7 +2923,7 @@ const COCKPIT=(()=>{
 
   // Interior, built for this window size and field of view, so the screens sit at the bottom of the view and the canopy frames it.
   function build(){
-   L=layout();const hf=Math.tan(fovOf()*Math.PI/360),asp=W/H,ZD=24,per=2*ZD*hf/(H*d),pw=L.w*L.u*per,ph=L.h*L.u*per,u=L.u*per,sw=L.side*u,rw=pw-2*sw;
+   SILL=-19-34*Math.max(0,-FPV.REST-.17)/.3;L=layout();const hf=Math.tan(fovOf()*Math.PI/360),asp=W/H,ZD=24,per=2*ZD*hf/(H*d),pw=L.w*L.u*per,ph=L.h*L.u*per,u=L.u*per,sw=L.side*u,rw=pw-2*sw;
    const cy=-ZD*hf+L.lift*d*per+ph/2,rest=new THREE.Matrix4().makeRotationX(FPV.REST),top=cy+ph/2,sTop=top-8*u,hw=Math.min(CW-1,pw/2+.7);
    if(cabin){cab.remove(cabin);cabin.geometry.dispose();ovG.remove(panel);panel.geometry.dispose()}
    const B=builder(),R=-FPV.REST,wy=(py,z=ZD)=>py*Math.cos(R)-z*Math.sin(R),wz=(py,z=ZD)=>-py*Math.sin(R)-z*Math.cos(R);
@@ -2874,7 +2960,7 @@ const COCKPIT=(()=>{
    for(const s of [-1,1]){for(let i=0;i<3;i++)B.b(s*(12+i*3.4),-8,17.3,.7,19,.7,i===1?BR:D3,.9,.3);B.b(s*15.4,8.5,17.2,8,6,.6,D2,1.05).b(s*15.4,8.5,16.9,6.8,4.8,.3,D0,1,0);for(let i=0;i<4;i++)B.b(s*15.4,6.9+i*1.1,16.7,6,.4,.3,D3,1,0);B.b(s*15.4,14,17,3,1,.6,'#e2c58a',1.35,0)}
    B.b(0,-22,10.5,17,28,3.4,LEA,1,.4).b(0,-4.2,10.8,10,7.5,3,LEA,1.05,.3).b(0,-4.2,9.4,6.5,5,.5,LE2,1,.2).b(0,-.3,10.8,10.4,.4,3.2,T2,1,0);
    for(const s of [-1,1])B.b(s*6,-4.2,9.3,2.2,6.8,4.6,LEA,1.1,.3).b(s*9.4,-20,8.6,2.2,22,5.6,LEA,1.05,.4).b(s*7.1,-4.2,9.1,.3,6.8,4.7,T2,1,0);
-   B.b(0,-42,-3,CW*2,1.5,44,D0,1).b(0,-41,-8,14,.4,18,D2,.9);for(const s of [-1,1])B.b(s*6,-34,-19,4.4,.8,5,BR,.85).b(s*6,-37,-21,.8,6,.8,D3,1);
+   B.b(0,SILL-23,-3,CW*2,1.5,44,D0,1).b(0,SILL-22,-8,14,.4,18,D2,.9);for(const s of [-1,1])B.b(s*6,SILL-15,-19,4.4,.8,5,BR,.85).b(s*6,SILL-18,-21,.8,6,.8,D3,1);
    cabin=near(new THREE.Mesh(B.geo(),cabM));cab.add(cabin);
    const pg=new THREE.PlaneGeometry(pw,ph);pg.applyMatrix4(new THREE.Matrix4().makeTranslation(0,cy,-ZD+.02));pg.applyMatrix4(rest);panel=new THREE.Mesh(pg,pM);panel.frustumCulled=false;ovG.add(panel);
    cvs.width=L.w*L.u;cvs.height=L.h*L.u;ptex.dispose();ptex.needsUpdate=true;A.panel={w:L.w*L.css,h:L.h*L.css,lift:L.lift,btn:L.btn};
@@ -2926,13 +3012,13 @@ const COCKPIT=(()=>{
   let sw=0,hit=0,lives=0,lev=0,mg=0,clk=0,dv=1,ice=0;
   const sunT=new THREE.Color(PAL.sun).lerp(new THREE.Color('#ffffff'),.6),amb=new THREE.Color(PAL.hor||'#808080').lerp(new THREE.Color('#ffffff'),.72);
   function update(dt,day,calm,shk){
-   const p=room.P[0],c=room.c,F=FPV,k2=W+'x'+H+'x'+d+'x'+HUDZ+'x'+cfg.fpFov+'x'+$('mobile').hidden+'x'+$('mobile').offsetTop;if(k2!==key){key=k2;build()}
+   const p=room.P[0],c=room.c,F=FPV,k2=W+'x'+H+'x'+d+'x'+HUDZ+'x'+cfg.fpFov+'x'+FPV.REST.toFixed(3)+'x'+$('mobile').hidden+'x'+$('mobile').offsetTop;if(k2!==key){key=k2;build()}
    clk+=dt;ship.position.set(F.eye[0],F.eye[1],F.eye[2]);ship.rotation.set(0,0,F.roll);
    const v=Math.max(-1,Math.min(1,(p.vu||0)/Math.max(1,cfg.boost))),wd=width(p),g=geo;
    const s=calm||!shk?0:1;lev+=(v*1.4-lev)*Math.min(1,dt*10);sw+=(-v*s-sw)*Math.min(1,dt*5);
-   cab.position.set(sw*.22,s*Math.sin(clk*1.15)*.045,0);cab.rotation.z=s*(sw*.006+Math.sin(clk*.8)*.0012);
+   cab.position.set(sw*.22,s*Math.sin(clk*1.15)*.045,0);cab.rotation.x=F.cab;cab.rotation.z=s*(sw*.006+Math.sin(clk*.8)*.0012);
    // hood: exactly on the paddle line, exactly as wide as the paddle
-   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-(F.back+PT));hood.scale.set(wd/55,1,F.back+PT+ZR);
+   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/55;neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
    if(p.lives<lives)hit=1;lives=p.lives;hit=Math.max(0,hit-dt*.85);
    const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
@@ -2959,19 +3045,19 @@ const COCKPIT=(()=>{
    for(let j=0;j<6;j++){const t=(clk*.22+j/6)%1,on=one&&!calm&&ww>3?1:0,sc=on*(.35+t*1.3)*(1-t);tc.copy(KGR).multiplyScalar(.55+.5*t);put(i++,-(hw+ww*.88)+Math.sin(t*5+j*2)*.5-t*1.4,yw+.6+t*8,zw-1.5,Math.max(.001,sc),Math.max(.001,sc),Math.max(.001,sc),tc,t*2,t*3)}
    dyn.instanceMatrix.needsUpdate=true;dyn.instanceColor.needsUpdate=true;
    if(last<0||clk-last>1/15){last=clk;screens(p)}
-   lanes(p,c,wd);lane.visible=ship.visible=true;Object.assign(H0,{q:g,wd,hz:F.back+PT,hy:F.high-HOOD,hx:p.u-F.eye[0]});A.hides=hides}
-  const H0={q:null,wd:55,hz:58,hy:38,hx:0};
+   lanes(p,c,wd);lane.visible=ship.visible=true;Object.assign(H0,{q:g,wd,a:F.cab,hz:F.back+PT,hy:F.high-HOOD,hx:p.u-F.eye[0]});A.hides=hides}
+  const H0={q:null,a:0,wd:55,hz:58,hy:38,hx:0};
   // is this floor point (world x, z, height) behind the lower part of the cockpit? used by the 2D layer
-  function hides(X,Y,hh){const e=FPV.eye,dx=X-e[0],dz=e[2]-Y,dy=e[1]-hh,ax=Math.abs(dx),g=H0.q;if(dy<=0)return false;
-   if(dy>ax*(-SILL/CW))if(dz<=0||ax/dz>CW/24)return true;
-   if(dz<=0)return false;const q=dy/dz,s=ax/dz;if(q>(s<g.rr?g.qr:s<g.pr?g.qs:g.qw)&&s<CW/22)return true;
-   const t=H0.hy/dy;if(t<1){const z=dz*t;if(z<H0.hz&&Math.abs(dx*t-H0.hx)<H0.wd)return true}
+  function hides(X,Y,hh){const e=FPV.eye,dx=X-e[0],dz=e[2]-Y,dy=e[1]-hh,ax=Math.abs(dx),g=H0.q,ca=Math.cos(H0.a),sa=-Math.sin(H0.a),cz=dz*ca+dy*sa,cy=dy*ca-dz*sa;if(dy<=0)return false; // cz, cy: the same direction seen from the tipped cabin
+   if(cy>ax*(-SILL/CW))if(cz<=0||ax/cz>CW/24)return true;
+   if(dz<=0)return false;const q=cy/Math.max(.1,cz),s=ax/Math.max(.1,cz);if(q>(s<g.rr?g.qr:s<g.pr?g.qs:g.qw)&&s<CW/22)return true;
+   const t=H0.hy/dy;if(t<1){const z=dz*t;if(z<H0.hz&&Math.abs(dx*t-H0.hx)<(z>H0.hz-2*PT?H0.wd:19))return true}
    return false}
   return {update,
    hide(){if(ship.visible){ship.visible=lane.visible=false;A.hides=NONE;lives=0;hit=0}},
    // the screens go on top of the finished picture, at full resolution
    overlay(cam){if(!ship.visible)return;cab.updateWorldMatrix(true,false);ovG.matrix.copy(cab.matrixWorld);ovG.matrixWorldNeedsUpdate=true;const a=renderer.autoClear;renderer.autoClear=false;renderer.render(ov,cam);renderer.autoClear=a},
-   dispose(){world.remove(ship);world.remove(lane);for(const o of [cabin,hood,dyn,lane])if(o){o.geometry.dispose();o.dispose?.()}panel?.geometry.dispose();for(const o of [tex,ptex,cabM,hoodM,dyn.material,lane.material,pM])o.dispose();A.hides=NONE;A.panel=null}}}
+   dispose(){world.remove(ship);world.remove(lane);for(const o of [cabin,hood,neck,dyn,lane])if(o){o.geometry.dispose();o.dispose?.()}panel?.geometry.dispose();for(const o of [tex,ptex,cabM,hoodM,dyn.material,lane.material,pM])o.dispose();A.hides=NONE;A.panel=null}}}
  return A})();
 
 
@@ -4441,6 +4527,7 @@ function retroView(){
    // rolling: turn about the axis across the path; the spin eases off at speed so fast balls do not flicker
    const br=BR*(lk?lk[3]:1),mx=b.x-v.x,mz=b.y-v.z,ml=v.id===b.id?Math.hypot(mx,mz):0;v.id=b.id;v.x=b.x;v.z=b.y;
    if(ml>.01&&ml<150){const w=ml/br;v.roll.premultiply(rollQ.setFromAxisAngle(rollA.set(mz/ml,0,-mx/ml),w/(1+w/(rdt*22+1e-3)))).normalize()}
+   if(b.spn)v.roll.premultiply(rollQ.setFromAxisAngle(Yax,-b.spn*rdt*14)); // side spin from a slicing hit
    v.mesh.quaternion.copy(v.grp.quaternion).invert().multiply(v.roll);
    if(SMOOTH)v.mat.uniforms.uPat.value=b.t==='mr'?2:BPAT;
    if(b.t==='mr'&&!z&&b.cap<0)v.grp.position.y+=Math.abs(Math.sin(T*2.1+b.id))*24; // low gravity: moon rocks bound along
@@ -4798,7 +4885,7 @@ function netEnd(){if(Net.role==='host')netSet({ep:0,s:null,E:[],dr:null})}
 function netSnap(){
  return {k:Net.k++,lv:room.lv,ph:room.ph,tm:r1(room.timer),fu:r1(room.fuse),so:r1(room.solo),sp:room.spawned,to:room.total,wi:room.wi,wt:r1(room.spT),wn:room.waves.length,rn:room.rounds||0,bz:room.c.BOWLZ,wa:r3(room.aim?.ang||0),w:room.win??-1,dl:room.dl>0?r1(room.dl):0,
   P:room.P.map(p=>[r1(p.u),Math.round(p.vu)||0,p.lives,p.mag?1:0,p.pulse?1:0,r3(p.ch),r3(p.cd),r3(p.aim),p.guard||0,p.score,p.disabled?1:0,p.fast?1:0,r1(p.reload||0),r3(p.pc||0),r3(p.ult||0),(p.inv||[]).map(k=>k[0]).join('')]),
-  B:room.balls.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.z),Math.round(b.vx),Math.round(b.vy),b.last??-1,b.cap??-1,b.hot>0?r1(b.hot):0,b.bomb?r1(b.bomb):0,b.bolt>0?r3(b.bolt):0,b.t?BT_KEYS.indexOf(b.t)+1:0,b.cz>0?r1(b.cz):0]),Q:rulesSnap(room)};
+  B:room.balls.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.z),Math.round(b.vx),Math.round(b.vy),b.last??-1,b.cap??-1,b.hot>0?r1(b.hot):0,b.bomb?r1(b.bomb):0,b.bolt>0?r3(b.bolt):0,b.t?BT_KEYS.indexOf(b.t)+1:0,b.cz>0?r1(b.cz):0,b.spn?r3(b.spn):0]),Q:rulesSnap(room)};
 }
 function netPushSnap(){
  Net.recent=Net.recent.filter(x=>clock-x.t<.8).slice(-24);
@@ -4860,7 +4947,7 @@ function applySnap(m,E){
  // The snapshot is a little old and my move needs time to reach the host: run the balls ahead by the ping, then glide to the new spot instead of jumping.
  const lead=Math.min(.14,((typeof SOC!=='undefined'&&SOC.rtt)||0)/1000);
  room.balls=m.B.map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]),[vx,vy]=Engine.toL(c,my,a[4],a[5]),o=old.get(a[0]);
-  const b={id:a[0],x,y,z:a[3],vx,vy,last:R(a[6]),cap:R(a[7]),hot:a[8],bomb:a[9],bolt:a[10],t:BT_KEYS[a[11]-1]||0,cz:a[12]||0,trail:o?.trail||[],ox:0,oy:0};
+  const b={id:a[0],x,y,z:a[3],vx,vy,last:R(a[6]),cap:R(a[7]),hot:a[8],bomb:a[9],bolt:a[10],t:BT_KEYS[a[11]-1]||0,cz:a[12]||0,spn:a[13]||0,trail:o?.trail||[],ox:0,oy:0};
   if(!b.z&&b.cap<0)guestBall(b,lead);
   if(o&&!b.z&&!o.z){const ox=o.x-b.x,oy=o.y-b.y;if(Math.hypot(ox,oy)<150){b.ox=ox;b.oy=oy;b.x=o.x;b.y=o.y}}
   return b});
@@ -4874,20 +4961,19 @@ function applySnap(m,E){
  if(m.ph==='over'){$('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';mode(false);renderLobby()}
 }
 // Guest-side ball motion between snapshots; my own returns and solid walls show at once
-function guestBall(b,dt){const c=room.c,p=room.P[0];for(let left=dt;left>1e-4;left-=.008){const h=Math.min(.008,left);if(Math.hypot(b.x,b.y)>=A+8)return;b.x+=b.vx*h;b.y+=b.vy*h;
-  if(b.vy>0&&p.lives>0&&b.y+10>c.PY-8&&b.y-10<c.PY+8&&Math.abs(b.x-p.u)<width(p)+6){b.vy=-Math.abs(b.vy);b.y=c.PY-18}
+function guestBall(b,dt){const c=room.c;for(let left=dt;left>1e-4;left-=.008){const h=Math.min(.008,left);if(Math.hypot(b.x,b.y)>=A+8)return;if(b.spn)Engine.curve(b,h);b.x+=b.vx*h;b.y+=b.vy*h;Engine.clear(room,b,true);
   for(let s=0;s<room.N;s++){if(room.P[s].lives>0)continue;const ly=-b.x*c.sn[s]+b.y*c.cs[s],vn=-b.vx*c.sn[s]+b.vy*c.cs[s];if(ly>c.A-10&&vn>0){b.vx+=2*vn*c.sn[s];b.vy-=2*vn*c.cs[s]}}}}
 function guestPaddles(dt){for(let i=1;i<room.N;i++){const p=room.P[i];if(p.nu==null)continue;p.nu+=(p.vu||0)*dt*.6;p.u+=(p.nu-p.u)*(1-Math.exp(-dt*22))}}
 function netClientTick(dt){
  const p=room.P[0],c=room.c;clock+=dt;
- const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*dt*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=MEV.move(room,0,Math.max(-mx,Math.min(mx,tg-p.u)),dt);
- if(p.lives>0){const u0=p.u;p.u=Math.max(-lim,Math.min(lim,p.u+mv));p.vu=(p.u-u0)/Math.max(dt,1e-3)}
+ const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=MEV.move(room,0,Engine.glide(p,tg,mx,dt),dt);
+ if(p.lives>0){const u0=p.u;p.u=Math.max(-lim,Math.min(lim,p.u+mv));p.vu=(p.u-u0)/Math.max(dt,1e-3);if(!mv||Math.abs(p.u)>=lim)p.v0=p.vu}
  if(p.fire){Net.fireN++;p.fire=false}
  guestPaddles(dt);const k=1-Math.exp(-dt*13);
  for(const b of room.balls){
   if(b.z>0){b.vz=(b.vz||0)-(b.t==='mr'?520:1500)*dt;b.z=Math.max(0,b.z+b.vz*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;continue}
   if(b.ox||b.oy){b.x-=b.ox*k;b.y-=b.oy*k;b.ox*=1-k;b.oy*=1-k}if(b.cz>0)b.cz-=dt;
-  if(b.cap<0)guestBall(b,dt);
+  if(b.cap<0)guestBall(b,dt);Engine.clear(room,b);
   if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);if(b.trail.length>MEV.trail(b))b.trail.shift()}
  Net.sendAcc+=dt;
  if(Net.sendAcc>=1/60){Net.sendAcc=0;netSet({i:{u:r1(p.u),p:p.pull?1:0,a:p.alt?1:0,aim:r3(p.aim),fa:p.fast?1:0,f:Net.fireN,b:Net.bombN,U:Net.ultN||0,I:Net.itemQ||0}})}
@@ -6026,7 +6112,7 @@ function paintField(){
  // Aim guide: a thin dotted beam to the goal it will reach, with the first bounce previewed faintly
  let hero=room.P[0];
  if((hero.mag&&!hero.pulse||MEV.isGun(room,0))&&hero.lives>0){
-  let [x,y]=FPV.was?[hero.u,room.c.PY-1]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
+  let [x,y]=FPV.was?[hero.u,room.c.PY-36]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
   for(let seg=0;seg<2;seg++){
    const [u,v,index]=Engine.rayHit(room.c,x,y,dx,dy);
    const lx=u*room.c.cs[index]+v*room.c.sn[index],valid=room.P[index].lives>0&&Math.abs(lx)<room.c.G;

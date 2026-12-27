@@ -1148,6 +1148,7 @@ function retroView(){
    // rolling: turn about the axis across the path; the spin eases off at speed so fast balls do not flicker
    const br=BR*(lk?lk[3]:1),mx=b.x-v.x,mz=b.y-v.z,ml=v.id===b.id?Math.hypot(mx,mz):0;v.id=b.id;v.x=b.x;v.z=b.y;
    if(ml>.01&&ml<150){const w=ml/br;v.roll.premultiply(rollQ.setFromAxisAngle(rollA.set(mz/ml,0,-mx/ml),w/(1+w/(rdt*22+1e-3)))).normalize()}
+   if(b.spn)v.roll.premultiply(rollQ.setFromAxisAngle(Yax,-b.spn*rdt*14)); // side spin from a slicing hit
    v.mesh.quaternion.copy(v.grp.quaternion).invert().multiply(v.roll);
    if(SMOOTH)v.mat.uniforms.uPat.value=b.t==='mr'?2:BPAT;
    if(b.t==='mr'&&!z&&b.cap<0)v.grp.position.y+=Math.abs(Math.sin(T*2.1+b.id))*24; // low gravity: moon rocks bound along

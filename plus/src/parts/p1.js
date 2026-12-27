@@ -30,12 +30,13 @@ evMax:['Most balls in play during an event',2,20,1,8,'','New balls wait while th
 ultDur:['Ultimate shield time',2,15,.5,10,' s','How long the big shield stays up'],
 draftT:['Shop + card timer (0 = off)',0,60,5,30,' s','Time for the shop and the cards together'],
 angle:['Camera height',32,90,1,35,'°','Low = 3D view, 90 = straight from above'],
+fpHigh:['First person: view height',0,100,5,35,' %','Low = right behind your ship. High = you look down on it from above. Looking up or down in a match moves you around this height'],
 fpFov:['First person: field of view',55,100,1,74,'°','Higher = you see more around you'],
 fpSens:['First person: look speed',.3,3,.05,1,'×','How fast your head turns with the mouse or stick'],
 pix:['Pixel size',1,6,1,1,' px','Bigger = more retro']};
 const TUNE=[['Rounds and waves','How many balls come, and when',['rounds','ballR','waveMax','wave','rate']],['Balls','How balls move',['speed','kick','bowlH']],['Paddle','How your ship moves',['move','boost']],
 ['Magnet and shot','Hold the magnet to catch balls, then fire them where you aim',['magRad','magCool','hold','power','cool']],['Pulse','A push without the magnet: throws every ball near you away, no aiming',['pulseRad','pulsePow','pulseHold','pulseCool']],
-['Map events','Volcano, hurricane, black hole and the others',['evRate','evDur','evMax']],['Ultimate and shop','',['ultDur','draftT']],['Picture','Only changes how it looks for you',['angle','fpFov','fpSens','pix']]];
+['Map events','Volcano, hurricane, black hole and the others',['evRate','evDur','evMax']],['Ultimate and shop','',['ultDur','draftT']],['Picture','Only changes how it looks for you',['angle','fpHigh','fpFov','fpSens','pix']]];
 let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}');if(localStorage.swarmTune!=='4'){saved={};localStorage.swarmTune='4'}}catch{} // new defaults replace the old saved values once
 function change(k,v){let a=defs[k];$(k).value=v;cfg[k]=+$(k).value;$(k+'Out').value=cfg[k]+a[5];try{localStorage.swarmRetro2=JSON.stringify(cfg)}catch{}}
 $('sliders').innerHTML=TUNE.map(([t,d,L],i)=>'<details class="tune"'+(i?'':' open')+'><summary>'+t+(d?'<small>'+d+'</small>':'')+'</summary>'+L.map(k=>{const [name,min,max,step,,,hint]=defs[k];return '<label><div class="row">'+name+'<output id="'+k+'Out"></output></div><small>'+hint+'</small><input id="'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"></label>'}).join('')+'</details>').join('');

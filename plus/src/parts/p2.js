@@ -103,7 +103,7 @@ const RULES=(()=>{
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 const Engine = (() => {
-  const DT = 1 / 240, PT = 8, MAXHOLD = 4, tau = 2 * Math.PI;
+  const DT = 1 / 240, MAXHOLD = 4, tau = 2 * Math.PI;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const mk = o => { o.PY = o.A - 24; o.cs = []; o.sn = []; for (let s = 0; s < o.N; s++) { const a = s * 2 * Math.PI / o.N; o.cs.push(Math.cos(a)); o.sn.push(Math.sin(a)); }
     o.L = o.A * Math.tan(Math.PI / o.N); o.T = Math.max(38, o.L * .1); o.RF = o.T / Math.tan(Math.PI / o.N); o.G = o.L - o.T; // every corner is a smooth arc (radius RF) that starts where the goal mouth ends
@@ -133,7 +133,46 @@ const Engine = (() => {
   function resetPlayers(r) { r.P.forEach((p, i) => { Object.assign(p, newP(r.c), { name: r.seats[i] ? 'YOU' : 'BOT', pers: i % PERSONAS.length }); }); }
   const mates = (r, a, b) => r.mode === 'team' && a >= 0 && b >= 0 && r.P[a].team === r.P[b].team;
   const BT = b => BALL_TYPES[b.t] || NOBT, NOBT = {};
-  const rad = b => (b.t && BALL_TYPES[b.t].r) || 10;
+  const rad = b => (b.t && BALL_TYPES[b.t].r) || 10, mass = b => BT(b).mass || (rad(b) / 10) ** 2; // weight: by kind, else by size
+  // ---- solid ships: the body is as wide as the paddle and as deep as the model, with round front corners (HR). Behind its middle the flanks run
+  // straight on to the goal line, so nothing gets wedged behind a ship. Positions are relative to the middle of the ship, y < 0 = in front of it. ----
+  const HD = 17.5, HR = 14, hn = [0, -1]; // half depth, corner radius, normal found by the last gap()
+  function gap(w, x, y, br) { // free space between the hull and a ball of radius br
+    const k = Math.min(HR, w), sg = x < 0 ? -1 : 1, qx = Math.abs(x) - w + k, qy = (y < 0 ? -y : 0) - HD + k;
+    if (qx > 0 && qy > 0) { const d = Math.hypot(qx, qy); hn[0] = sg * qx / d; hn[1] = -qy / d; return d - k - br; }
+    if (qy >= qx) { hn[0] = 0; hn[1] = -1; return qy - k - br; }
+    hn[0] = sg; hn[1] = 0; return qx - k - br;
+  }
+  // first touch on the way from (x,y) to (x+mx,y+my): 0..1, or -1. No speed is too fast for it.
+  function sweep(w, x, y, mx, my, br) {
+    const len = Math.hypot(mx, my) || 1e-9; let t = 0;
+    for (let i = 0; i < 14; i++) { const g = gap(w, x + mx * t, y + my * t, br); if (g < .02) return t; if ((t += g / len) > 1) return -1; }
+    return t;
+  }
+  // push a ball out of every ship; bounce = also turn it round (guests, between two snapshots)
+  function clear(r, b, bounce) {
+    const c = r.c, br = rad(b);
+    for (let s = 0; s < r.N; s++) { const p = r.P[s], ly = -b.x * c.sn[s] + b.y * c.cs[s]; if (!(p.lives > 0) || ly < c.PY - HD - br || ly > c.A) continue;
+      const [lx] = toL(c, s, b.x, b.y), g = gap(width(p), lx - p.u, ly - c.PY, br); if (g >= 0) continue;
+      const nx = hn[0], ny = hn[1]; [b.x, b.y] = toW(c, s, lx - nx * g, ly - ny * g);
+      if (bounce) { const [vx, vy] = toL(c, s, b.vx, b.vy), vn = (vx - (p.vu || 0)) * nx + vy * ny; if (vn < 0) [b.vx, b.vy] = toW(c, s, vx - 2 * vn * nx, Math.min(vy - 2 * vn * ny, 0)); } }
+  }
+  // spin bends the path a little and wears off
+  const curve = (b, dt) => { const a = b.spn * dt, vx = b.vx; b.vx -= b.vy * a; b.vy += vx * a; b.spn *= 1 - 1.4 * dt; if (Math.abs(b.spn) < .01) b.spn = 0; };
+  // where and when a ball reaches the front of seat 0's ship: [x, seconds]
+  function arrive(c, b) {
+    const Y = c.PY - HD - rad(b), t = (Y - b.y) / b.vy; if (!b.spn || t <= 0) return [b.x + b.vx * Math.max(0, t), Math.max(0, t)];
+    const q = { x: b.x, y: b.y, vx: b.vx, vy: b.vy, spn: b.spn }, h = t / 8; let T = 0;
+    while (T < t * 2) { curve(q, h); if (q.vy < 20) break; if (q.y + q.vy * h >= Y) { const l = (Y - q.y) / q.vy; return [q.x + q.vx * l, T + l]; } q.x += q.vx * h; q.y += q.vy * h; T += h; }
+    return [b.x + b.vx * t, t];
+  }
+  // ships have weight: they pick up speed, brake and settle. Returns the way made in dt; max = top speed, k = how tightly it follows.
+  function glide(p, to, max, dt, k = 32) {
+    let d = 0; if (!(dt > 0)) return 0; // the first frame of a match can come with a small negative dt
+    for (let n = Math.ceil(dt / .005), h = dt / n; n > 0; n--) { const a = Math.max(max, Math.abs(p.v0 || 0), 200) * 40 * h, want = Math.max(-max, Math.min(max, (to - p.u - d) * k)); p.v0 = (p.v0 || 0) + Math.max(-a, Math.min(a, want - (p.v0 || 0))); d += p.v0 * h; }
+    return d;
+  }
+  const SLOT = [[0, 0], [-21, 0], [21, 0], [-10.5, -19], [10.5, -19], [-31.5, -19], [31.5, -19], [0, -38]]; // how held balls stack in front of the ship
   // Pick who the next wave is aimed at: consecutive living players, rotating every wave.
   // 1 ball -> one player, 3 -> three neighbours, bigger waves cover everyone. r.aim.ang = direction the bowl tips.
   function nextAim(r) {
@@ -215,7 +254,7 @@ const Engine = (() => {
       const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
       const sp = (mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * (radial ? .9 + .65 * fall : 1.55) + 760 * f * fall * (radial ? cfg.pulsePow : cfg.power)) * (1 + p.m.shot + (radial ? .1 : .15)))) * (b.t === 'gi' ? .6 : b.t === 'hv' ? .85 : 1);
       const [wx, wy] = toW(c, s, dx, dy);
-      b.vx = wx * sp; b.vy = wy * sp; touch(b, s); b.cap = -1; b.bk = 0;
+      b.vx = wx * sp; b.vy = wy * sp; touch(b, s); b.cap = -1; b.bk = b.spn = 0;
       if (mode === 'minor') { b.surge = .35; }
       else { b.bolt = .29; b.trail = []; if (f > .85) { b.hot = 3; b.xd = p.m.dmg; } if (!radial && p.m.seek) { b.seek = 1.5; b.tx = hit[0]; b.ty = hit[1]; } }
     }
@@ -362,8 +401,8 @@ const Engine = (() => {
         continue; }
       if (!r.seats[s]) botThink(r, s);
       p.reload=Math.max(0,p.reload-dt);const lim = Math.max(1, G - width(p) - 10), tg = Math.max(-1, Math.min(1, p.tu)) * lim;
-      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * dt * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
-      const m = MEV.move(r, s, Math.max(-mx, Math.min(mx, tg - p.u)), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt;
+      const mx = (r.seats[s] ? (p.fast ? cfg.boost : cfg.move) * (r.seats[s].remote ? 1.5 : 1) : (c.botBase + Math.min(r.lv, 12) * 16) * (typeof BOT_LV !== 'undefined' ? 1 : L.spd)) * c.SP * (1 + p.m.speed) * magSlow(p, held[s]) * (p.fx.fz > 0 ? .45 : 1);
+      const m = MEV.move(r, s, glide(p, tg, mx, dt, r.seats[s]?.remote ? 90 : 32), dt), u0 = p.u; p.u = Math.max(-lim, Math.min(lim, p.u + m)); p.vu = (p.u - u0) / dt; if (!m || Math.abs(p.u) >= lim) p.v0 = p.vu;
       if (!play) { p.mag = p.pulse = p.fire = p.ultQ = false; p.ch = 0; continue; }
       if (p.ultQ) { p.ultQ = false; if (p.ult >= 1 && !MEV.isGun(r, s)) ultimate(r, s); }
       if (p.shd > 0) p.shd = Math.max(0, p.shd - dt);
@@ -452,15 +491,16 @@ const Engine = (() => {
       if (b.hot > 0) b.hot -= dt;
       if (b.cz > 0) b.cz -= dt;
       if (b.seek > 0) { b.seek -= dt; const sp = Math.hypot(b.vx, b.vy); let ang = Math.atan2(b.vy, b.vx); const want = Math.atan2(b.ty - b.y, b.tx - b.x), da = ((want - ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da)); b.vx = Math.cos(ang) * sp; b.vy = Math.sin(ang) * sp; }
-      b.cap = -1;
+      const was = b.cap; b.cap = -1;
       if (!ty.nomag) for (let s = 0; s < N; s++) { // magnets
         const p = r.P[s]; if (r.fuse || !p.mag || p.pulse || p.lives <= 0) continue;
         const [lx, ly] = toL(c, s, b.x, b.y);
         if (Math.hypot(lx - p.u, ly - PY) >= reach(p)) continue;
         let [vx, vy] = toL(c, s, b.vx, b.vy);
-        const hx=p.u+((b.id%3)-1)*20, hy=PY-36-(b.id%2)*18;
+        if (was !== s) { let u = 0; for (const q of r.balls) if (q !== b && q.cap === s) u |= 1 << q.slot; b.slot = 0; while (b.slot < 7 && u >> b.slot & 1) b.slot++; b.spn = 0; }
+        const hx=p.u+SLOT[b.slot][0], hy=PY-HD-br-8.5+SLOT[b.slot][1];
         const grip=1-Math.exp(-dt*132*(ty.grip||1));
-        vx+=((hx-lx)*24+p.vu-vx)*grip; vy+=((hy-ly)*24-vy)*grip; b.bolt=0; b.seek=0;
+        vx+=((hx-lx)*24+p.vu*.85-vx)*grip; vy+=((hy-ly)*24-vy)*grip; b.bolt=0; b.seek=0;
         [b.vx, b.vy] = toW(c, s, vx, vy); if (b.pcap !== s && b.last >= 0 && b.last !== s) { p.st.saves++; ultGain(p, .03); } b.pcap = s; b.cap = s; touch(b,s); break;
       }
       // Ultimate shield: a reverse magnet, every ball that reaches the bubble rebounds into the arena
@@ -474,6 +514,7 @@ const Engine = (() => {
       if (b.cap < 0) {
         if (b.t === 'zz' && (b.zt = (b.zt || .65) - dt) <= 0) { b.zt = .65; const a = (b.id % 2 ? 1 : -1) * (b.zs = -(b.zs || -1)) * .6, ca = Math.cos(a), sa = Math.sin(a); [b.vx, b.vy] = [b.vx * ca - b.vy * sa, b.vx * sa + b.vy * ca]; }
         const sp = Math.hypot(b.vx, b.vy) || 1, hi = bsb * 1.25; let ns = sp;
+        if (b.spn) curve(b, dt);
         if(sp===1 && !b.vx && !b.vy)b.vx=bsb; if (sp > hi && !(b.bolt>0) && !(b.surge>0)) ns = sp - (sp - hi) * 0.7 * dt; else if (sp < bsb * 0.9) ns = sp + (bsb - sp) * 2 * dt;
         b.vx *= ns / sp; b.vy *= ns / sp;
         let m = -1e9; for (let s = 0; s < N; s++) { const l = -b.x * c.sn[s] + b.y * c.cs[s]; if (l > m) m = l; }
@@ -498,6 +539,7 @@ const Engine = (() => {
       // pick-ups: a ball you touched last claims what it rolls over
       if (b.last >= 0) for (const q of r.pu) if (!q.dead && Math.hypot(b.x - q.x, b.y - q.y) < 22 + br) { if (grab(r, q, b, add)) q.dead = true; }
       for (let s = 0; s < N && !b.dead; s++) {
+        if (-b.x * c.sn[s] + b.y * c.cs[s] + br + 14 < Math.min(A - c.RF, PY - HD)) continue; // nowhere near this side
         const p = r.P[s], alive = p.lives > 0;
         let [lx, ly] = toL(c, s, b.x, b.y), [lvx, lvy] = toL(c, s, b.vx, b.vy), ch = false;
         if(ly>A-c.RF && Math.abs(lx)>G){
@@ -506,7 +548,7 @@ const Engine = (() => {
           if(phi>0 && phi<=Math.PI/N+1e-6 && dist>c.RF-br){
             const nx=-dx/dist,ny=-dy/dist,vn=lvx*nx+lvy*ny,push=dist-(c.RF-br);
             lx+=nx*push;ly+=ny*push;
-            if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
+            if(vn<0){lvx-=2*vn*nx;lvy-=2*vn*ny;if(b.spn){lvx-=ny*b.spn*80;lvy+=nx*b.spn*80;b.spn*=.4}const q=kf(Math.hypot(lvx,lvy));lvx*=q;lvy*=q;b.surge=.7;b.bk=(b.bk||0)+1;r.ev.push(['wall',b.x,b.y,s,1])}
             ch=true;
           }
         }
@@ -539,14 +581,31 @@ const Engine = (() => {
               if (p.lives <= 0) { if (p.m.phoenix) { p.m.phoenix = 0; p.lives = 2; r.ev.push(['phoenix', wx, wy, s]); } else { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
               b.dead = true; break;
             }
-          } else { ly = A - br; if (lvy > 0){ lvy = -lvy; const q=kf(Math.hypot(lvx,lvy)); lvx*=q; lvy*=q; b.surge=.7; b.bk=(b.bk||0)+1; r.ev.push(['wall',b.x,b.y,s,0]);} ch = true; }
+          } else { ly = A - br; if (lvy > 0){ lvy = -lvy; if(b.spn){lvx+=b.spn*80;b.spn*=.4} const q=kf(Math.hypot(lvx,lvy)); lvx*=q; lvy*=q; b.surge=.7; b.bk=(b.bk||0)+1; r.ev.push(['wall',b.x,b.y,s,0]);} ch = true; }
         }
-        if (alive && b.cap!==s && lvy > 0 && ly + br > PY - PT && ly - br < PY + PT && Math.abs(lx - p.u) < width(p) + br * 0.6) {
-          const sp0 = Math.hypot(lvx, lvy), ns = Math.min(sp0 * (1.06+p.m.rico) + 10, 1550);
-          lvx += ((lx - p.u) / width(p)) * 160 + p.vu * 0.25; lvy = -Math.abs(lvy);
-          let n = Math.hypot(lvx, lvy) || 1, dx = lvx / n, dy = lvy / n;
-          if (dy > -0.35) { dy = -0.35; dx = (dx < 0 ? -1 : 1) * Math.sqrt(1 - 0.1225); }
-          lvx = dx * ns; lvy = dy * ns; ly = PY - PT - br; ch = true;
+        const w = width(p), rx = lx - p.u, ry = ly - PY; let hit = false;
+        if (alive && ry > -HD - br - 12 && Math.abs(rx) < w + br + 20) {
+          const mx = (lvx - p.vu) * dt, my = lvy * dt, t = b.cap === s ? (gap(w, rx, ry, br) < 0 ? 1 : -1) : sweep(w, rx - mx, ry - my, mx, my, br);
+          if (t >= 0) { // surface touches surface: stop there, then rebound off the real contact normal
+            let cx = rx - mx * (1 - t), cy = ry - my * (1 - t); const g = Math.min(0, gap(w, cx, cy, br)), nx = hn[0], ny = hn[1]; cx -= nx * g; cy -= ny * g;
+            const vn = (lvx - p.vu) * nx + lvy * ny; ch = true;
+            if (vn < 0) {
+              lx = p.u + cx; ly = PY + cy;
+              if (b.cap === s) { lvx -= vn * nx; lvy -= vn * ny; } // a held ball slides round the hull
+              else if (b.hs === s && r.gt - b.ht < .2) { lvx -= 2 * vn * nx; lvy = -Math.abs(lvy - 2 * vn * ny); const n = Math.hypot(lvx, lvy); if (n > 1700) { lvx *= 1700 / n; lvy *= 1700 / n; } } // still brushing the same ship (or pinned between it and something): only a push, no second hit
+              else {
+                hit = true; const ns = Math.min(Math.hypot(lvx, lvy) * (1.06 + p.m.rico) + 10 + Math.max(0, p.vu * nx) * .4, 1550), slip = lvx - p.vu, sq = (b.spn || 0) * 90;
+                lvx -= 2 * vn * nx; lvy -= 2 * vn * ny; lvx -= ((cx / w) * 160 + p.vu * .25 + sq) * ny; // where you hit it steers, a moving ship drags it along, spin kicks
+                b.spn = Math.max(-.5, Math.min(.5, (b.spn || 0) * .35 - slip * ny * .0004));
+                const n = Math.hypot(lvx, lvy) || 1; const lo = -.35 - .5 * (1 + ny); // never flatter than this: a save goes back into the arena, off the flank even more so
+                let dx = lvx / n, dy = lvy / n; if (dy > lo) { dy = lo; dx = ((ny > -.7 ? nx : dx) < 0 ? -1 : 1) * Math.sqrt(1 - lo * lo); }
+                lvx = dx * ns; lvy = dy * ns; const out = (lvx - p.vu) * nx + lvy * ny; if (out < 40) { lvx += (40 - out) * nx; lvy += (40 - out) * ny; } // always leaves the hull
+              }
+            } else { const g2 = gap(w, rx, ry, br); if (g2 < 0) { lx -= hn[0] * g2; ly -= hn[1] * g2; } }
+          }
+        }
+        if (hit) {
+          b.ht = r.gt; b.hs = s;
           const sv = b.last >= 0 && b.last !== s && b.pcap !== s; if (sv) { p.st.saves++; ultGain(p, .03); } else ultGain(p, .012); b.pcap = -1;
           touch(b,s); b.bk = 0; const mu0 = mult(p); p.cb++; p.st.h++; p.st.hits++; p.st.cb = Math.max(p.st.cb, p.cb); p.score += mu0;
           const [wx, wy] = toW(c, s, lx, ly); r.ev.push(['h', Math.round(wx), Math.round(wy), s]);
@@ -562,12 +621,16 @@ const Engine = (() => {
     for (const q of add) if (!MEV.full(r)) r.balls.push(q);
     const bl = r.balls;
     for (let i = 0; i < bl.length; i++) for (let j = i + 1; j < bl.length; j++) {
-      const a = bl[i], b = bl[j]; if (a.dead || b.dead || a.web || b.web || a.z > 0 || b.z > 0 || a.t === 'gh' || b.t === 'gh') continue;
+      const a = bl[i], b = bl[j]; if (Math.abs(a.x - b.x) > 60 || Math.abs(a.y - b.y) > 60) continue; if (a.dead || b.dead || a.web || b.web || a.z > 0 || b.z > 0 || a.t === 'gh' || b.t === 'gh') continue;
       const ra = rad(a), rb = rad(b), dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
       if (d2 < (ra + rb) * (ra + rb) && d2 > 0) {
-        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny, ma = BT(a).mass || 1, mb = BT(b).mass || 1, wa = 2 * mb / (ma + mb), wb = 2 * ma / (ma + mb);
+        // go back to the moment they touched: that is where the true contact normal is
+        const R = ra + rb, ux = b.vx - a.vx, uy = b.vy - a.vy, uu = ux * ux + uy * uy, ud = dx * ux + dy * uy; let nx = dx, ny = dy;
+        if (ud < 0 && uu > 1) { const t = Math.min(dt * 1.5, (ud + Math.sqrt(ud * ud + uu * (R * R - d2))) / uu); nx -= ux * t; ny -= uy * t; }
+        const d = Math.sqrt(d2), nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        const rel = ux * nx + uy * ny, ma = mass(a), mb = mass(b), wa = 2 * mb / (ma + mb), wb = 2 * ma / (ma + mb);
         if (rel < -200)r.ev.push(["clack",a.x,a.y]);if (rel < 0) { a.vx += rel * nx * wa; a.vy += rel * ny * wa; b.vx -= rel * nx * wb; b.vy -= rel * ny * wb; }
-        const sep = (ra + rb - d), sa = sep * mb / (ma + mb), sb = sep * ma / (ma + mb); a.x -= nx * sa; a.y -= ny * sa; b.x += nx * sb; b.y += ny * sb;
+        const sep = R - d, sa = sep * mb / (ma + mb), sb = sep * ma / (ma + mb); a.x -= nx * sa; a.y -= ny * sa; b.x += nx * sb; b.y += ny * sb; clear(r, a); clear(r, b);
       }
     }
     r.balls = bl.filter(b => !b.dead);
@@ -609,7 +672,7 @@ const Engine = (() => {
     if (r.ph !== 'play') MEV.reset(r);
   }
   function startGameR(r) { if (RULES.cur().mode === 'daily' && r.seats.some(Boolean)) { const m = Math.random; Math.random = mulberry(RULES.daily().seed ^ 0x5eed); try { startGame(r); } finally { Math.random = m; } } else startGame(r); }
-  return {DT,mkRoom,startGame:startGameR,step,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain};
+  return {DT,mkRoom,startGame:startGameR,step,rayHit,toW,toL,hzPos,ghostVis,predict,useItem,ultimate,ultGain,clear,curve,arrive,glide,HD};
 })();
 
 // ================= RULES presentation: ball looks (p4 hook), floor overlay, popups, menu, online helpers =================
