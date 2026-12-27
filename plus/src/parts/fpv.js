@@ -6,6 +6,9 @@ const FPV=(()=>{
   want:()=>VFX.opt.cam==='first',
   // live = the picture is first person right now (knocked out, menu, photo mode and couch 2P use the arena camera)
   on:()=>F.want()&&playing&&!!view&&couchSeat==null&&!VFX.photoOn&&room.P[0].lives>0&&!room.P[0].disabled,
+  // short key reminder at the start and whenever the view is switched on
+  tip(){if(!F.on())return;const L=a=>(CTL.binds()[a]||[]).filter(Boolean).map(CTL.label)[0],v=L('camMode'),l=L('left'),r=L('right');
+   note=(isTouch()?'DRAG TO LOOK':CTL.scheme==='pad'?'RIGHT STICK LOOKS':CTL.pointer()?'MOUSE LOOKS'+(F.mouseSteers()?' AND STEERS':''):L('aimL')+' '+L('aimR')+' LOOK')+(l&&r&&!isTouch()&&CTL.scheme!=='pad'?' · '+l+' '+r+' MOVE':'')+(v&&!isTouch()?' · '+v+' CHANGES VIEW':'');until=clock+6},
   reset(){F.yaw=0;F.pitch=-.12;F.u=room.P[0].u;F.roll=0;F.lx=null},
   turn(dx,dy){F.yaw=Math.max(-YMAX,Math.min(YMAX,F.yaw+dx));F.pitch=Math.max(PDN,Math.min(PUP,F.pitch-dy))},
   mouseSteers:()=>CTL.scheme==='mouse',

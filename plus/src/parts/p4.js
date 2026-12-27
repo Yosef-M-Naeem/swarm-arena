@@ -59,7 +59,7 @@ const VFX=(()=>{
   host.querySelectorAll('select').forEach(s=>s.onchange=()=>api.set(s.dataset.k,s.value));sync()}
  const api={opt,SKINS,reduced,quality,toast,mount,photoOn:false,photoCam:{yaw:0,pitch:0,zoom:1},filter:0,wantShot:false,replayReq:false,
   set(k,v){if(!(k in D))return;opt[k]=typeof D[k]==='number'?+v:v;try{localStorage.swarmVfx=JSON.stringify(opt)}catch{}
-   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
+   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want();FPV.tip()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
   photo(on=!api.photoOn){if(!view)return;api.photoOn=on;document.body.classList.toggle('vfxPhoto',on);api.photoCam={yaw:0,pitch:0,zoom:1};
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
    const h=el('vfxHint');h.hidden=!on;h.textContent='PHOTO MODE · drag to orbit · wheel to zoom · F filter · S save PNG · O / Esc or tap here to exit';h.onclick=()=>api.photo(false);},
@@ -926,7 +926,7 @@ function retroView(){
     dm.position.set(wx,fl(p.u,PY)+6+R0*.62*Math.sin(el),wz);dm.rotation.set(0,-a,0);dm.scale.setScalar(L?.7:1);dm.updateMatrix();shM.setMatrixAt(k,dm.matrix);shM.setColorAt(k,tc.copy(PC[i]).lerp(Kffffff,.35+.2*Math.sin(T*5+j)).multiplyScalar(fade))}
    // frozen, mafia, cops
    const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1}
-   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss;if(boss)dd.hat.position.set(p.u,y+24+Math.sin(T*3)*1.5,PY);dd.sr.forEach((b,j)=>{b.visible=cop;if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(Math.floor(T*2.5)%2===j?1:.35)}})
+   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.was);if(boss)dd.hat.position.set(p.u,y+24+Math.sin(T*3)*1.5,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.was);if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(Math.floor(T*2.5)%2===j?1:.35)}})
     if(m.st==='spin')floorU.uAim.value[i]=m.lit===i?1:floorU.uAim.value[i]*.9;else if(boss)floorU.uAim.value[i]=Math.max(floorU.uAim.value[i],.7)}}
   shM.instanceMatrix.needsUpdate=true;if(shM.instanceColor)shM.instanceColor.needsUpdate=true;
   // roulette wheel on the bowl's lamps points at the lit seat
@@ -1119,10 +1119,10 @@ function retroView(){
  }
  const span=()=>{const p=room.P[0],lim=Math.max(1,G-width(p));return project(lim,PY,fl(lim,PY)+10)[0]-project(0,PY,10)[0]};
  return {dbg:{weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
-  ship:s=>{const [x,y,z]=shipW(s);return project(x,z,y)},
+  ship:s=>{if(FPV.was&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseX:u=>project(0,PY,10)[0]+u*span(),
   mouseU:x=>(x-project(0,PY,10)[0])/span(),
-  label:s=>{const [x,z]=toW(s,0,A+92);return project(x,z,40)},
+  label:s=>{const [x,z]=toW(s,0,A+92);const q=project(x,z,FPV.was?78:40);if(FPV.was)q[1]-=16;return q},
   effect(e){let [x,y]=project(e.x,e.y,fl(e.x,e.y)+12);let k=project(e.x+1,e.y,0)[0]-project(e.x,e.y,0)[0];g.save();g.translate(x,y);g.scale(k,k*squash);g.translate(-e.x,-e.y)}}
 }
 let view,sceneKey='';

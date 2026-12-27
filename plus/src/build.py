@@ -139,7 +139,8 @@ h2{font:700 18px Space,monospace;letter-spacing:.2em;margin:0}
 .ctlFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:11px;color:var(--mute)}.ctlFoot button{flex:none;border:1px solid var(--line2);padding:7px 10px;font-size:11px;letter-spacing:.1em;color:var(--ink)}
 @media(max-width:520px){.ptabs button{font-size:10px;letter-spacing:.04em;padding-inline:4px}.ctlScheme{grid-template-columns:repeat(2,1fr)}.ctlRow{grid-template-columns:1fr 84px 84px}.bind{font-size:11px}.ctlFoot{flex-direction:column;align-items:stretch}#panel{padding:16px}}
 @media(max-width:1000px){nav span{display:none}footer{gap:6px 16px;font-size:11px}}
-@media(max-height:640px){footer{display:none}main{gap:10px;bottom:16px;top:70px}.logo{max-height:24vh}}
+@media(max-height:740px){footer{display:none}main{bottom:16px}}
+@media(max-height:640px){main{gap:10px;bottom:16px;top:70px}.logo{max-height:24vh}}
 @media(max-height:820px){body:has(main.net) footer{display:none}main.net{bottom:16px}}
 @media(max-aspect-ratio:9/10){
  #fade{background:linear-gradient(0deg,#07080ef5 0,#07080ed0 42%,#07080e00 60%)}
@@ -176,7 +177,7 @@ h1{position:relative}.plusLogo{display:block;stroke:none;width:34%;height:auto;m
 .toast .px{width:24px;height:24px;color:var(--acc)}.toast small{display:block;font-size:10px;letter-spacing:.2em;color:var(--acc)}.toast b{font-size:12px;letter-spacing:.06em;font-weight:600}
 .toast.out{opacity:0;transition:opacity .3s}@keyframes tin{from{transform:translateX(24px);opacity:0}}
 /* kill feed */
-#feed{position:fixed;left:16px;top:16px;display:flex;flex-direction:column;gap:4px;pointer-events:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;z-index:2}
+#feed{position:fixed;left:16px;top:84px;display:flex;flex-direction:column;gap:4px;pointer-events:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;z-index:2}
 #feed div{background:#07080ecc;border-left:2px solid var(--line2);padding:4px 8px;color:var(--ink);white-space:nowrap}#feed i{font-style:normal;color:var(--mute)}#feed b{font-weight:700}
 /* pause menu */
 #pauseMenu{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#05060b66}

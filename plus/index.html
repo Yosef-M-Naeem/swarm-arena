@@ -93,7 +93,8 @@ h2{font:700 18px Space,monospace;letter-spacing:.2em;margin:0}
 .ctlFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:11px;color:var(--mute)}.ctlFoot button{flex:none;border:1px solid var(--line2);padding:7px 10px;font-size:11px;letter-spacing:.1em;color:var(--ink)}
 @media(max-width:520px){.ptabs button{font-size:10px;letter-spacing:.04em;padding-inline:4px}.ctlScheme{grid-template-columns:repeat(2,1fr)}.ctlRow{grid-template-columns:1fr 84px 84px}.bind{font-size:11px}.ctlFoot{flex-direction:column;align-items:stretch}#panel{padding:16px}}
 @media(max-width:1000px){nav span{display:none}footer{gap:6px 16px;font-size:11px}}
-@media(max-height:640px){footer{display:none}main{gap:10px;bottom:16px;top:70px}.logo{max-height:24vh}}
+@media(max-height:740px){footer{display:none}main{bottom:16px}}
+@media(max-height:640px){main{gap:10px;bottom:16px;top:70px}.logo{max-height:24vh}}
 @media(max-height:820px){body:has(main.net) footer{display:none}main.net{bottom:16px}}
 @media(max-aspect-ratio:9/10){
  #fade{background:linear-gradient(0deg,#07080ef5 0,#07080ed0 42%,#07080e00 60%)}
@@ -130,7 +131,7 @@ h1{position:relative}.plusLogo{display:block;stroke:none;width:34%;height:auto;m
 .toast .px{width:24px;height:24px;color:var(--acc)}.toast small{display:block;font-size:10px;letter-spacing:.2em;color:var(--acc)}.toast b{font-size:12px;letter-spacing:.06em;font-weight:600}
 .toast.out{opacity:0;transition:opacity .3s}@keyframes tin{from{transform:translateX(24px);opacity:0}}
 /* kill feed */
-#feed{position:fixed;left:16px;top:16px;display:flex;flex-direction:column;gap:4px;pointer-events:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;z-index:2}
+#feed{position:fixed;left:16px;top:84px;display:flex;flex-direction:column;gap:4px;pointer-events:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;z-index:2}
 #feed div{background:#07080ecc;border-left:2px solid var(--line2);padding:4px 8px;color:var(--ink);white-space:nowrap}#feed i{font-style:normal;color:var(--mute)}#feed b{font-weight:700}
 /* pause menu */
 #pauseMenu{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#05060b66}
@@ -1137,7 +1138,7 @@ function rulesOverlay(){
  // hazards: dotted floor rings and textures, fade in with the hazard strength
  if(room.ph!=='lobby')for(const h of room.hz||[]){
   const [hx,hy]=Engine.hzPos(room,h),col=HAZARDS[h.k]?.col||'#fff',a=.25+.5*hzA,s=S(scale*7);
-  if(h.k==='ip'){const [bx,by]=px(hx,hy,0),[,ty]=px(hx,hy,46),w=S(scale*h.r*1.6);g.globalAlpha=.9;g.fillStyle='#9fc4d4';g.fillRect(Math.round(bx-w/2),Math.round(ty),w,Math.round(by-ty));g.fillStyle=col;g.fillRect(Math.round(bx-w/2),Math.round(ty),Math.round(w/2),Math.round(by-ty));g.fillRect(Math.round(bx-w/2),Math.round(ty)-P,w,P*2);continue}
+  if(h.k==='ip'){const [bx,by]=px(hx,hy,0),[,ty]=px(hx,hy,46),w=S((FPV.was?FPV.px:scale)*h.r*1.6);if(bx<-99)continue;g.globalAlpha=.9;g.fillStyle='#9fc4d4';g.fillRect(Math.round(bx-w/2),Math.round(ty),w,Math.round(by-ty));g.fillStyle=col;g.fillRect(Math.round(bx-w/2),Math.round(ty),Math.round(w/2),Math.round(by-ty));g.fillRect(Math.round(bx-w/2),Math.round(ty)-P,w,P*2);continue}
   const n=Math.max(12,Math.floor(h.r/5));
   if(h.k==='gw'){for(let ring=1;ring<=3;ring++){const rr=h.r*ring/3*(1-((gt*.5)%1)/3),m=Math.floor(n*ring/3);for(let i=0;i<m;i++){const an=i/m*tau+gt*(.6/ring),[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,s,col,a*(.35+.2*ring))}}const [cx0,cy0]=px(hx,hy);dot(cx0,cy0,s*2,'#1a1430',.9*a);continue}
   if(h.k==='dd'){for(let i=0;i<28;i++){const f=i/28,an=f*tau*2.2+gt*5,rr=h.r*f,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr,4+f*26);dot(x,y,s,col,a*(1-f*.5))}continue}
@@ -1146,7 +1147,7 @@ function rulesOverlay(){
  }
  // pick-ups: a small floating pixel plate with a glyph, blinking before it expires
  for(const q of room.pu||[]){const d=PICKUPS[q.k];if(!d)continue;if(q.t<3&&(clock*6|0)%2)continue;
-  const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),[sx,sy]=px(q.x,q.y,1),w=S(scale*26);
+  const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),[sx,sy]=px(q.x,q.y,1),w=S((FPV.was?FPV.px:scale)*26);if(x<-99)continue;
   dot(sx,sy,S(w*.8),'#000',.3);g.globalAlpha=1;g.fillStyle='#0b0d15';g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,w);g.fillStyle=d.col;
   g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,P);g.fillRect(Math.round(x-w/2),Math.round(y+w/2)-P,w,P);g.fillRect(Math.round(x-w/2),Math.round(y-w/2),P,w);g.fillRect(Math.round(x+w/2)-P,Math.round(y-w/2),P,w);
   if(typeof ptext==='function')ptext(d.g,x,y,Math.max(1,Math.round(w/14)),d.col,'center',false)}
@@ -2364,7 +2365,7 @@ function mode(on){
 // Couch 2P: the second human sits on the opposite side and plays on the arrow keys (or a second controller)
 let couchSeat=null,t2=0,prevAlt2=false;
 const P2KEYS=new Set(['k:ArrowLeft','k:ArrowRight','k:ArrowUp','k:ArrowDown','k:ShiftRight','k:Enter','k:NumpadEnter']);
-function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;FPV.reset();LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();
+function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;FPV.reset();LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();FPV.tip();
  if(!Net.role&&INP.couch){couchSeat=room.N/2;room.seats[couchSeat]={couch:1};room.P[couchSeat].name='P2';names[couchSeat]='P2';t2=0;sceneKey='';ensureView();note='P2: ← → MOVE · ↑ MAGNET · ↓ FIRE';until=clock+4}}
 function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch()}
 $('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'){if(!Net.spec&&Net.seat!=null){netSet({rdy:Net.mine.rdy?0:1});sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);renderLobby()}return}if(onlineMode&&!Net.role)return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
@@ -2531,7 +2532,7 @@ function input(dt){
  if(pull&&Math.abs(gp?.axes[2]||0)>Math.max(.16,dz))p.aim=gp.axes[2];
  if(pull&&stick.on&&Math.abs(stick.x)>.12)p.aim=Math.max(-1,Math.min(1,stick.x));
  if(pull)p.aim=Math.max(-1,Math.min(1,p.aim+dt*(p.fast?.52:1.55)*(Number(P1('aimR'))-Number(P1('aimL')))));
- if(fp){FPV.aim(p);if(p.mag&&!p.pulse)assistAim(0,.05,INP.assist)}
+ if(fp){FPV.aim(p);if(p.mag&&!p.pulse&&INP.assist>1)assistAim(0,.04,INP.assist)}
  else{if(pull&&p.mag&&!p.pulse)assistAim(0,dt,INP.assist);
  if(!pull&&!p.mag)p.aim=0}
  if(couchSeat!=null)input2(dt);
@@ -2587,6 +2588,9 @@ const FPV=(()=>{
   want:()=>VFX.opt.cam==='first',
   // live = the picture is first person right now (knocked out, menu, photo mode and couch 2P use the arena camera)
   on:()=>F.want()&&playing&&!!view&&couchSeat==null&&!VFX.photoOn&&room.P[0].lives>0&&!room.P[0].disabled,
+  // short key reminder at the start and whenever the view is switched on
+  tip(){if(!F.on())return;const L=a=>(CTL.binds()[a]||[]).filter(Boolean).map(CTL.label)[0],v=L('camMode'),l=L('left'),r=L('right');
+   note=(isTouch()?'DRAG TO LOOK':CTL.scheme==='pad'?'RIGHT STICK LOOKS':CTL.pointer()?'MOUSE LOOKS'+(F.mouseSteers()?' AND STEERS':''):L('aimL')+' '+L('aimR')+' LOOK')+(l&&r&&!isTouch()&&CTL.scheme!=='pad'?' · '+l+' '+r+' MOVE':'')+(v&&!isTouch()?' · '+v+' CHANGES VIEW':'');until=clock+6},
   reset(){F.yaw=0;F.pitch=-.12;F.u=room.P[0].u;F.roll=0;F.lx=null},
   turn(dx,dy){F.yaw=Math.max(-YMAX,Math.min(YMAX,F.yaw+dx));F.pitch=Math.max(PDN,Math.min(PUP,F.pitch-dy))},
   mouseSteers:()=>CTL.scheme==='mouse',
@@ -3013,7 +3017,7 @@ const VFX=(()=>{
   host.querySelectorAll('select').forEach(s=>s.onchange=()=>api.set(s.dataset.k,s.value));sync()}
  const api={opt,SKINS,reduced,quality,toast,mount,photoOn:false,photoCam:{yaw:0,pitch:0,zoom:1},filter:0,wantShot:false,replayReq:false,
   set(k,v){if(!(k in D))return;opt[k]=typeof D[k]==='number'?+v:v;try{localStorage.swarmVfx=JSON.stringify(opt)}catch{}
-   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
+   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want();FPV.tip()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
   photo(on=!api.photoOn){if(!view)return;api.photoOn=on;document.body.classList.toggle('vfxPhoto',on);api.photoCam={yaw:0,pitch:0,zoom:1};
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
    const h=el('vfxHint');h.hidden=!on;h.textContent='PHOTO MODE · drag to orbit · wheel to zoom · F filter · S save PNG · O / Esc or tap here to exit';h.onclick=()=>api.photo(false);},
@@ -3880,7 +3884,7 @@ function retroView(){
     dm.position.set(wx,fl(p.u,PY)+6+R0*.62*Math.sin(el),wz);dm.rotation.set(0,-a,0);dm.scale.setScalar(L?.7:1);dm.updateMatrix();shM.setMatrixAt(k,dm.matrix);shM.setColorAt(k,tc.copy(PC[i]).lerp(Kffffff,.35+.2*Math.sin(T*5+j)).multiplyScalar(fade))}
    // frozen, mafia, cops
    const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1}
-   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss;if(boss)dd.hat.position.set(p.u,y+24+Math.sin(T*3)*1.5,PY);dd.sr.forEach((b,j)=>{b.visible=cop;if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(Math.floor(T*2.5)%2===j?1:.35)}})
+   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.was);if(boss)dd.hat.position.set(p.u,y+24+Math.sin(T*3)*1.5,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.was);if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(Math.floor(T*2.5)%2===j?1:.35)}})
     if(m.st==='spin')floorU.uAim.value[i]=m.lit===i?1:floorU.uAim.value[i]*.9;else if(boss)floorU.uAim.value[i]=Math.max(floorU.uAim.value[i],.7)}}
   shM.instanceMatrix.needsUpdate=true;if(shM.instanceColor)shM.instanceColor.needsUpdate=true;
   // roulette wheel on the bowl's lamps points at the lit seat
@@ -4073,10 +4077,10 @@ function retroView(){
  }
  const span=()=>{const p=room.P[0],lim=Math.max(1,G-width(p));return project(lim,PY,fl(lim,PY)+10)[0]-project(0,PY,10)[0]};
  return {dbg:{weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
-  ship:s=>{const [x,y,z]=shipW(s);return project(x,z,y)},
+  ship:s=>{if(FPV.was&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseX:u=>project(0,PY,10)[0]+u*span(),
   mouseU:x=>(x-project(0,PY,10)[0])/span(),
-  label:s=>{const [x,z]=toW(s,0,A+92);return project(x,z,40)},
+  label:s=>{const [x,z]=toW(s,0,A+92);const q=project(x,z,FPV.was?78:40);if(FPV.was)q[1]-=16;return q},
   effect(e){let [x,y]=project(e.x,e.y,fl(e.x,e.y)+12);let k=project(e.x+1,e.y,0)[0]-project(e.x,e.y,0)[0];g.save();g.translate(x,y);g.scale(k,k*squash);g.translate(-e.x,-e.y)}}
 }
 let view,sceneKey='';
@@ -5375,6 +5379,7 @@ const UIP=(()=>{
   '<li>'+pix('ball')+'<div><b>Defend your goal</b><span>The bowl in the middle pours balls in waves, aimed at a different player each wave. Every ball that crosses your goal line costs a life.</span></div></li>'+
   '<li>'+pix('bolt')+'<div><b>Move</b><span>'+k('left')+k('right')+' or the mouse. '+k('boost')+' boosts.</span></div></li>'+
   '<li>'+pix('target')+'<div><b>Magnet, then shot</b><span>Hold '+k('mag')+' to catch balls in front of you, aim with the mouse, right stick or '+k('aimL')+k('aimR')+', then press '+k('fire')+' to shoot them there. The longer you hold, the faster the shot. Each held ball slows you; 5 stops you.</span></div></li>'+
+  '<li>'+pix('eye')+'<div><b>First person</b><span>Choose <b style="display:inline">View: First person</b> in the menu, or press '+k('camMode')+' during a match. You sit inside your ship: the mouse turns your head, '+k('left')+k('right')+' move the ship. Shots and bombs fly where the crosshair points. The arrows show which way to move for the next ball; green means you already cover it.</span></div></li>'+
   '<li>'+pix('fire')+'<div><b>Pulse</b><span>Press '+k('fire')+' without the magnet. It pushes every ball near you away. You cannot aim it, but it is quick and good for saving yourself.</span></div></li>'+
   '<li>'+pix('book')+'<div><b>Upgrade between rounds</b><span>Clear a round, visit the shop, then pick 1 of 3 cards. Rarer cards show up in later rounds.</span></div></li>'+
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
@@ -5476,7 +5481,7 @@ const UIP=(()=>{
  function draw(){if(!M||!playing)return;const rm=A.rm,s=W<520?1.5:2;
   try{if(typeof cardHud==='function'){const c=cardHud();if(c.coin||c.relics?.length){const t='COINS '+c.coin+(c.ban?'  BANS '+c.ban:'')+(c.relics?.length?'  RELICS '+c.relics.length:''),touch=!$('mobile').hidden,y=(touch?H-84:H-14)-Math.round((W<520?40:46)*HUDZ)-12;hcap(t,W/2,y,UI.acc,'center',10)}}}catch{}
   M.nums=M.nums.filter(n=>clock-n.t<(rm?.8:1));
-  for(const n of M.nums){const t=clock-n.t,[x,y]=fieldPoint(n.x,n.y,30+(rm?0:t*60));g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),n.small?s*.75:s*1.25,n.col,'center',true)}
+  for(const n of M.nums){const t=clock-n.t,[x0,y0]=fieldPoint(n.x,n.y,30+(rm?0:t*60)),own=FPV.was&&n.y>room.c.PY-60&&Math.abs(n.x-room.P[0].u)<room.c.G,x=own?W/2:x0,y=own?H*.64:y0;g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),n.small?s*.75:s*1.25,n.col,'center',true)}
   g.globalAlpha=1;
   if(M.combo>=3){const k=rm?1:1+Math.max(0,.35-(clock-(M.comboPop||0)))*1.4,x=W-(W<520?16:28),y=H*(W<=H?.62:.5),u=Math.round((W<520?2:3)*k);
    hcap('COMBO',x,y-u*6,UI.mute,'right',10);ptext('×'+M.combo,x,y+4,u,M.combo>=10?UI.acc:UI.ink,'right');
