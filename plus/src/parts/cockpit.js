@@ -36,7 +36,7 @@ const COCKPIT=(()=>{
    {vec3 n=normalize(cross(dFdx(vC),dFdy(vC)));if(dot(n,vC)>0.)n=-n;vec3 L=uSun;float s=.7,sx=L.x<0.?-1.:1.;
     vec2 a=(vC+L*((uGlass.y-vC.y)/L.y)).xz;float mid=(uGlass.z+uGlass.w)*.5; // where the ray meets the roof
     float roof=win(a.x,-uGlass.x+.6,uGlass.x-.6,s)*win(a.y,uGlass.z+4.8,uGlass.w-.8,s)*(1.-win(a.x,-.45,.45,.3))*(1.-win(a.y,mid-.9,mid+.1,.3));
-    vec3 b=vC+L*((sx*${CW}.-vC.x)/L.x);float side=win(b.y,${SILL}.+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
+    vec3 b=vC+L*((sx*${CW.toFixed(3)}-vC.x)/L.x);float side=win(b.y,${SILL.toFixed(3)}+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
     float up=max(roof,side),k=up*max(dot(n,L),0.);
     diffuseColor.rgb*=.8+uSunC*(1.5*k);diffuseColor.rgb+=uSunC*k*.045;}`)};return m}
  function grain(){const n=32,t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d');let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
