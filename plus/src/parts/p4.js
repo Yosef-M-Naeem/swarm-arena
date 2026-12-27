@@ -969,7 +969,7 @@ function retroView(){
  function endReplay(){rp=null;const e=document.getElementById('vfxTag');if(e)e.hidden=true}
  const WALLC=[[0x8a8a70,0x5a6a3a],[0xffe0a0,0xd8dce8],[0xe8c090,0xb88a5a],[0xe0f0ff,0x9cc4dc],[0xf09050,0x3a3030],[0xd8f4f8,0x9ad8dc],[0xb0b0b0,0x6a6a70],[0xc8c8c8,0x8a8a8c]][KIND];
  // ---------- the final passes (gfx.js) ----------
- const gl2=WG2||!!renderer.extensions.get('WEBGL_depth_texture'),G0=LK.g,FX=GFX.post({renderer,LAMP,hdr:WG2&&!LO&&!!renderer.extensions.get('EXT_color_buffer_float'),depth:gl2&&(!LO||RETRO),grade:G0,uAir:skyU.uHor.value,ink:col(PAL.bg).multiplyScalar(.5),haze:LK.haze,shim:KIND===2&&!RED}),finalU=FX.U;
+ const gl2=WG2||!!renderer.extensions.get('WEBGL_depth_texture'),G0=LK.g,PIC=GFX.post({renderer,LAMP,hdr:WG2&&!LO&&!!renderer.extensions.get('EXT_color_buffer_float'),depth:gl2&&(!LO||RETRO),grade:G0,uAir:skyU.uHor.value,ink:col(PAL.bg).multiplyScalar(.5),haze:LK.haze,shim:KIND===2&&!RED}),finalU=PIC.U;
  // the mirror: the same view from below the floor, at half size, without floor and platform
  const mCam=new THREE.PerspectiveCamera(),mV=new THREE.Matrix4(),mP=new THREE.Plane(),mq4=new THREE.Vector4(),mN=new THREE.Vector3(),mF=new THREE.Matrix4().makeScale(-1,1,1),mS=new THREE.Matrix4().makeScale(1,-1,1),hidden=[];mCam.matrixAutoUpdate=false;
  const hideAll=(L,f)=>{for(const o of L)if(o.visible&&f(o)){o.visible=false;hidden.push(o)}},showAll=()=>{for(const o of hidden)o.visible=true;hidden.length=0};
@@ -990,13 +990,13 @@ function retroView(){
   for(let i=0;i<SB.length&&n<6;i++){const b=SB[i];if(b.cap>=0||b.vx*b.vx+b.vy*b.vy<14400)continue;
    vec.set(b.x,fl(b.x,b.y)+(b.z||0)+BR,b.y).applyMatrix4(world.matrixWorld).applyMatrix4(camera.matrixWorldInverse);const w=-vec.z;if(w<camera.near)continue;vec.applyMatrix4(camera.projectionMatrix);
    const x=vec.x*.5+.5,y=vec.y*.5+.5;let j=0;while(j<6&&mvId[j]!==b.id)j++;const vx=j<6?x-mvP[j*2]:0,vy=j<6?y-mvP[j*2+1]:0;
-   mvN[n]=b.id;mvQ[n*2]=x;mvQ[n*2+1]=y;FX.move(n++,x,y,vx,vy,BR*1.12*e5/(2*w))}
+   mvN[n]=b.id;mvQ[n*2]=x;mvQ[n*2+1]=y;PIC.move(n++,x,y,vx,vy,BR*1.12*e5/(2*w))}
   for(let i=0;i<6;i++)mvId[i]=i<n?mvN[i]:-1;mvP.set(mvQ)}
  function picture(dt,SB){ // reflections first, then the scene, then the final passes
   scene.updateMatrixWorld();scene.autoUpdate=false;const sh=renderer.shadowMap;sh.autoUpdate=false;
   if(envM&&(envT-=dt)<=0){envT=.14;envM.step(hideWorld)}mirror();
-  sh.autoUpdate=true;renderer.setRenderTarget(FX.rt);renderer.render(scene,camera);scene.autoUpdate=true;
-  smear(SB);FX.run(camera,dt,{retro:RETRO,calm:VFX.reduced()||VFX.photoOn})}
+  sh.autoUpdate=true;renderer.setRenderTarget(PIC.rt);renderer.render(scene,camera);scene.autoUpdate=true;
+  smear(SB);PIC.run(camera,dt,{retro:RETRO,calm:VFX.reduced()||VFX.photoOn})}
 
  // ---------- camera fit ----------
  const vec=new THREE.Vector3(),vecM=new THREE.Matrix4();
@@ -1034,7 +1034,7 @@ function retroView(){
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   // Pixel size in CSS px from the Settings slider: 1 = as fine as the screen, more = the retro look.
   const PX=RETRO?Math.max(2,Math.round(cfg.pix)):Math.max(1,Math.round(cfg.pix)),fine=PX>1?1/PX:Math.min(d,QT==='ultra'?2:HI?1.5:1)*VFX.opt.res*VFX.dyn;pixSize=RETRO?PX:1;
-  const lw=Math.max(64,Math.round(W*fine)),lh=Math.max(48,Math.round(H*fine));FX.size(lw,lh,RETRO);mirR?.setSize(Math.max(64,lw>>1),Math.max(48,lh>>1));
+  const lw=Math.max(64,Math.round(W*fine)),lh=Math.max(48,Math.round(H*fine));PIC.size(lw,lh,RETRO);mirR?.setSize(Math.max(64,lw>>1),Math.max(48,lh>>1));
   const pr=renderer.getPixelRatio();for(const [pts,sz] of starSets)pts.material.size=sz*Math.max(1,fine)/pr;if(parts)parts.pts.material.size=parts.size*Math.max(1,fine*1.4)/pr;
  }
 
@@ -1373,17 +1373,17 @@ function retroView(){
  const lo=LOADOUT.vis({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock});
  function dispose(){
   cock.dispose();
-  const assets=new Set([ballGeo,ballDepth,blobGeo,mirR,envM,FX,wallG,podG,gateGeo,fieldGeo,sun.shadow.map]);
+  const assets=new Set([ballGeo,ballDepth,blobGeo,mirR,envM,PIC,wallG,podG,gateGeo,fieldGeo,sun.shadow.map]);
   scene.traverse(o=>{assets.add(o.geometry);assets.add(o.material);assets.add(o.material?.map);if(o.isInstancedMesh)o.dispose?.()});
   for(let o of assets)if(!o?.userData?.keep)o?.dispose?.();
   renderer.setRenderTarget(null);renderer.renderLists.dispose()
  }
  const span=()=>{const p=room.P[0],lim=Math.max(1,G-width(p));return project(lim,PY,fl(lim,PY)+10)[0]-project(0,PY,10)[0]};
  // everything is compiled before the first match: also what is still hidden (shields, events, the cockpit)
- function warm(){const vis=[];scene.traverse(o=>{if(!o.visible){vis.push(o);o.visible=true}});if(!size){fit();size='-'}renderer.setRenderTarget(FX.rt);renderer.compile(scene,camera);for(const o of vis)o.visible=false;FX.warm(RETRO);renderer.setRenderTarget(null)}
+ function warm(){const vis=[];scene.traverse(o=>{if(!o.visible){vis.push(o);o.visible=true}});if(!size){fit();size='-'}renderer.setRenderTarget(PIC.rt);renderer.compile(scene,camera);for(const o of vis)o.visible=false;PIC.warm(RETRO);renderer.setRenderTarget(null)}
  const onePx=new Uint8Array(4),bench=()=>{const gl=renderer.getContext(),T=[];for(let i=0;i<6;i++){const t=performance.now();draw(.016,0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,onePx);T.push(performance.now()-t)}return T.sort((a,b)=>a-b)[2]};
  warm();
- return {bench,dbg:{FX,renderer,scene,world,camera,mirR,envM,weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
+ return {bench,dbg:{PIC,renderer,scene,world,camera,mirR,envM,weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
   ship:s=>{if(FPV.was&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseX:u=>project(0,PY,10)[0]+u*span(),
   mouseU:x=>(x-project(0,PY,10)[0])/span(),
