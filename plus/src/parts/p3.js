@@ -3,7 +3,7 @@
 const INP=(()=>{const d={lock:true,smooth:.25,sens:1,assist:1,toggle:false,rumble:2,dz:.15,dash:true,buffer:true,touch:'stick',left:false,couch:false,muteEmo:false};
  let s={};try{s=JSON.parse(localStorage.swarmPlusInput||'{}')}catch{}return Object.assign(d,s)})();
 const saveINP=()=>{try{localStorage.swarmPlusInput=JSON.stringify(INP)}catch{}};
-function clearInput(){keys={};ptrT=null;magA=null;target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
+function clearInput(){keys={};ptrT=null;magA=null;target=room.P[0].u/padLim(room.P[0]);sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
 const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;if(paused)LOCK.release();else if(FPV.on())LOCK.want();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
 $('pause').onclick=pause;$('tune').onclick=()=>{clearInput();panel.showModal()};
 for(const d of [panel,$('draft')])d.addEventListener('close',()=>{if(FPV.on())LOCK.want()}); // first person needs the mouse captured again
@@ -147,7 +147,7 @@ const TICON={mag:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d=
  $('emoT').onpointerdown=e=>{e.preventDefault();if(typeof SOC!=='undefined')SOC.toggleBar()};
 })();
 function touchLayout(){const on=playing&&isTouch(),m=$('mobile'),z=$('tStick');m.classList.toggle('lefty',!!INP.left);z.classList.toggle('lefty',!!INP.left);
- z.hidden=!on||INP.touch!=='stick';$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on')}
+ z.hidden=!on||INP.touch!=='stick'&&!FPV.want(); /* first person: the finger looks, so the stick is needed to move */$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on')}
 // ---- haptics: gamepad rumble (vibrationActuator) and phone vibration ----
 function rumble(strong,weak,ms,pad){if(!INP.rumble)return;const m=INP.rumble===1?.45:1,gp=pad||CTL.pad();
  try{gp?.vibrationActuator?.playEffect?.('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:Math.min(1,strong*m),weakMagnitude:Math.min(1,weak*m)})?.catch?.(()=>{})}catch{}}
@@ -175,7 +175,7 @@ function input(dt){
  let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);if(move)ptrT=null; // keys take over until the mouse moves again
  dashT=Math.max(0,dashT-dt);
  p.fast=P1('boost')||!!keys.boostT||dashT>0;
- const lim=Math.max(1,room.c.G-width(p));
+ const lim=padLim(p);
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
  if(!move&&ptrT!=null&&!stick.on)target=ptrT; // where the mouse is, the paddle goes: also while the magnet is held
  else if(p.mag&&!p.pulse&&!move)target=p.u/padLim(p); // no drift after letting go while slowed
@@ -208,10 +208,10 @@ function input2(dt){
  const scr=Number(!!keys['k:ArrowRight']||B(15))-Number(!!keys['k:ArrowLeft']||B(14))+ax;
  const pull=!!keys['k:ArrowUp']||B(0)||B(4),alt=!!keys['k:ArrowDown']||B(1)||B(5);
  p.fast=!!keys['k:ShiftRight']||B(6)||B(7);
- const lim=Math.max(1,c.G-width(p));
+ const lim=padLim(p);
  if(pull&&p.mag&&!p.pulse){p.aim=Math.max(-1,Math.min(1,p.aim+flip*scr*dt*1.4));assistAim(s,dt,Math.max(2,INP.assist))}
  else if(scr)t2=Math.min(1,Math.max(-1,t2+flip*scr*dt*(p.fast?cfg.boost:cfg.move)*c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===s).length)/lim));
- if(p.mag&&!p.pulse&&!scr)t2=p.u/lim;
+ if(p.mag&&!p.pulse&&!scr)t2=p.u/padLim(p);
  p.tu=t2;if(alt&&!prevAlt2)p.fire=true;prevAlt2=alt;p.pull=pull;p.alt=alt;if(!pull&&!p.mag)p.aim=0;
  const bomb=!!(keys['k:Enter']||keys['k:NumpadEnter'])||B(3);if(bomb&&!input2.b)fireFor(s);input2.b=bomb;
 }

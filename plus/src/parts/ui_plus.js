@@ -98,7 +98,7 @@ const UIP=(()=>{
     if(s===0){S.taken+=dmg;M.combo=0}else if(last===0){S.dealt+=dmg;bump(2);ch=true}
     feed(last>=0&&last!==s?who(last)+' <i>hits</i> '+who(s)+' −'+shown:who(s)+' <i>takes</i> −'+shown)}
    else if(k==='boom'&&e[4]>0&&s>=0){const n=e[4];M.taken[s]+=n;M.nums.push({x,y,t:clock,txt:'-'+n,col:C[s]||UI.ink});if(s===0){S.taken+=n;M.combo=0}feed('<b>BOMB</b> <i>hits</i> '+who(s)+' −'+n)}
-   else if(k==='out'){M.outs.push(x);const by=M.lastHit[x];if(by>=0&&by!==x){M.kos[by]++;if(by===0){S.kos++;ch=true}}feed(who(x)+' <i>is out</i>'+(by>=0&&by!==x?' · '+who(by):''))}
+   else if(k==='out'){M.outs.push(x);const by=M.lastHit[x];if(by>=0&&by!==x){M.kos[by]++;if(by===0){S.kos++;ch=true}}feed(who(x)+' <i>'+(x?'is':'are')+' out</i>'+(by>=0&&by!==x?' · '+who(by):''))}
    else if(k==='phoenix'){feed(who(s)+' <i>rises again</i>');if(s===0){S.phoenix++;ch=true}}
    else if(k==='bl'&&s===0){M.shots++;S.shots++;ch=true;if(tut)tutHit('bl')}
    else if(k==='mp'&&s===0){M.pulses++;S.pulses++;ch=true;if(tut)tutHit('mp')}
@@ -264,7 +264,7 @@ const UIP=(()=>{
   '<li>'+pix('ball')+'<div><b>Defend your goal</b><span>The bowl in the middle pours balls in waves, aimed at a different player each wave. Every ball that crosses your goal line costs a life.</span></div></li>'+
   '<li>'+pix('bolt')+'<div><b>Move</b><span>'+k('left')+k('right')+' or the mouse. '+k('boost')+' boosts.</span></div></li>'+
   '<li>'+pix('target')+'<div><b>Magnet, then shot</b><span>Hold '+k('mag')+' to catch balls in front of you, aim with the mouse, right stick or '+k('aimL')+k('aimR')+', then press '+k('fire')+' to shoot them there. The longer you hold, the faster the shot. Each held ball slows you; 5 stops you.</span></div></li>'+
-  '<li>'+pix('eye')+'<div><b>First person</b><span>Choose <b style="display:inline">View: First person</b> in the menu, or press '+k('camMode')+' during a match. You sit inside your ship: the mouse turns your head, '+k('left')+k('right')+' move the ship. Shots and bombs fly where the crosshair points. The arrows show which way to move for the next ball; green means you already cover it.</span></div></li>'+
+  '<li>'+pix('eye')+'<div><b>First person</b><span>Choose <b style="display:inline">View: First person</b> in the menu, or press '+k('camMode')+' during a match. You sit inside your ship: the mouse turns your head, '+k('left')+k('right')+' move the ship. Shots and bombs fly where the crosshair points. The small scale above the hood shows where the next ball lands: bring the red arrow into the brackets, a double arrow means you need to boost. A green mark on your ship means you already cover it.</span></div></li>'+
   '<li>'+pix('fire')+'<div><b>Pulse</b><span>Press '+k('fire')+' without the magnet. It pushes every ball near you away. You cannot aim it, but it is quick and good for saving yourself.</span></div></li>'+
   '<li>'+pix('book')+'<div><b>Upgrade between rounds</b><span>Clear a round, visit the shop, then pick 1 of 3 cards. Rarer cards show up in later rounds.</span></div></li>'+
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
@@ -328,7 +328,7 @@ const UIP=(()=>{
  pm.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.p;
   if(x==='resume')pause();else if(x==='settings'){clearInput();panel.showModal()}else if(x==='help')show('help');else if(x==='quit'){$('exitRun').click()}else if(x==='photo'){pause();try{VFX.photo()}catch{}}else if(x==='replay'){pause();try{VFX.replay()}catch{}}};
  // ---------- tutorial ----------
- const STEPS=[['Move','Move left and right',(b,k)=>k('left')+k('right')+(CTL.pointer()?' or the mouse':'')],['Boost','Hold boost while moving',(b,k)=>k('boost')],
+ const STEPS=[['Move','Move left and right',(b,k)=>k('left')+k('right')+(CTL.pointer()&&(!FPV.want()||FPV.mouseSteers())?' or the mouse':'')],['Boost','Hold boost while moving',(b,k)=>k('boost')+(INP.dash&&(b.left||[]).some(Boolean)?' or tap '+k('left')+' / '+k('right')+' twice':'')],
   ['Magnet','Hold the magnet',(b,k)=>k('mag')],['Catch','Pull a ball in with the magnet',(b,k)=>'hold '+k('mag')+' near a ball'],
   ['Aimed shot','Aim, then fire the held ball',(b,k)=>'hold '+k('mag')+', aim, press '+k('fire')],['Pulse','Fire without the magnet to pulse',(b,k)=>k('fire')+' with nothing held'],
   ['Defend','Return 3 balls with your paddle',()=>'block them before your goal'],['Done','You are ready',()=>'press the button to finish']];
@@ -364,9 +364,9 @@ const UIP=(()=>{
   if(M.feed.length)drawFeed()}
  // canvas overlay: damage numbers, combo counter, match clock lives in hud.js
  function draw(){if(!M||!playing)return;const rm=A.rm,s=W<520?1.5:2;
-  try{if(typeof cardHud==='function'){const c=cardHud();if(c.coin||c.relics?.length){const t='COINS '+c.coin+(c.ban?'  BANS '+c.ban:'')+(c.relics?.length?'  RELICS '+c.relics.length:''),touch=!$('mobile').hidden,y=(touch?H-84:H-14)-Math.round((W<520?40:46)*HUDZ)-12;hcap(t,W/2,y,UI.acc,'center',10)}}}catch{}
+  try{if(typeof cardHud==='function'&&!COCKPIT.on()){const c=cardHud();if(c.coin||c.relics?.length){const t='COINS '+c.coin+(c.ban?'  BANS '+c.ban:'')+(c.relics?.length?'  RELICS '+c.relics.length:''),touch=!$('mobile').hidden,y=(touch?H-84:H-14)-Math.round((W<520?40:46)*HUDZ)-12;hcap(t,W/2,y,UI.acc,'center',10)}}}catch{}
   M.nums=M.nums.filter(n=>clock-n.t<(rm?.8:1));
-  for(const n of M.nums){const t=clock-n.t,[x0,y0]=fieldPoint(n.x,n.y,30+(rm?0:t*60)),own=FPV.was&&n.y>room.c.PY-60&&Math.abs(n.x-room.P[0].u)<room.c.G,x=own?W/2:x0,y=own?H*.64:y0;g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),n.small?s*.75:s*1.25,n.col,'center',true)}
+  for(const n of M.nums){const t=clock-n.t,[x0,y0]=fieldPoint(n.x,n.y,30+(rm?0:t*60)),own=FPV.was&&n.y>room.c.PY-60&&Math.abs(n.x-room.P[0].u)<room.c.G,x=own?W/2:x0,y=own?H*(FPV.teach?.25:W>H?.3:.36):y0;g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),n.small?s*.75:s*1.25,n.col,'center',true)}
   g.globalAlpha=1;
   if(M.combo>=3){const k=rm?1:1+Math.max(0,.35-(clock-(M.comboPop||0)))*1.4,x=W-(W<520?16:28),y=H*(W<=H?.62:.5),u=Math.round((W<520?2:3)*k);
    hcap('COMBO',x,y-u*6,UI.mute,'right',10);ptext('×'+M.combo,x,y+4,u,M.combo>=10?UI.acc:UI.ink,'right');
