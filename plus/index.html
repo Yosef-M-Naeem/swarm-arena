@@ -220,7 +220,7 @@ footer{flex:1;min-width:0;height:24px;overflow:hidden;display:flex;flex-wrap:wra
 #lobby:empty,#netStatus:empty,main.lob #netPanel>h2{display:none}#lobby{display:flex;flex-direction:column;gap:10px}
 #lobby>.row{align-items:center;gap:6px;font-size:10px;letter-spacing:.14em;color:var(--mute);background:#07080e;border:1px solid var(--line);padding:8px 8px 8px 12px}#lobby .code{flex:1;font:700 22px/1 Space,monospace;letter-spacing:.2em;color:var(--acc);padding-left:4px}
 #netStatus{font-size:12px;color:#b4b6c4}#netLeave{min-height:36px;color:var(--mute)!important}
-#qrBox canvas{position:static}
+#qrBox canvas{position:static}main.hs #qrBox canvas{width:90px;height:90px;padding:4px}
 /* match options */
 #optDlg{width:min(600px,calc(94vw/var(--tz)));padding:0}#optDlg::backdrop{background:#04050a99}#optDlg .shHead{padding-bottom:12px;border-bottom:1px solid var(--line)}.optBody{padding:14px 18px 18px}
 #modeGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#modeGrid button{min-height:44px;padding:4px 8px;border:1px solid var(--line2);border-radius:var(--rad);font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1.2}
@@ -238,7 +238,7 @@ footer{flex:1;min-width:0;height:24px;overflow:hidden;display:flex;flex-wrap:wra
 /* settings: only the list scrolls, title, tabs and buttons stay */
 #panel>div[id$=Pane]{max-height:calc(92dvh/var(--tz) - 210px);overflow:auto;scrollbar-width:thin;padding-right:6px}#panel{padding:16px 18px}.ptabs button{padding:6px 4px;letter-spacing:.1em}
 /* results: tabs, one screen */
-#sheet.res{width:min(860px,calc(96vw/var(--tz)))}#sheet.res .shHead{padding-bottom:0}#sheet.res #shBody{padding-top:12px}.resTop{display:grid;grid-template-columns:1fr 1fr;gap:8px}.resTop .mvp,.resTop .resHead{margin:0}
+#sheet.res{width:min(860px,calc(96vw/var(--tz)))}#sheet.res .shHead{padding:12px 18px 0}#sheet.res #shBody{padding-top:12px}.resTop{display:grid;grid-template-columns:1fr 1fr;gap:8px}.resTop .mvp,.resTop .resHead{margin:0}
 #sheet.res .tiles{grid-template-columns:repeat(6,1fr);margin:8px 0}#sheet.res .tiles div{padding:8px 10px}#sheet.res .tiles b{font-size:16px;white-space:nowrap}#sheet.res .tiles small{letter-spacing:.06em}
 .seg.rTabs{margin:10px 0 12px}.rTabs button{flex:1;min-height:36px}#sheet.res .ptab td,#sheet.res .ptab th{padding:5px 4px}.rPane .graph{max-height:300px}
 /* low windows */
