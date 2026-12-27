@@ -234,7 +234,7 @@ function retroView(){
  Object.assign(sun.shadow.camera,{left:-720,right:720,top:720,bottom:-720,near:100,far:2600});{const m=QL==='high'?2048:1024;sun.shadow.mapSize.set(m,m)}sun.shadow.bias=-.0008;sun.shadow.normalBias=.8;sun.shadow.radius=QL==='high'?1.7:1.1;scene.add(sun);
  const fill=new THREE.DirectionalLight(LK.rim,.24);fill.position.set(560,330,-840);scene.add(fill);
  // local light: up to LN soft lamps per frame (hot balls, bombs, magnets, shields, impacts). lamps() picks the strongest.
- const LN=LO?0:QL==='med'?5:8,litU={uLt:{value:Array.from({length:Math.max(1,LN)},()=>new THREE.Vector4(0,-999,0,1))},uLtC:{value:Array.from({length:Math.max(1,LN)},()=>new THREE.Color(0))},uFog:{value:col(PAL.hor)},uRim:{value:col(LK.rim)},uDayL:{value:1}};
+ const LN=LO?0:QL==='med'?4:8,litU={uLt:{value:Array.from({length:Math.max(1,LN)},()=>new THREE.Vector4(0,-999,0,1))},uLtC:{value:Array.from({length:Math.max(1,LN)},()=>new THREE.Color(0))},uFog:{value:col(PAL.hor)},uRim:{value:col(LK.rim)},uDayL:{value:1}};
  const LOCAL=LN?`uniform vec4 uLt[${LN}];uniform vec3 uLtC[${LN}];
   vec3 local(vec3 w){vec3 s=vec3(0.);for(int i=0;i<${LN};i++){vec3 d=uLt[i].xyz-w;float q=max(0.,1.-dot(d,d)/(uLt[i].w*uLt[i].w));s+=uLtC[i]*q*q;}return s;}`:'vec3 local(vec3 w){return vec3(0.);}';
 
@@ -982,7 +982,7 @@ function retroView(){
  const blurM=GL?post(`uniform sampler2D tS;uniform vec2 uD;varying vec2 vUv;void main(){vec3 s=texture2D(tS,vUv).rgb*.2;
    s+=(texture2D(tS,vUv+uD*1.4).rgb+texture2D(tS,vUv-uD*1.4).rgb)*.26;s+=(texture2D(tS,vUv+uD*3.3).rgb+texture2D(tS,vUv-uD*3.3).rgb)*.12;s+=(texture2D(tS,vUv+uD*6.).rgb+texture2D(tS,vUv-uD*6.).rgb)*.05;gl_FragColor=vec4(s,1.);}`,blurU):null;
  const pass=(m,t)=>{quad.material=m;renderer.setRenderTarget(t);renderer.render(qScene,qCam)};
- let smoothPx=false; // edges are smoothed at pixel size 1 only: bigger pixels should stay crisp
+ let smoothPx=false; // edges are smoothed on high at pixel size 1 only: bigger pixels should stay crisp
  function postFx(){
   if(GL){pass(pickM,rtB[1]);blurU.tS.value=rtB[1].texture;blurU.uD.value.set(1/rtB[1].width,0);pass(blurM,rtB[0]);
    blurU.tS.value=rtB[0].texture;blurU.uD.value.set(0,1/rtB[0].height);pass(blurM,rtB[1]);finalU.tB.value=rtB[1].texture}
@@ -1025,7 +1025,7 @@ function retroView(){
   // Art-pixel size in CSS px, straight from the Settings slider (default 1 px).
   const PX=Math.max(QL==='low'?2:1,Math.round(cfg.pix));pixSize=PX;
   const lw=Math.max(64,Math.round(W/PX)),lh=Math.max(48,Math.round(H/PX));
-  rtS.setSize(lw,lh);finalU.uLow.value.set(lw,lh);smoothPx=PX===1;if(smoothPx)rtC.setSize(lw,lh);finalU.uLev.value=smoothPx?56:30;if(GL)for(const t of rtB)t.setSize(Math.ceil(lw/4),Math.ceil(lh/4));
+  rtS.setSize(lw,lh);finalU.uLow.value.set(lw,lh);smoothPx=PX===1&&QL==='high';if(smoothPx)rtC.setSize(lw,lh);finalU.uLev.value=PX===1&&!LO?56:30;if(GL)for(const t of rtB)t.setSize(Math.ceil(lw/4),Math.ceil(lh/4));
   const pr=renderer.getPixelRatio();for(const [pts,sz] of starSets)pts.material.size=sz/pr;if(parts)parts.pts.material.size=parts.size*Math.max(1,Math.round(2/PX))/pr;
  }
 
