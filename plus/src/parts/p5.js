@@ -21,7 +21,7 @@ function paintField(){
  // Aim guide: a thin dotted beam to the goal it will reach, with the first bounce previewed faintly
  let hero=room.P[0];
  if((hero.mag&&!hero.pulse||MEV.isGun(room,0))&&hero.lives>0){
-  let [x,y]=aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
+  let [x,y]=FPV.was?[hero.u,room.c.PY-1]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
   for(let seg=0;seg<2;seg++){
    const [u,v,index]=Engine.rayHit(room.c,x,y,dx,dy);
    const lx=u*room.c.cs[index]+v*room.c.sn[index],valid=room.P[index].lives>0&&Math.abs(lx)<room.c.G;
@@ -30,7 +30,7 @@ function paintField(){
    for(let k=1;k<=steps;k++){const f=(k-(clock*1.5)%1)/steps;if(f<=0||f>1)continue;const [px,py]=fieldPoint(x+(u-x)*f,y+(v-y)*f,14);g.fillRect(Math.round(px)-1,Math.round(py)-1,seg?2:3,seg?2:3)}
    g.globalAlpha=1;
    const b=fieldPoint(u,v,14);
-   if(valid){const r=6;g.strokeStyle=c;g.lineWidth=1;g.strokeRect(Math.round(b[0]-r)+.5,Math.round(b[1]-r)+.5,2*r,2*r);ptext(names[index],b[0],b[1]-16,W<520?1:1.5,c,'center');break}
+   if(valid){const r=6;g.strokeStyle=c;g.lineWidth=1;g.strokeRect(Math.round(b[0]-r)+.5,Math.round(b[1]-r)+.5,2*r,2*r);if(!FPV.was)ptext(names[index],b[0],b[1]-16,W<520?1:1.5,c,'center');break}
    const nx=-room.c.sn[index],ny=room.c.cs[index],dot=dx*nx+dy*ny;dx-=2*dot*nx;dy-=2*dot*ny;x=u-nx*2;y=v-ny*2;
   }
  }
@@ -113,7 +113,7 @@ function frame(now){
    pixelRing(px,py,t*(e.big?150:46)*scale*1.6,e.col,e.big?4:3);
    g.globalAlpha=1}
   if(banner){const t=clock-banner.t;if(t>2)banner=null;else{
-   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
+   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.21:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
    g.globalAlpha=a;const tw=ptext(banner.title,W/2,y,s,UI.ink),k=Math.min(1,t*3),lw=Math.min(W*.18,140)*k;
    g.fillStyle=clear?UI.acc:UI.ink+'88';g.fillRect(Math.round(W/2-tw/2-18-lw),Math.round(y),Math.round(lw),2);g.fillRect(Math.round(W/2+tw/2+18),Math.round(y),Math.round(lw),2);
    const sub=clear?(room.P[0].lives>0?'CHOOSE AN UPGRADE':''):room.total+' BALLS FROM THE BOWL';

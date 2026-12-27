@@ -173,13 +173,13 @@ function mevHud(){
   const n=24,cw=(w-20)/n;for(let k=0;k<n;k++){g.fillStyle=k/n<f?i.col:'#ffffff1c';g.fillRect(Math.round(x+10+k*cw),y+22,Math.max(2,Math.round(cw)-2),6)}
   if(on){let t=i.goal;if(m.st==='on'){if(room.biome==='City')t=m.boss===0?'YOU: ARMOUR '+m.hp+'/'+m.hpm+' · HOLD TO FIRE':'BUST '+names[m.boss]+' · ARMOUR '+m.hp+'/'+m.hpm;else if(room.biome==='Volcano')t='VOLCANO '+m.hp+'/'+m.hpm;else if(room.biome==='Jungle')t='SPIDER '+m.hp+'/'+m.hpm}else t=m.st==='spin'?'THE ROULETTE IS SPINNING':'GET READY';hcap(t,x+10,y+39,UI.ink,'left',8)}}
  const b=mevBan;if(b){const t=clock-b.t;if(t>b.d)mevBan=null;else{ // full-width band
-  const a=Math.min(1,t*5)*Math.min(1,(b.d-t)*3),z=W<520?.55:W<900?.75:1,h=Math.round(168*z),y=Math.round(H*.24-(rm?0:(1-Math.min(1,t*4))*20)),s=Math.max(2,Math.min(z<.6?3:7,Math.floor(W/(b.name.length*6.6))));
+  const a=Math.min(1,t*5)*Math.min(1,(b.d-t)*3),z=W<520?.55:W<900||FPV.was?.75:1,h=Math.round(168*z),y=Math.round(H*(FPV.was&&W>H?.12:.24)-(rm?0:(1-Math.min(1,t*4))*20)),s=Math.max(2,Math.min(z<.6?3:FPV.was?5:7,Math.floor(W/(b.name.length*6.6))));
   g.globalAlpha=a*(t<1.6?.8:.5);g.fillStyle='#07080e';g.fillRect(0,y,W,h);g.globalAlpha=a;
   for(const yy of [y,y+h-8]){g.fillStyle=b.col;g.fillRect(0,yy,W,8);g.fillStyle='#07080e';const o=rm?0:(clock*30)%32;for(let x=-32+o;x<W;x+=32){g.beginPath();g.moveTo(x,yy+8);g.lineTo(x+8,yy);g.lineTo(x+24,yy);g.lineTo(x+16,yy+8);g.fill()}}
   hcap(b.small,W/2,y+26*z,b.col,'center',Math.max(9,12*z));ptext(b.name,W/2,y+66*z,s,UI.ink);
   b.lines.forEach((l,k)=>hcap(l,W/2,y+(108+k*19)*z,UI.ink,'center',Math.max(8,Math.min(13,W/l.length/1.02))));
   if(b.foot)hcap(b.foot,W-16,y+26*z,UI.mute,'right',9);g.globalAlpha=1}}
- const q=mevRes;if(q){const t=clock-q.t;if(t>2.6)mevRes=null;else{g.globalAlpha=Math.min(1,t*5)*Math.min(1,(2.6-t)*3);const s=W<520?2:4,w=Math.max(pxWidth(q.txt,s),capW(q.sub,11))+44;hplate(W/2-w/2,H*.3-24,w,q.sub?70:48,q.col);ptext(q.txt,W/2,H*.3,s,q.col);if(q.sub)hcap(q.sub,W/2,H*.3+30,UI.ink,'center',11);g.globalAlpha=1}}
+ const q=mevRes;if(q){const t=clock-q.t;if(t>2.6)mevRes=null;else{g.globalAlpha=Math.min(1,t*5)*Math.min(1,(2.6-t)*3);const s=W<520?2:4,w=Math.max(pxWidth(q.txt,s),capW(q.sub,11))+44;const y=H*(FPV.was&&W>H?.2:.3);hplate(W/2-w/2,y-24,w,q.sub?70:48,q.col);ptext(q.txt,W/2,y,s,q.col);if(q.sub)hcap(q.sub,W/2,y+30,UI.ink,'center',11);g.globalAlpha=1}}
  if(view&&room.P[0].fx?.ice>0){const [x,y]=view.ship(0);ptext(room.P[0].fx.ice.toFixed(1),x,y-34,2.5,'#cfe8f0')}
  if(view&&m.st==='on'&&room.biome==='City')for(let k=1;k<room.N;k++){if(room.P[k].lives<=0)continue;const [x,y]=view.label(k);hcap(k===m.boss?'MAFIA':'COP',x,y-32<(hud.btm||0)?y+26:y-24,k===m.boss?i.col:'#7fa8e8','center',10)}
  if(view&&MEV.is(room,'Desert')){const [ox,oy]=Engine.toW(room.c,0,room.P[0].u,room.c.PY);for(const q2 of room.balls)if(!q2.z&&MEV.hidden(room,q2.x,q2.y)&&Math.hypot(q2.x-ox,q2.y-oy)<300){const [x,y]=fieldPoint(q2.x,q2.y);g.globalAlpha=.8;g.fillStyle=C[q2.last]||'#ece7da';g.fillRect(Math.round(x-4),Math.round(y-4),8,8);g.globalAlpha=1}}

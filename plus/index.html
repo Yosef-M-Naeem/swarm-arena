@@ -1411,13 +1411,13 @@ function mevHud(){
   const n=24,cw=(w-20)/n;for(let k=0;k<n;k++){g.fillStyle=k/n<f?i.col:'#ffffff1c';g.fillRect(Math.round(x+10+k*cw),y+22,Math.max(2,Math.round(cw)-2),6)}
   if(on){let t=i.goal;if(m.st==='on'){if(room.biome==='City')t=m.boss===0?'YOU: ARMOUR '+m.hp+'/'+m.hpm+' · HOLD TO FIRE':'BUST '+names[m.boss]+' · ARMOUR '+m.hp+'/'+m.hpm;else if(room.biome==='Volcano')t='VOLCANO '+m.hp+'/'+m.hpm;else if(room.biome==='Jungle')t='SPIDER '+m.hp+'/'+m.hpm}else t=m.st==='spin'?'THE ROULETTE IS SPINNING':'GET READY';hcap(t,x+10,y+39,UI.ink,'left',8)}}
  const b=mevBan;if(b){const t=clock-b.t;if(t>b.d)mevBan=null;else{ // full-width band
-  const a=Math.min(1,t*5)*Math.min(1,(b.d-t)*3),z=W<520?.55:W<900?.75:1,h=Math.round(168*z),y=Math.round(H*.24-(rm?0:(1-Math.min(1,t*4))*20)),s=Math.max(2,Math.min(z<.6?3:7,Math.floor(W/(b.name.length*6.6))));
+  const a=Math.min(1,t*5)*Math.min(1,(b.d-t)*3),z=W<520?.55:W<900||FPV.was?.75:1,h=Math.round(168*z),y=Math.round(H*(FPV.was&&W>H?.12:.24)-(rm?0:(1-Math.min(1,t*4))*20)),s=Math.max(2,Math.min(z<.6?3:FPV.was?5:7,Math.floor(W/(b.name.length*6.6))));
   g.globalAlpha=a*(t<1.6?.8:.5);g.fillStyle='#07080e';g.fillRect(0,y,W,h);g.globalAlpha=a;
   for(const yy of [y,y+h-8]){g.fillStyle=b.col;g.fillRect(0,yy,W,8);g.fillStyle='#07080e';const o=rm?0:(clock*30)%32;for(let x=-32+o;x<W;x+=32){g.beginPath();g.moveTo(x,yy+8);g.lineTo(x+8,yy);g.lineTo(x+24,yy);g.lineTo(x+16,yy+8);g.fill()}}
   hcap(b.small,W/2,y+26*z,b.col,'center',Math.max(9,12*z));ptext(b.name,W/2,y+66*z,s,UI.ink);
   b.lines.forEach((l,k)=>hcap(l,W/2,y+(108+k*19)*z,UI.ink,'center',Math.max(8,Math.min(13,W/l.length/1.02))));
   if(b.foot)hcap(b.foot,W-16,y+26*z,UI.mute,'right',9);g.globalAlpha=1}}
- const q=mevRes;if(q){const t=clock-q.t;if(t>2.6)mevRes=null;else{g.globalAlpha=Math.min(1,t*5)*Math.min(1,(2.6-t)*3);const s=W<520?2:4,w=Math.max(pxWidth(q.txt,s),capW(q.sub,11))+44;hplate(W/2-w/2,H*.3-24,w,q.sub?70:48,q.col);ptext(q.txt,W/2,H*.3,s,q.col);if(q.sub)hcap(q.sub,W/2,H*.3+30,UI.ink,'center',11);g.globalAlpha=1}}
+ const q=mevRes;if(q){const t=clock-q.t;if(t>2.6)mevRes=null;else{g.globalAlpha=Math.min(1,t*5)*Math.min(1,(2.6-t)*3);const s=W<520?2:4,w=Math.max(pxWidth(q.txt,s),capW(q.sub,11))+44;const y=H*(FPV.was&&W>H?.2:.3);hplate(W/2-w/2,y-24,w,q.sub?70:48,q.col);ptext(q.txt,W/2,y,s,q.col);if(q.sub)hcap(q.sub,W/2,y+30,UI.ink,'center',11);g.globalAlpha=1}}
  if(view&&room.P[0].fx?.ice>0){const [x,y]=view.ship(0);ptext(room.P[0].fx.ice.toFixed(1),x,y-34,2.5,'#cfe8f0')}
  if(view&&m.st==='on'&&room.biome==='City')for(let k=1;k<room.N;k++){if(room.P[k].lives<=0)continue;const [x,y]=view.label(k);hcap(k===m.boss?'MAFIA':'COP',x,y-32<(hud.btm||0)?y+26:y-24,k===m.boss?i.col:'#7fa8e8','center',10)}
  if(view&&MEV.is(room,'Desert')){const [ox,oy]=Engine.toW(room.c,0,room.P[0].u,room.c.PY);for(const q2 of room.balls)if(!q2.z&&MEV.hidden(room,q2.x,q2.y)&&Math.hypot(q2.x-ox,q2.y-oy)<300){const [x,y]=fieldPoint(q2.x,q2.y);g.globalAlpha=.8;g.fillStyle=C[q2.last]||'#ece7da';g.fillRect(Math.round(x-4),Math.round(y-4),8,8);g.globalAlpha=1}}
@@ -2445,7 +2445,7 @@ document.addEventListener('visibilitychange',()=>{syncFields();auAmbLevel()});
 const INP=(()=>{const d={lock:true,smooth:.25,sens:1,assist:1,toggle:false,rumble:2,dz:.15,dash:true,buffer:true,touch:'stick',left:false,couch:false,muteEmo:false};
  let s={};try{s=JSON.parse(localStorage.swarmPlusInput||'{}')}catch{}return Object.assign(d,s)})();
 const saveINP=()=>{try{localStorage.swarmPlusInput=JSON.stringify(INP)}catch{}};
-function clearInput(){keys={};ptrT=null;magA=null;target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
+function clearInput(){keys={};ptrT=null;magA=null;target=room.P[0].u/padLim(room.P[0]);sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
 const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;if(paused)LOCK.release();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
 $('pause').onclick=pause;$('tune').onclick=()=>{clearInput();panel.showModal()};
 $('cam').onclick=()=>change('angle',[54,72,90,35].find(v=>v>cfg.angle)||35);
@@ -2586,7 +2586,7 @@ const TICON={mag:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d=
  $('emoT').onpointerdown=e=>{e.preventDefault();if(typeof SOC!=='undefined')SOC.toggleBar()};
 })();
 function touchLayout(){const on=playing&&isTouch(),m=$('mobile'),z=$('tStick');m.classList.toggle('lefty',!!INP.left);z.classList.toggle('lefty',!!INP.left);
- z.hidden=!on||INP.touch!=='stick';$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on')}
+ z.hidden=!on||INP.touch!=='stick'&&!FPV.want(); /* first person: the finger looks, so the stick is needed to move */$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on')}
 // ---- haptics: gamepad rumble (vibrationActuator) and phone vibration ----
 function rumble(strong,weak,ms,pad){if(!INP.rumble)return;const m=INP.rumble===1?.45:1,gp=pad||CTL.pad();
  try{gp?.vibrationActuator?.playEffect?.('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:Math.min(1,strong*m),weakMagnitude:Math.min(1,weak*m)})?.catch?.(()=>{})}catch{}}
@@ -2614,7 +2614,7 @@ function input(dt){
  let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);if(move)ptrT=null; // keys take over until the mouse moves again
  dashT=Math.max(0,dashT-dt);
  p.fast=P1('boost')||!!keys.boostT||dashT>0;
- const lim=Math.max(1,room.c.G-width(p));
+ const lim=padLim(p);
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
  if(!move&&ptrT!=null&&!stick.on)target=ptrT; // where the mouse is, the paddle goes: also while the magnet is held
  else if(p.mag&&!p.pulse&&!move)target=p.u/lim; // no drift after letting go while slowed
@@ -2647,7 +2647,7 @@ function input2(dt){
  const scr=Number(!!keys['k:ArrowRight']||B(15))-Number(!!keys['k:ArrowLeft']||B(14))+ax;
  const pull=!!keys['k:ArrowUp']||B(0)||B(4),alt=!!keys['k:ArrowDown']||B(1)||B(5);
  p.fast=!!keys['k:ShiftRight']||B(6)||B(7);
- const lim=Math.max(1,c.G-width(p));
+ const lim=padLim(p);
  if(pull&&p.mag&&!p.pulse){p.aim=Math.max(-1,Math.min(1,p.aim+flip*scr*dt*1.4));assistAim(s,dt,Math.max(2,INP.assist))}
  else if(scr)t2=Math.min(1,Math.max(-1,t2+flip*scr*dt*(p.fast?cfg.boost:cfg.move)*c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===s).length)/lim));
  if(p.mag&&!p.pulse&&!scr)t2=p.u/lim;
@@ -2688,42 +2688,55 @@ const FPV=(()=>{
   want:()=>VFX.opt.cam==='first',
   // live = the picture is first person right now (knocked out, menu, photo mode and couch 2P use the arena camera)
   on:()=>F.want()&&playing&&!!view&&couchSeat==null&&!VFX.photoOn&&room.P[0].lives>0&&!room.P[0].disabled,
-  // short key reminder at the start and whenever the view is switched on
-  tip(){if(!F.on())return;const L=a=>(CTL.binds()[a]||[]).filter(Boolean).map(CTL.label)[0],v=L('camMode'),l=L('left'),r=L('right');
-   note=(isTouch()?'DRAG TO LOOK':CTL.scheme==='pad'?'RIGHT STICK LOOKS':CTL.pointer()?'MOUSE LOOKS'+(F.mouseSteers()?' AND STEERS':''):L('aimL')+' '+L('aimR')+' LOOK')+(l&&r&&!isTouch()&&CTL.scheme!=='pad'?' · '+l+' '+r+' MOVE':'')+(v&&!isTouch()?' · '+v+' CHANGES VIEW':'');until=clock+6},
+  // key reminder above the hood at the start and whenever the view is switched on; it leaves as soon as you have moved and looked around
+  teach:null,
+  tip(){if(!F.on())return;const L=a=>(CTL.binds()[a]||[]).filter(Boolean).map(CTL.label)[0]||'',l=L('left'),r=L('right'),v=L('camMode'),pad=CTL.scheme==='pad',touch=isTouch(),mouse=F.mouseSteers();
+   const mv=touch?'THUMB STICK MOVES':pad?'LEFT STICK MOVES':mouse?'MOUSE MOVES YOUR SHIP':l&&r?l+' '+r+' MOVE YOUR SHIP':'';
+   const lk=touch?'DRAG THE '+(INP.left?'LEFT':'RIGHT')+' SIDE TO LOOK':pad?'RIGHT STICK LOOKS':mouse?'HOLD '+L('mag')+' TO AIM':CTL.pointer()?'MOUSE LOOKS':L('aimL')+' '+L('aimR')+' LOOK';
+   const bo=touch?'':(!pad&&!mouse&&INP.dash?'TAP TWICE':L('boost'))+' = BOOST';
+   F.teach={t:clock+(F.learned?4:14),a:mv,b:[lk,bo,!touch&&v?v+' = VIEW':''].filter(Boolean).join(' · '),u:room.P[0].u,moved:0}},
   reset(){F.yaw=0;F.pitch=REST;F.seat=0;F.u=room.P[0].u;F.roll=0;F.lx=null},
   turn(dx,dy){F.yaw=Math.max(-YMAX,Math.min(YMAX,F.yaw+dx));F.pitch=Math.max(PDN,Math.min(PUP,F.pitch-dy))},
-  mouseSteers:()=>CTL.scheme==='mouse',
-  // mouse / touch: movement turns your head. In the "Mouse only" scheme the ship also slides the same way while the magnet is off.
+  mouseSteers:()=>CTL.scheme==='mouse'&&!isTouch(),
+  // mouse / touch: movement turns your head. In the "Mouse only" scheme it slides the ship while the magnet is off (your head only leans along and
+  // comes back, so you never end up at the far end staring at the wall) and turns your head while the magnet is held.
   pointer(e){let mx,my;
    if(LOCK.on()){mx=e.movementX||0;my=e.movementY||0;if(Math.abs(mx)>250||Math.abs(my)>250)return}
    else{if(e.pointerType==='mouse'&&e.target!==cv&&e.target.closest?.('dialog,button,input,select')){F.lx=null;return}
     if(e.pointerType==='touch'&&e.type!=='pointermove'){F.lx=e.clientX;F.ly=e.clientY;return}
     mx=F.lx==null?0:e.clientX-F.lx;my=F.lx==null?0:e.clientY-F.ly;F.lx=e.clientX;F.ly=e.clientY}
    if(e.pointerType==='mouse'&&!CTL.pointer())return;
-   const k=(e.pointerType==='touch'?.0055:.0021)*INP.sens*(cfg.fpSens||1);F.turn(mx*k,my*k);
-   if(e.pointerType==='mouse'&&F.mouseSteers()&&!holding())target=Math.max(-1,Math.min(1,target+mx*k*1.5))},
+   const k=(e.pointerType==='touch'?.0055:.0021)*INP.sens*(cfg.fpSens||1),st=e.pointerType==='mouse'&&F.mouseSteers()&&!holding();F.turn(mx*k*(st?.3:1),my*k);
+   if(st)target=Math.max(-1,Math.min(1,target+mx*k*1.5))},
   // sticks and aim keys turn the view too; called once per frame from input()
   look(dt,gp,keysX){const dz=Math.max(.16,INP.dz),cv=v=>Math.abs(v)<dz?0:Math.sign(v)*((Math.abs(v)-dz)/(1-dz))**1.6,s=cfg.fpSens||1;
-   const x=cv(gp?.axes[2]||0)*2.9+keysX*1.7,y=cv(gp?.axes[3]||0)*1.7;if(x||y)F.turn(x*dt*s,y*dt*s)},
+   const x=cv(gp?.axes[2]||0)*2.9+keysX*1.7,y=cv(gp?.axes[3]||0)*1.7;if(x||y)F.turn(x*dt*s,y*dt*s);if(F.mouseSteers()&&!holding())F.yaw*=Math.exp(-dt*1.6)},
   // the shot leaves the ship but must land where the crosshair points: aim at the wall point the eye sees
   aim(p){const c=room.c,ya=Math.max(-1.45,Math.min(1.45,F.yaw)),dx=Math.sin(ya),dy=-Math.cos(ya),g=c.G-2;
    const x0=Math.max(-g,Math.min(g,p.u+dx*F.back/-dy)),[tx,ty]=Engine.rayHit(c,x0,c.PY-1,dx,dy);
    p.aim=Math.max(-1,Math.min(1,Math.atan2(tx-p.u,-(ty-c.PY))/1.48))},
-  // nearest ball that will cross your line: {u, t, x, y, col}
-  threat(){const c=room.c;let best=null;for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY)continue;const t=(c.PY-b.y)/b.vy;if(t>1.5||best&&t>=best.t)continue;const u=b.x+b.vx*t;if(Math.abs(u)<c.G+10)best={u,t,b}}return best},
-  // 2D layer on top of the 3D picture: crosshair, landing marker, arrows to balls you cannot see
+  // balls that will cross your line, soonest first: {u, t, b}
+  threats(){const c=room.c,o=[];for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY)continue;const t=(c.PY-b.y)/b.vy;if(t>1.5)continue;const u=b.x+b.vx*t;if(Math.abs(u)<c.G+10)o.push({u,t,b})}return o.sort((p,q)=>p.t-q.t)},
+  threat:()=>F.threats()[0]||null,
+  // 2D layer on top of the 3D picture: crosshair, landing marks, arrows to balls you cannot see
   hud(){const c=room.c,p=room.P[0],X=W/2,Y=H/2,s=W<520?1:1.25,hold=p.mag&&!p.pulse;
    g.save();g.lineWidth=1;
    const dot=(x,y,w,h,col)=>{g.fillStyle='#05060baa';g.fillRect(Math.round(x-w/2)-1,Math.round(y-h/2)-1,w+2,h+2);g.fillStyle=col;g.fillRect(Math.round(x-w/2),Math.round(y-h/2),w,h)};
    const col=hold?C[0]:UI.ink,r=hold?7+7*(1-Math.min(1,p.ch/charge(p))):9;
    dot(X,Y,2,2,col);dot(X-r-3,Y,6,2,col);dot(X+r+3,Y,6,2,col);dot(X,Y+r+3,2,6,col);if(hold)dot(X,Y-r-3,2,6,col);
-   const th=F.threat();
-   if(th&&room.ph==='play'){const wide=width(p)*.5+c.BR,off=th.u-p.u,safe=Math.abs(off)<wide,k=1-th.t/1.5,cl=safe?'#8fd6a8':UI.warn;
-    const [a,b]=view.project(th.u,c.PY-22,view.height(th.u,c.PY-22)+4);g.globalAlpha=.35+.65*k;
-    if(a>30&&a<W-30&&b>0&&b<H-20){const w=16+20*(1-k);g.strokeStyle=cl;g.lineWidth=2;g.strokeRect(Math.round(a-w/2),Math.round(b-w/4),Math.round(w),Math.round(w/2))}
-    if(!safe){const d=Math.sign(off),n=1+(Math.abs(off)>wide*2)+(Math.abs(off)>wide*4),yy=Y+H*.17;for(let i=0;i<n;i++){const ax=X+d*(46+i*14);g.fillStyle=cl;for(let j=0;j<4;j++)g.fillRect(Math.round(ax+d*j*3-1),Math.round(yy-(3-j)*3-1),3,(3-j)*6+3)}}
+   // Where the next two balls will land. Covered: a green mark on the front edge of your ship, at the very spot. Not covered: the little scale
+   // above the hood = the goal mouth, brackets = your ship, red arrow = the ball. Bring the arrow into the brackets; a double arrow means boost.
+   const th=F.threats(),wd=width(p);
+   if(th.length&&room.ph==='play'){const K=Math.min(190,W*.3)/(2*c.G),half=Math.max(9,wd*K),yy=Math.round(H*.69),spd=cfg.move*c.SP*(1+p.m.speed)*magSlow(p,0),k=1-th[0].t/1.5;
+    const tri=(x,y,dx,dy,n,cl)=>{for(const o of [1,0]){g.fillStyle=o?'#05060bcc':cl;for(let j=0;j<n;j++){const l=(j*2+1)*2;if(dy)g.fillRect(Math.round(x-l/2)-o,Math.round(y-j*2)-o,l+2*o,2+2*o);else g.fillRect(Math.round(x-dx*j*2)-o,Math.round(y-l/2)-o,2+2*o,l+2*o)}}};
+    const list=th.slice(0,2).map((q,i)=>({off:q.u-p.u,t:q.t,i,u:q.u,safe:Math.abs(q.u-p.u)<wd}));
+    if(list.some(q=>!q.safe)){g.globalAlpha=.7;for(const s of [-1,1]){dot(X+s*half,yy,2,14,UI.ink);dot(X+s*(half-3),yy-6,4,2,UI.ink);dot(X+s*(half-3),yy+6,4,2,UI.ink)}
+     for(const q of list.reverse()){const x=X+Math.sign(q.off)*(q.safe?Math.min(half-5,Math.abs(q.off)*K):half+6+(Math.abs(q.off)-wd)*K);
+      if(q.i){g.globalAlpha=.55;dot(x,yy,4,4,UI.ink)}else if(!q.safe){const dd=Math.sign(q.off),far=Math.abs(q.off)-wd>spd*q.t;g.globalAlpha=.6+.4*k;tri(x+dd*8,yy,dd,0,5,UI.warn);if(far)tri(x+dd*17,yy,dd,0,5,UI.warn)}}}
+    for(const q of list)if(q.safe){const [a,b]=view.project(q.u,c.PY-8,view.height(q.u,c.PY-8)+21);if(a>10&&a<W-10&&b>0&&b<H){g.globalAlpha=q.i?.4:.55+.45*k;tri(a,b-4,0,1,q.i?4:6,'#8fd6a8')}}
     g.globalAlpha=1}
+   const T=F.teach;if(T){if(room.ph==='play'&&!paused){T.moved+=Math.abs(p.u-T.u)>.2?1:0;if(Math.abs(p.u-T.u)>90&&T.t>clock+1.5){F.learned=true;T.t=clock+1.5}}
+    if(clock>T.t)F.teach=null;else{g.globalAlpha=Math.min(1,(T.t-clock)*2);const y=Math.round(H*(W>H?.3:.335)),z=W<520?1.5:2;if(T.a)ptext(T.a,X,y,z,UI.ink);const w=capW(T.b,W<520?9:11)+18;g.fillStyle='#07080ecc';g.fillRect(Math.round(X-w/2),y+14,Math.round(w),20);hcap(T.b,X,y+24,UI.acc,'center',W<520?9:11);g.globalAlpha=1}}
    for(const b of room.balls){if(b.z>60||b.cap===0||b.vy<60)continue;const rel=Math.atan2(b.x-F.eye[0],-(b.y-F.eye[2]))-F.yaw,h=F.hf*.5*.94;if(Math.abs(rel)<h||Math.hypot(b.x-p.u,b.y-c.PY)>330)continue;
     const d=Math.sign(rel),x=d>0?W-20:20,y=Y+Math.min(H*.2,Math.max(-H*.2,(b.y-c.PY+165)*.6));g.fillStyle=C[b.last]||UI.ink;g.globalAlpha=.85;for(let j=0;j<5;j++)g.fillRect(Math.round(x+d*(j*3-6)),Math.round(y-(4-j)*3-1),3,(4-j)*6+3)}
    g.restore()},
@@ -2734,8 +2747,8 @@ const FPV=(()=>{
    // seat position: far enough back (and a bit higher) to see both ends of the paddle, whatever its width, your window or your field of view
    const base=cfg.fpFov||74,rest=W/H<1?Math.min(92,base+16):base,bk=Math.max(50,Math.min(W/H<1?112:118,width(p)/(.84*Math.tan(rest*Math.PI/360)*W/H)-8));F.back+=(bk-F.back)*(F.seat?1-Math.exp(-dt*4):1);F.seat=1;F.high=53+(F.back-50)*.62;
    const v=(p.vu||0)/Math.max(1,cfg.boost);
-   F.roll+=((calm?0:-Math.max(-1,Math.min(1,v))*.035)-F.roll)*Math.min(1,dt*7);
-   const want=base+(!calm&&p.fast&&Math.abs(v)>.3?5:0);F.fov+=(want-F.fov)*Math.min(1,dt*6);
+   F.roll+=((calm?0:-Math.max(-1,Math.min(1,v))*.02)-F.roll)*Math.min(1,dt*5);
+   const want=base+(!calm&&p.fast&&Math.abs(v)>.3?2.5:0);F.fov+=(want-F.fov)*Math.min(1,dt*6);
    const e=F.eye;e[0]=F.u;e[1]=fl(F.u,c.PY)+F.high;e[2]=c.PY+F.back;
    cam.fov=W/H<1?Math.min(92,F.fov+16):F.fov;cam.aspect=W/H;cam.near=3;cam.updateProjectionMatrix();F.hf=2*Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect);
    cam.up.set(0,1,0);cam.rotation.order='YXZ';
@@ -3332,7 +3345,7 @@ const VFX=(()=>{
   host.querySelectorAll('select').forEach(s=>s.onchange=()=>api.set(s.dataset.k,s.value));sync()}
  const api={opt,SKINS,reduced,quality,toast,mount,photoOn:false,photoCam:{yaw:0,pitch:0,zoom:1},filter:0,wantShot:false,replayReq:false,
   set(k,v){if(!(k in D))return;opt[k]=typeof D[k]==='number'?+v:v;try{localStorage.swarmVfx=JSON.stringify(opt)}catch{}
-   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want();FPV.tip()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
+   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&playing)touchLayout();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want();FPV.tip()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
   photo(on=!api.photoOn){if(!view)return;api.photoOn=on;document.body.classList.toggle('vfxPhoto',on);api.photoCam={yaw:0,pitch:0,zoom:1};
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
    const h=el('vfxHint');h.hidden=!on;h.textContent='PHOTO MODE · drag to orbit · wheel to zoom · F filter · S save PNG · O / Esc or tap here to exit';h.onclick=()=>api.photo(false);},
@@ -4199,7 +4212,7 @@ function retroView(){
  const iceG=new THREE.BoxGeometry(1,34,44),iceMat=new THREE.MeshBasicMaterial({color:0xbfe8f8,transparent:true,opacity:.5,depthWrite:false});
  const hatV=KIND===6?voxF(9,5,7,(x,y,z)=>{const ax=Math.abs(x);if(y===0)return ax<=4&&!(ax===4&&(z===0||z===6))?'k':'';if(ax>2||z<1||z>5)return '';return y===1?'b':y<4||ax<2?'k':''},6,5,6,{k:{c:col(0x23222c)},b:{c:col(0xe8c45a)}}):null;
  const deco=seats.map(v=>{const ice=new THREE.Mesh(iceG,iceMat);ice.visible=false;v.g.add(ice);const o={ice};if(hatV){o.hat=voxMesh(hatV,v.g);o.hat.visible=false;o.hat.scale.setScalar(.7);o.sr=[0,1].map(j=>{const b=new THREE.Mesh(new THREE.BoxGeometry(10,8,8),new THREE.MeshBasicMaterial());b.visible=false;v.g.add(b);return b})}return o});
- let volc=null,lavaM=null,volcY=-190,volcHit=0,webM=null,spider=null,stormM=null,stormS=[],stormD=[],stormK=0,ship=null,rainM=null,rainS=[],bowlUp=0,puffT=0,orbT=0;
+ const eyeV=new THREE.Vector3();let volc=null,lavaM=null,volcY=-190,volcHit=0,webM=null,spider=null,stormM=null,stormS=[],stormD=[],stormK=0,ship=null,rainM=null,rainS=[],bowlUp=0,puffT=0,orbT=0;
  if(KIND===4){ // volcano: stacked basalt drums with glowing cracks, a lava pool on top
   volc=new THREE.Group();world.add(volc);const V=MEV.VR,bas=[std(0x4a4040,1),std(0x3a3232,1),std(0x564a46,1)];lavaM=new THREE.MeshBasicMaterial({color:0xff8a3a});
   for(const [r0,r1,y0,h,k] of [[V,V*.9,0,26,0],[V*.86,V*.74,26,28,1],[V*.7,V*.56,54,30,2],[V*.54,V*.44,84,28,0]]){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,h,10,1),bas[k]);o.position.y=y0+h/2;o.castShadow=o.receiveShadow=true;volc.add(o)}
@@ -4283,8 +4296,8 @@ function retroView(){
    const S=m.spd;spider.visible=!!(on&&S);if(spider.visible){spider.position.set(S.x,1+(S.st>0?-4:0),S.y);spider.rotation.y=-(S.a||0);spider.legs.forEach((l,j)=>l.rotation.x=S.st>0?0:Math.sin(T*13+j*1.9)*.16)}}
   if(stormM){stormK=ease(stormK,on?1:0,1.5);stormM.visible=stormK>.02;const a0=m.ang||0,dr=m.dir||1;
    for(const q of stormD){q.visible=stormK>.02;q.material.opacity=q.userData.o*stormK;q.rotation.y=-a0-Math.PI/2;}
-   if(stormM.visible){stormS.forEach((o,j)=>{o.a+=dr*o.sp*dt;if(o.a>1.22)o.a-=2.44;if(o.a<-1.22)o.a+=2.44;const e=Math.min(1,(1.22-Math.abs(o.a))*4),a=a0+o.a;dm.position.set(Math.cos(a)*o.r,o.y+Math.sin(T*1.7+o.ph)*9,Math.sin(a)*o.r);dm.rotation.set(o.ph,T*.8+o.ph,0);dm.scale.setScalar(Math.max(.01,o.s*e*stormK));dm.updateMatrix();stormM.setMatrixAt(j,dm.matrix)});stormM.instanceMatrix.needsUpdate=true}}
-  if(ship){tiltW=ease(tiltW,on?m.sw||0:0,on?7:2);if(on)tiltA=m.ang||0;const ta=tiltW*(RED?.03:.14);world.quaternion.setFromAxisAngle(axis.set(Math.sin(tiltA),0,-Math.cos(tiltA)),ta);world.position.y=on||Math.abs(tiltW)>.01?Math.sin(T*1.5)*(RED?2:9)*Math.min(1,Math.abs(tiltW)*3+.2):0;
+   if(stormM.visible){stormS.forEach((o,j)=>{o.a+=dr*o.sp*dt;if(o.a>1.22)o.a-=2.44;if(o.a<-1.22)o.a+=2.44;const e=Math.min(1,(1.22-Math.abs(o.a))*4),a=a0+o.a;dm.position.set(Math.cos(a)*o.r,o.y+Math.sin(T*1.7+o.ph)*9,Math.sin(a)*o.r);dm.rotation.set(o.ph,T*.8+o.ph,0);dm.scale.setScalar(Math.max(.01,o.s*e*stormK*(FPV.was?clamp((dm.position.distanceTo(eyeV.set(...FPV.eye))-70)/200,0,1):1)));dm.updateMatrix();stormM.setMatrixAt(j,dm.matrix)});stormM.instanceMatrix.needsUpdate=true}}
+  if(ship){tiltW=ease(tiltW,on?m.sw||0:0,on?7:2);if(on)tiltA=m.ang||0;const fpT=playing&&FPV.on(),ta=tiltW*(RED?.03:fpT?.065:.14);world.quaternion.setFromAxisAngle(axis.set(Math.sin(tiltA),0,-Math.cos(tiltA)),ta);world.position.y=on||Math.abs(tiltW)>.01?Math.sin(T*1.5)*(RED?2:fpT?3:9)*Math.min(1,Math.abs(tiltW)*3+.2):0;
    ship.visible=on;rainM.visible=on;if(on){const sx=Math.cos(m.ang||0),sz=Math.sin(m.ang||0),w=m.sw||0;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.26);ship.rotation.y=-Math.atan2(sz,sx)+Math.PI/2;
     rainS.forEach((o,j)=>{const v=w*760;o.x+=sx*v*dt;o.z+=sz*v*dt;o.y-=60*dt;if(o.y<2)o.y=120;if(Math.hypot(o.x,o.z)>A*1.05){const a=Math.random()*tau,r=Math.sqrt(Math.random())*A;o.x=Math.cos(a)*r;o.z=Math.sin(a)*r}dm.position.set(o.x,Math.max(4,fl(o.x,o.z)+4)+o.y*.5,o.z);dm.rotation.set(0,-Math.atan2(sz,sx),0);dm.scale.set(.15+Math.abs(w)*1.3,1,1);dm.updateMatrix();rainM.setMatrixAt(j,dm.matrix)});rainM.instanceMatrix.needsUpdate=true}}
   // comets and fireballs shed sparks, also while still in the air
@@ -5603,7 +5616,7 @@ const UIP=(()=>{
     if(s===0){S.taken+=dmg;M.combo=0}else if(last===0){S.dealt+=dmg;bump(2);ch=true}
     feed(last>=0&&last!==s?who(last)+' <i>hits</i> '+who(s)+' −'+shown:who(s)+' <i>takes</i> −'+shown)}
    else if(k==='boom'&&e[4]>0&&s>=0){const n=e[4];M.taken[s]+=n;M.nums.push({x,y,t:clock,txt:'-'+n,col:C[s]||UI.ink});if(s===0){S.taken+=n;M.combo=0}feed('<b>BOMB</b> <i>hits</i> '+who(s)+' −'+n)}
-   else if(k==='out'){M.outs.push(x);const by=M.lastHit[x];if(by>=0&&by!==x){M.kos[by]++;if(by===0){S.kos++;ch=true}}feed(who(x)+' <i>is out</i>'+(by>=0&&by!==x?' · '+who(by):''))}
+   else if(k==='out'){M.outs.push(x);const by=M.lastHit[x];if(by>=0&&by!==x){M.kos[by]++;if(by===0){S.kos++;ch=true}}feed(who(x)+' <i>'+(x?'is':'are')+' out</i>'+(by>=0&&by!==x?' · '+who(by):''))}
    else if(k==='phoenix'){feed(who(s)+' <i>rises again</i>');if(s===0){S.phoenix++;ch=true}}
    else if(k==='bl'&&s===0){M.shots++;S.shots++;ch=true;if(tut)tutHit('bl')}
    else if(k==='mp'&&s===0){M.pulses++;S.pulses++;ch=true;if(tut)tutHit('mp')}
@@ -5769,7 +5782,7 @@ const UIP=(()=>{
   '<li>'+pix('ball')+'<div><b>Defend your goal</b><span>The bowl in the middle pours balls in waves, aimed at a different player each wave. Every ball that crosses your goal line costs a life.</span></div></li>'+
   '<li>'+pix('bolt')+'<div><b>Move</b><span>'+k('left')+k('right')+' or the mouse. '+k('boost')+' boosts.</span></div></li>'+
   '<li>'+pix('target')+'<div><b>Magnet, then shot</b><span>Hold '+k('mag')+' to catch balls in front of you, aim with the mouse, right stick or '+k('aimL')+k('aimR')+', then press '+k('fire')+' to shoot them there. The longer you hold, the faster the shot. Each held ball slows you; 5 stops you.</span></div></li>'+
-  '<li>'+pix('eye')+'<div><b>First person</b><span>Choose <b style="display:inline">View: First person</b> in the menu, or press '+k('camMode')+' during a match. You sit inside your ship: the mouse turns your head, '+k('left')+k('right')+' move the ship. Shots and bombs fly where the crosshair points. The arrows show which way to move for the next ball; green means you already cover it.</span></div></li>'+
+  '<li>'+pix('eye')+'<div><b>First person</b><span>Choose <b style="display:inline">View: First person</b> in the menu, or press '+k('camMode')+' during a match. You sit inside your ship: the mouse turns your head, '+k('left')+k('right')+' move the ship. Shots and bombs fly where the crosshair points. The small scale above the hood shows where the next ball lands: bring the red arrow into the brackets, a double arrow means you need to boost. A green mark on your ship means you already cover it.</span></div></li>'+
   '<li>'+pix('fire')+'<div><b>Pulse</b><span>Press '+k('fire')+' without the magnet. It pushes every ball near you away. You cannot aim it, but it is quick and good for saving yourself.</span></div></li>'+
   '<li>'+pix('book')+'<div><b>Upgrade between rounds</b><span>Clear a round, visit the shop, then pick 1 of 3 cards. Rarer cards show up in later rounds.</span></div></li>'+
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
@@ -5833,7 +5846,7 @@ const UIP=(()=>{
  pm.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.p;
   if(x==='resume')pause();else if(x==='settings'){clearInput();panel.showModal()}else if(x==='help')show('help');else if(x==='quit'){$('exitRun').click()}else if(x==='photo'){pause();try{VFX.photo()}catch{}}else if(x==='replay'){pause();try{VFX.replay()}catch{}}};
  // ---------- tutorial ----------
- const STEPS=[['Move','Move left and right',(b,k)=>k('left')+k('right')+(CTL.pointer()?' or the mouse':'')],['Boost','Hold boost while moving',(b,k)=>k('boost')],
+ const STEPS=[['Move','Move left and right',(b,k)=>k('left')+k('right')+(CTL.pointer()&&(!FPV.want()||FPV.mouseSteers())?' or the mouse':'')],['Boost','Hold boost while moving',(b,k)=>k('boost')+(INP.dash&&(b.left||[]).some(Boolean)?' or tap '+k('left')+' / '+k('right')+' twice':'')],
   ['Magnet','Hold the magnet',(b,k)=>k('mag')],['Catch','Pull a ball in with the magnet',(b,k)=>'hold '+k('mag')+' near a ball'],
   ['Aimed shot','Aim, then fire the held ball',(b,k)=>'hold '+k('mag')+', aim, press '+k('fire')],['Pulse','Fire without the magnet to pulse',(b,k)=>k('fire')+' with nothing held'],
   ['Defend','Return 3 balls with your paddle',()=>'block them before your goal'],['Done','You are ready',()=>'press the button to finish']];
@@ -5869,9 +5882,9 @@ const UIP=(()=>{
   if(M.feed.length)drawFeed()}
  // canvas overlay: damage numbers, combo counter, match clock lives in hud.js
  function draw(){if(!M||!playing)return;const rm=A.rm,s=W<520?1.5:2;
-  try{if(typeof cardHud==='function'){const c=cardHud();if(c.coin||c.relics?.length){const t='COINS '+c.coin+(c.ban?'  BANS '+c.ban:'')+(c.relics?.length?'  RELICS '+c.relics.length:''),touch=!$('mobile').hidden,y=(touch?H-84:H-14)-Math.round((W<520?40:46)*HUDZ)-12;hcap(t,W/2,y,UI.acc,'center',10)}}}catch{}
+  try{if(typeof cardHud==='function'&&!COCKPIT.on()){const c=cardHud();if(c.coin||c.relics?.length){const t='COINS '+c.coin+(c.ban?'  BANS '+c.ban:'')+(c.relics?.length?'  RELICS '+c.relics.length:''),touch=!$('mobile').hidden,y=(touch?H-84:H-14)-Math.round((W<520?40:46)*HUDZ)-12;hcap(t,W/2,y,UI.acc,'center',10)}}}catch{}
   M.nums=M.nums.filter(n=>clock-n.t<(rm?.8:1));
-  for(const n of M.nums){const t=clock-n.t,[x0,y0]=fieldPoint(n.x,n.y,30+(rm?0:t*60)),own=FPV.was&&n.y>room.c.PY-60&&Math.abs(n.x-room.P[0].u)<room.c.G,x=own?W/2:x0,y=own?H*.64:y0;g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),n.small?s*.75:s*1.25,n.col,'center',true)}
+  for(const n of M.nums){const t=clock-n.t,[x0,y0]=fieldPoint(n.x,n.y,30+(rm?0:t*60)),own=FPV.was&&n.y>room.c.PY-60&&Math.abs(n.x-room.P[0].u)<room.c.G,x=own?W/2:x0,y=own?H*(FPV.teach?.25:W>H?.3:.36):y0;g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),n.small?s*.75:s*1.25,n.col,'center',true)}
   g.globalAlpha=1;
   if(M.combo>=3){const k=rm?1:1+Math.max(0,.35-(clock-(M.comboPop||0)))*1.4,x=W-(W<520?16:28),y=H*(W<=H?.62:.5),u=Math.round((W<520?2:3)*k);
    hcap('COMBO',x,y-u*6,UI.mute,'right',10);ptext('×'+M.combo,x,y+4,u,M.combo>=10?UI.acc:UI.ink,'right');
@@ -6005,7 +6018,7 @@ function paintField(){
  // Aim guide: a thin dotted beam to the goal it will reach, with the first bounce previewed faintly
  let hero=room.P[0];
  if((hero.mag&&!hero.pulse||MEV.isGun(room,0))&&hero.lives>0){
-  let [x,y]=aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
+  let [x,y]=FPV.was?[hero.u,room.c.PY-1]:aimOrigin(hero),dx=sin(hero.aim*1.48),dy=-cos(hero.aim*1.48);
   for(let seg=0;seg<2;seg++){
    const [u,v,index]=Engine.rayHit(room.c,x,y,dx,dy);
    const lx=u*room.c.cs[index]+v*room.c.sn[index],valid=room.P[index].lives>0&&Math.abs(lx)<room.c.G;
@@ -6014,7 +6027,7 @@ function paintField(){
    for(let k=1;k<=steps;k++){const f=(k-(clock*1.5)%1)/steps;if(f<=0||f>1)continue;const [px,py]=fieldPoint(x+(u-x)*f,y+(v-y)*f,14);g.fillRect(Math.round(px)-1,Math.round(py)-1,seg?2:3,seg?2:3)}
    g.globalAlpha=1;
    const b=fieldPoint(u,v,14);
-   if(valid){const r=6;g.strokeStyle=c;g.lineWidth=1;g.strokeRect(Math.round(b[0]-r)+.5,Math.round(b[1]-r)+.5,2*r,2*r);ptext(names[index],b[0],b[1]-16,W<520?1:1.5,c,'center');break}
+   if(valid){const r=6;g.strokeStyle=c;g.lineWidth=1;g.strokeRect(Math.round(b[0]-r)+.5,Math.round(b[1]-r)+.5,2*r,2*r);if(!FPV.was)ptext(names[index],b[0],b[1]-16,W<520?1:1.5,c,'center');break}
    const nx=-room.c.sn[index],ny=room.c.cs[index],dot=dx*nx+dy*ny;dx-=2*dot*nx;dy-=2*dot*ny;x=u-nx*2;y=v-ny*2;
   }
  }
@@ -6097,7 +6110,7 @@ function frame(now){
    pixelRing(px,py,t*(e.big?150:46)*scale*1.6,e.col,e.big?4:3);
    g.globalAlpha=1}
   if(banner){const t=clock-banner.t;if(t>2)banner=null;else{
-   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
+   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.21:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
    g.globalAlpha=a;const tw=ptext(banner.title,W/2,y,s,UI.ink),k=Math.min(1,t*3),lw=Math.min(W*.18,140)*k;
    g.fillStyle=clear?UI.acc:UI.ink+'88';g.fillRect(Math.round(W/2-tw/2-18-lw),Math.round(y),Math.round(lw),2);g.fillRect(Math.round(W/2+tw/2+18),Math.round(y),Math.round(lw),2);
    const sub=clear?(room.P[0].lives>0?'CHOOSE AN UPGRADE':''):room.total+' BALLS FROM THE BOWL';
