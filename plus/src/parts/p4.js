@@ -937,7 +937,7 @@ function retroView(){
  const DN=Math.round(240*QK),dbM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),DN),dbs=[];dbM.frustumCulled=false;world.add(dbM);
  for(let i=0;i<DN;i++){dbs.push({t:9,life:1,x:0,y:-999,z:0,s:0});dbM.setColorAt(i,tc.set(0))}
  let dbI=0;
- function debris(x,y,z,n,colors,sp=160,up=160,size=4,life=1.1,grav=1,grow=0){n=Math.max(1,Math.round(n*QK));
+ function debris(x,y,z,n,colors,sp=160,up=160,size=4,life=1.1,grav=1,grow=0){if(!(VFX.opt.parts>0))return;n=Math.max(1,Math.round(n*VFX.opt.parts));size*=VFX.opt.partSize;
   for(let j=0;j<n;j++){const k=dbI,o=dbs[k];dbI=(dbI+1)%DN;const a=Math.random()*tau,v=sp*(.35+.65*Math.random());
    Object.assign(o,{t:0,life:life*(.7+.6*Math.random()),x,y,z,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:up*(.5+Math.random()*.8),rx:Math.random()*6,ry:Math.random()*6,s:size*(.6+.8*Math.random()),g:grav,grow});
    dbM.setColorAt(k,tc.set(colors[j%colors.length]))}dbM.instanceColor.needsUpdate=true}

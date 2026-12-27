@@ -90,3 +90,8 @@
 - Per ball: `spn` side spin = turn rate in rad/s (max .5, wears off; synced as last value of a snapshot ball), `slot` place in the held formation (0 = middle), `hs`/`ht` seat and time of the last hull hit. Per player: `v0` ship speed with inertia (use it, or set to 0 when you move a ship yourself).
 - `Engine.clear(r,b,bounce)` pushes a ball out of every ship · `Engine.arrive(c,b)` → [x, seconds] where a ball reaches the front of seat 0's ship · `Engine.glide(p,to,max,dt,k)` way a ship makes in dt · `Engine.curve(b,dt)` spin. Ball weight = `BALL_TYPES[k].mass`, else (radius/10)².
 - `cfg.fpHigh` 0..100 (view height). `FPV.REST` resting pitch, `FPV.high` eye height now, `FPV.back` eye distance behind PY, `FPV.cab` how far the cabin tips along. `FPV.turn(dx,dy)`: dy > 0 looks down.
+
+## Picture (gfx.js, p4.js)
+- `VFX.opt`: bright, light, contrast, sat, shadow, ao, refl, bloom, haze, blur, parts, partSize, world, shake, sharp, res (1 = 100 %), aa (0/1/2). Read them live, every frame. The "World detail" slider shows only when a global `WORLD` exists.
+- Scene colours are display values (light = value squared) and may be above 1. Hand-written shaders write display colour; alpha .6 = glowing lamp, 0 = ball, 1 = everything else.
+- `mesh.userData.noMir=1` keeps a mesh out of the floor mirror. Shared boxes from `GFX.rbox` are kept over rebuilds: do not dispose them.

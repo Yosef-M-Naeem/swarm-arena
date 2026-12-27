@@ -49,7 +49,7 @@ const GFX=(()=>{
  function ui(el,FIELDS,o,set){host=el;
   const sel=([k,n,l])=>'<label class="vfxRow"><span>'+n+'</span><select data-k="'+k+'">'+l.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></label>';
   el.innerHTML='<div class="seg gPre" role="group" aria-label="Picture quality">'+Object.keys(NAMES).map(q=>'<button type="button" data-q="'+q+'">'+NAMES[q]+'</button>').join('')+'</div><p class="gSay" aria-live="polite"></p>'
-   +GROUPS.map(([t,L])=>'<h4>'+t+'</h4>'+L.map(k=>{const [n,a,b,s,h]=S[k];return '<label class="gRow" data-r="'+k+'"><span>'+n+(h?'<small>'+h+'</small>':'')+'</span><input type="range" data-g="'+k+'" min="'+a+'" max="'+b+'" step="'+s+'"><output></output></label>'}).join('')).join('')
+   +GROUPS.map(([t,L])=>'<h4>'+t+'</h4>'+L.filter(k=>k!=='world'||typeof WORLD!=='undefined').map(k=>{const [n,a,b,s,h]=S[k];return '<label class="gRow" data-r="'+k+'"><span>'+n+(h?'<small>'+h+'</small>':'')+'</span><input type="range" data-g="'+k+'" min="'+a+'" max="'+b+'" step="'+s+'"><output></output></label>'}).join('')).join('')
    +sel(['fps','Frame limit',[[0,'Screen (V-Sync)'],[30,'30'],[60,'60'],[90,'90'],[120,'120'],[144,'144']]])+sel(['fpsShow','Frame counter',[[0,'Off'],[1,'On']]])
    +'<h4>View and looks</h4>'+FIELDS.map(sel).join('')+'<div class="gFoot"><button type="button" data-reset>Reset picture</button></div>';
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)set('quality',b.dataset.q);else if('reset' in b.dataset){for(const k in S)if(!MACHINE.includes(k))o[k]=1;o.fps=0;o.own=[];set('quality','auto')}};
