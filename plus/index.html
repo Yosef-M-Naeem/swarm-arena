@@ -5993,7 +5993,7 @@ const TUTOR=(()=>{
  const pad=()=>CTL.scheme==='pad',touch=()=>isTouch(),kb=t=>'<kbd>'+t+'</kbd>',mouseMoves=()=>CTL.pointer()&&(!FPV.want()||FPV.mouseSteers());
  function key(a){
   if(touch()){const id={mag:'mag',fire:'pulse',boost:'boost'}[a];return id?kb((TICON[id]||'')+' '+{mag:'MAGNET',fire:'FIRE',boost:'BOOST'}[a]):kb('TAP IT')}
-  const b=(CTL.binds()[a]||[]).filter(Boolean),c=b.find(x=>x[0]===(pad()?'g':CTL.pointer()?'m':'k'))||b.find(x=>(x[0]==='g')===pad())||b[0];return c?(CTL.glyph?.(a)||kb(esc1({LMB:'LEFT CLICK',RMB:'RIGHT CLICK',MMB:'MIDDLE CLICK'}[CTL.label(c)]||CTL.label(c)))):kb('—')}
+  const b=(CTL.binds()[a]||[]).filter(Boolean),c=b.find(x=>x[0]===(pad()?'g':CTL.pointer()?'m':'k')&&!(x[0]==='m'&&x[2]>2))||b.find(x=>(x[0]==='g')===pad())||b[0];return c?(CTL.glyph?.(a)||kb(esc1({LMB:'LEFT CLICK',RMB:'RIGHT CLICK',MMB:'MIDDLE CLICK'}[CTL.label(c)]||CTL.label(c)))):kb('—')}
  const move=()=>touch()?kb('THUMB')+' DRAG':CTL.glyph?CTL.glyph('move',mouseMoves()?1:0):pad()?kb('L-STICK'):mouseMoves()?kb(MOUSE+' MOUSE'):key('left')+key('right');
  const aim=()=>touch()?(FPV.want()?'DRAG TO AIM':'THUMB AIMS'):CTL.glyph?CTL.glyph('look')+' AIM':pad()?kb('R-STICK')+' AIM':CTL.pointer()?kb(MOUSE)+' AIM':key('aimL')+key('aimR')+' AIM';
  const HOLD=()=>INP.toggle||window.PLUS_A11Y?.toggleMag?'PRESS':'HOLD';
@@ -6020,12 +6020,12 @@ const TUTOR=(()=>{
  const powers=()=>[
   {id:'gold',n:1,v:210,side:1,calm:260,say:()=>'<i class="tr" style="--r:#e8b83c"></i>'+(held()?'SHOOT IT IN · STEALS A COIN · '+key('fire'):'GOLD BALL · '+HOLD()+' '+key('mag')+' CATCH IT'),serve(){serve(me().u,210,{t:'au'})},
    tick(){room.P[2].m.coin=9;for(const b of room.balls)if(b.last===0&&!b.t&&b.free>.7){gone();miss('CATCH IT, DON\'T BLOCK IT');break}},ev(e){if(e[0]==='tr'&&e[3]===0&&e[4]===5)got()},cue:()=>held()?me().ch>.35?'fire':'':coming()&&near(coming())<reach(me())+90?'mag':'',goal:1},
-  {id:'bomb',n:1,v:200,say:()=>'<i class="tr b" style="--r:#d83a3a"></i>BOMB! LAST ONE TO TOUCH IT LOSES · HIT IT BACK',serve(){serve(alt(.6),200,{bomb:9.9})},steer:()=>[Engine.toW(room.c,2,room.P[2].u,room.c.PY)[0],-room.c.PY],
+  {id:'bomb',n:1,v:200,say:()=>'<i class="tr b" style="--r:#d83a3a"></i>BOMB! HIT IT AWAY FROM YOU',serve(){serve(alt(.6),200,{bomb:9.9})},steer:()=>[Engine.toW(room.c,2,room.P[2].u,room.c.PY)[0],-room.c.PY],
    tick(){for(const b of room.balls)if(b.last===2)b.bomb=Math.min(b.bomb,.12);else b.bomb=Math.max(b.bomb,b.last===0&&b.cap<0?2:5)},ev(e){if(e[0]==='boom'&&e[3]===2)got()},land:1},
   {id:'item',n:1,v:220,on(){me().inv=[];const s=me().u>0?-1:1;room.pu=[{id:room.nid++,k:'wd',x:s*150,y:120,t:99}]},say:()=>'HIT THE BALL INTO THE ITEM BOX',serve(){if(!room.pu.length)this.on();serve(cl(me().u,-200,200),220)},steer:()=>room.pu[0]&&[room.pu[0].x,room.pu[0].y],
    tick(){for(const q of room.pu)q.t=99},ev(e){if(e[0]==='pg'&&e[3]===0)got()},land:1,box:1},
   {id:'use',n:1,on(){if(!me().inv.length)me().inv=['wide']},say:()=>key('item')+' USE YOUR ITEM',ev(e){if(e[0]==='use'&&e[1]===0)got()},cue:()=>'item',max:40,after:1.3},
-  ...(typeof useTac==='function'&&typeof LOADOUT!=='undefined'?[{id:'tac',n:1,on(){me().tc=0;serve(me().u,150)},serve(){serve(me().u,150)},say:()=>key('tac')+' '+nameOf('TACS',me().tack,'TACTICAL')+' · YOUR TRICK, READY AGAIN AFTER A WHILE',tick(){if(me().tc>0)got()},cue:()=>'tac',max:40,after:1.8}]:[]),
+  ...(typeof useTac==='function'&&typeof LOADOUT!=='undefined'?[{id:'tac',n:1,on(){me().tc=0;serve(me().u,150)},serve(){serve(me().u,150)},say:()=>key('tac')+' '+nameOf('TACS',me().tack,'TACTICAL')+' · RECHARGES BY ITSELF',tick(){if(me().tc>0)got()},cue:()=>'tac',max:40,after:1.8}]:[]),
   {id:'ult',n:1,v:210,on(){me().inv=[];me().ult=1},say:()=>key('ult')+' '+nameOf('ULTS',me().ultk,'ULTIMATE')+' · FILLS WHILE YOU PLAY',tick(){if(me().ult<.5)got()},cue:()=>'ult',max:40,after:3,
    done(){for(const k of [-110,60,150])setTimeout(()=>{if(A.on&&L.s.id==='ult')serve(cl(me().u+k,-400,400),330)},300+k+110)}}];
  const nameOf=(l,id,d)=>{try{return esc1(LOADOUT[l].find(x=>x.id===id)?.name||d).toUpperCase()}catch{return d}};
@@ -6086,7 +6086,8 @@ const TUTOR=(()=>{
  // a slider moved during a lesson is your own setting: it is saved, and used from the next real match on
  const change0=change;change=function(k,v){if(!A.on)return change0(k,v);const was=cfg[k];change0(k,v);const mine=cfg[k];keep.cfg[k]=mine;if(k in MINE())cfg[k]=was;try{localStorage.swarmRetro2=JSON.stringify(keep.cfg)}catch{}};
  // no wave counter, map-event bar, first-person key card or round banner on top of the lesson
- const hop0=hopper;hopper=function(){if(!A.on)return hop0()};const mev0=mevHud;mevHud=function(){if(!A.on)return mev0()};const tip0=FPV.tip;FPV.tip=()=>{if(T.fp)FPV.learned=true;if(!A.on)return tip0()};
+ const hop0=hopper;hopper=function(){if(!A.on)return hop0()};const ym0=youMeter;youMeter=function(){if(!(A.on&&touch()&&W>H&&H<520))return ym0()}; // a phone on its side: the panel would sit on your ship
+ const mev0=mevHud;mevHud=function(){if(!A.on)return mev0()};const tip0=FPV.tip;FPV.tip=()=>{if(T.fp)FPV.learned=true;if(!A.on)return tip0()};
  const ev0=events;events=function(){if(A.on&&L)try{room.ev=room.ev.filter(e=>e[0]!=='lv');for(const e of [...room.ev]){if(!A.on||!L)break;react(e)}}catch(e){console.warn(e)}return ev0.apply(this,arguments)};
  function react(e){if(L.over||L.intro>0)return;const s=L.s;
   if(e[0]==='g'&&e[3]===0&&!s.free){L.miss++;if(L.miss>1)L.ease=1;miss(L.miss>1?'NO RUSH · THE NEXT ONE IS SLOWER':'ALMOST · TRY AGAIN');L.wait=.9}
@@ -6115,7 +6116,7 @@ const TUTOR=(()=>{
 #tutBar .tt kbd{margin:0;padding:5px 7px;font-size:12px;white-space:nowrap}#tutBar .tt.ok{color:#8fd6a8}#tutBar .tt.no{color:var(--acc)}
 .tutoring svg.tk{width:12px;height:14px;vertical-align:-3px}#tutBar kbd svg,#tutKey kbd svg{width:14px;height:14px;vertical-align:-3px}#tutBar .tr{width:18px;height:18px;border:3px solid var(--r);border-radius:50%;background:#f2efe6}#tutBar .tr.b{background:var(--r);border-color:#f2efe6}
 #tutHint{position:fixed;right:22px;top:70px;z-index:4;font-size:10px;letter-spacing:.14em;color:var(--mute);pointer-events:none}#tutHint kbd{font-size:10px;padding:3px 4px}
-#tutKey{position:fixed;left:0;top:0;z-index:3;pointer-events:none;will-change:transform}#tutKey kbd{display:block;margin:0;padding:8px 10px;font-size:15px;border-color:var(--acc);border-bottom-width:4px;background:#1c1a14f0;color:var(--ink);white-space:nowrap;animation:tutP .7s steps(2,jump-none) infinite}@keyframes tutP{0%,45%{transform:none}55%,100%{transform:translateY(3px);border-bottom-width:1px}}
+#tutKey .gl{zoom:1.5}.tutoring #itemBar.mid{bottom:138px}#tutKey{position:fixed;left:0;top:0;z-index:3;pointer-events:none;will-change:transform}#tutKey kbd{display:block;margin:0;padding:8px 10px;font-size:15px;border-color:var(--acc);border-bottom-width:4px;background:#1c1a14f0;color:var(--ink);white-space:nowrap;animation:tutP .7s steps(2,jump-none) infinite}@keyframes tutP{0%,45%{transform:none}55%,100%{transform:translateY(3px);border-bottom-width:1px}}
 #mobile button.tutGlow,#itemBar button.tutGlow{border-color:var(--acc);box-shadow:0 0 0 3px #f0b44c66}
 .tutoring #itemTip,.tutoring #loadout,.tutoring #pauseMenu [data-p=replay],.tutoring #pauseMenu [data-p=photo],.tutoring #pauseMenu [data-p=help],.tutoring #pauseMenu .puLeg,.tutoring #pauseMenu h3,body:not(.tutoring) #pauseMenu .tutP{display:none!important}
 #tutNote{margin:0 0 10px;padding:9px 12px;border:1px solid var(--acc);color:var(--ink);font-size:13px;font-weight:600;letter-spacing:.04em}
@@ -6126,7 +6127,7 @@ const TUTOR=(()=>{
 #tutDlg .tb{display:flex;gap:8px}#tutDlg .tb .primary{flex:1;margin:0;min-height:48px;justify-content:center}#tutDlg .tb .g{min-height:48px;padding:0 16px;border:1px solid var(--line2);border-radius:2px;font-size:12px;letter-spacing:.12em}#tutDlg .tb .g:hover{border-color:var(--ink)}
 #tutDlg .tg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:16px 0}#tutDlg .tg i{height:8px;background:var(--acc)}#tutDlg .tg i.o{background:#ffffff1f}
 #tutOffer{position:fixed;right:22px;bottom:22px;z-index:6;width:min(330px,92vw);padding:14px 16px;background:#0c0e17f5;border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:3px}#tutOffer b{display:block;font-size:14px;letter-spacing:.08em}#tutOffer span{display:block;margin:3px 0 12px;color:var(--mute);font-size:12px}#tutOffer div{display:flex;gap:8px}#tutOffer button{min-height:40px;padding:0 14px;border:1px solid var(--line2);border-radius:2px;font-size:12px;font-weight:600;letter-spacing:.1em}#tutOffer .y{flex:1;background:var(--acc);border-color:var(--acc);color:#16110a}
-@media(max-aspect-ratio:9/10){#tutBar{top:52px;width:94vw}#tutHint{top:auto;right:auto;left:12px;bottom:96px;display:none}#tutOffer{left:4vw;right:4vw;width:auto;bottom:12px}}
+@media(max-aspect-ratio:9/10){#tutBar{top:52px;width:94vw}#tutHint{top:auto;right:auto;left:12px;bottom:96px;display:none}#tutOffer{left:4vw;right:4vw;width:auto;bottom:auto;top:64px}}
 @media(max-height:520px){#tutBar{top:6px;padding:4px 10px 5px;}#tutBar .tt{font-size:12px;margin-top:2px;min-height:22px}#tutHint{top:56px}#tutDlg{padding:12px}#tutDlg p{display:none}#tutDlg .tl{grid-template-columns:1fr 1fr;margin:8px 0}#tutDlg .tl button{min-height:44px;padding:2px 10px}#tutDlg .tv{margin:0 0 8px}}
 @media(pointer:coarse){#tutDlg .seg button,#tutOffer button{min-height:44px}}@media(prefers-reduced-motion:reduce){#tutKey kbd{animation:none}}`;document.head.append(css);
  const mk=(id,tag='div')=>{const e=document.createElement(tag);e.id=id;e.hidden=tag==='div';document.body.append(e);return e},bar=mk('tutBar'),hint=mk('tutHint'),keyEl=mk('tutKey');bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');

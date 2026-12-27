@@ -69,3 +69,10 @@
 - `cfg.waveMax`: latest start of the next wave, counted from the last wave start (`r.wT`); bombs carry `bd` (damage) and `by` (thrower), `blast()` applies them
 - Ships: `SHIP.of(i)` = skin id or '#…' design of view seat i; guests send `shp`, the host shares them as `lob.sh`
 - p4: `wl` is the black hole's gravity well; `fl(x,z)` and the floor shader both include it. `world` tilts on Ocean, `project()` follows.
+## TUTORIAL (tutor.js)
+- `TUTOR.open()` start card · `TUTOR.on` a lesson is running · `TUTOR.level` 0-4, `TUTOR.step` step id · `TUTOR.skip()`, `TUTOR.stop()`. Home button: `#tutBtn` (made here only when the menu has none).
+- A lesson is a solo room without waves, map events or a match record (`UIP.M` stays null). Settings, seats, mutator, view and couch seat are borrowed and given back when the match ends, however it ends.
+- Seat `{tut:1}` is the practice rival: scripted, not a bot. Level 5 uses normal easy bots.
+- Reads events `h g bl pulse tr boom pg use` and `p.tc`, `p.ult`, `p.inv` to see what the player did. The tactical step exists when `useTac` and `LOADOUT` do.
+- Saved: `localStorage.swarmTutor` {done:[],seen,fp}. All five done calls `UIP.graduate()` (achievement).
+- Wrapped while a lesson runs: `mode change hopper mevHud youMeter events FPV.tip`.
