@@ -90,3 +90,11 @@
 - Per ball: `spn` side spin = turn rate in rad/s (max .5, wears off; synced as last value of a snapshot ball), `slot` place in the held formation (0 = middle), `hs`/`ht` seat and time of the last hull hit. Per player: `v0` ship speed with inertia (use it, or set to 0 when you move a ship yourself).
 - `Engine.clear(r,b,bounce)` pushes a ball out of every ship · `Engine.arrive(c,b)` → [x, seconds] where a ball reaches the front of seat 0's ship · `Engine.glide(p,to,max,dt,k)` way a ship makes in dt · `Engine.curve(b,dt)` spin. Ball weight = `BALL_TYPES[k].mass`, else (radius/10)².
 - `cfg.fpHigh` 0..100 (view height). `FPV.REST` resting pitch, `FPV.high` eye height now, `FPV.back` eye distance behind PY, `FPV.cab` how far the cabin tips along. `FPV.turn(dx,dy)`: dy > 0 looks down.
+
+## Effects API (parts/fx.js)
+Every event above is drawn by `EVF` in fx.js (`FX.event(e)`). Other files can add their own; calls do nothing when there is no 3D view. x, y = floor place, z = height above the floor.
+- `FX.burst(kind,x,y,z,{n,col,col2,dir,spread,speed,up,size,life,alpha,glow,r,ring,h,drag,grav,vx,vy})` kinds: spark fine glow glint ember fire smoke dust shard ice snow drop leaf paper heal bubble. `dir`/`spread` in radians, `r` start radius, `ring:1` starts on the circle.
+- `FX.ring(x,y,radius,{col,life,alpha,width})` wave on the floor. `FX.shell(x,y,radius,{col,life,alpha,flat})` glass shell that opens.
+- `FX.smoke(x,y,z,{...})` soft cloud. `FX.scorch(x,y,r,life)`, `FX.frost(x,y,r,life)` floor marks.
+- Every frame: `FX.trail(key,x,y,z,{col,width,life,alpha,style:'smooth'|'plasma'|'energy'})`, `FX.dome(x,y,z,r,{kind:'shield'|'wave'|'glass',col,alpha,flat})`, `FX.decal(kind,x,y,r,{col,alpha,p})`, `FX.beam(x0,y0,z0,x1,y1,z1,{col,width,alpha,style})`.
+Amount follows VFX.opt.parts and quality (reduced motion halves it), size follows VFX.opt.partSize.
