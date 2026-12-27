@@ -532,6 +532,7 @@ const Engine = (() => {
                 r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]); b.dead = true; break;
               }
               if (chip && !dmg && K) K.score += 15;
+              if (dmg) LOADOUT.goal(r, s, b, wx, wy);
               if (dmg) { p.lives = Math.max(0, p.lives - dmg); p.cb = 0; p.st.ga++;
                 if (K) { K.score += 50 * dmg * mult(K); K.st.g++; K.st.gf++; ultGain(K, .08);
                   if (b.bk >= 2) trick(r, sc, 1, 100, wx, wy); else if (b.bk >= 1) trick(r, sc, 0, 40, wx, wy);

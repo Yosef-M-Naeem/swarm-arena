@@ -1010,6 +1010,7 @@ const Engine = (() => {
                 r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last]); b.dead = true; break;
               }
               if (chip && !dmg && K) K.score += 15;
+              if (dmg) LOADOUT.goal(r, s, b, wx, wy);
               if (dmg) { p.lives = Math.max(0, p.lives - dmg); p.cb = 0; p.st.ga++;
                 if (K) { K.score += 50 * dmg * mult(K); K.st.g++; K.st.gf++; ultGain(K, .08);
                   if (b.bk >= 2) trick(r, sc, 1, 100, wx, wy); else if (b.bk >= 1) trick(r, sc, 0, 40, wx, wy);
@@ -1441,13 +1442,13 @@ const LOADOUT=(()=>{
   {id:'swarm',name:'Swarm Call',short:'Swarm',desc:'Every ball turns on your rivals.',bars:[5,2,3],icon:'lo_swarm',time:()=>SWARM}];
  const TACS=[
   {id:'smoke',name:'Smoke',desc:'A cloud hides the balls from a rival.',bars:[4,1,3],icon:'lo_smoke',cd:9},
-  {id:'freeze',name:'Freeze',desc:'Ice locks the ship where it lands.',bars:[4,1,4],icon:'lo_freeze',cd:10},
-  {id:'wall',name:'Wall',desc:'Bricks in front of you stop 3 balls.',bars:[1,5,2],icon:'lo_wall',cd:12},
-  {id:'hook',name:'Hook',desc:'Yanks a ball to you, even a held one.',bars:[3,2,5],icon:'lo_hook',cd:8},
-  {id:'dash',name:'Dash',desc:'Zip sideways. Your next return is hot.',bars:[3,4,2],icon:'lo_dash',cd:6},
-  {id:'mine',name:'Mine',desc:'Pulls balls in, then slings them at rivals.',bars:[4,2,4],icon:'lo_mine',cd:12},
-  {id:'curve',name:'Curve',desc:'Your flying balls turn to where you aim.',bars:[5,1,3],icon:'lo_curve',cd:9}];
- const TWIN=10,SWARM=5,FREEZE=1.5,SMOKE=5.5,SMR=125,MINE=2.6,MR=165,HOOKR=520,DASHV=1700;
+  {id:'freeze',name:'Freeze',desc:'Ice locks the ship where it lands.',bars:[4,1,4],icon:'lo_freeze',cd:7.5},
+  {id:'wall',name:'Wall',desc:'Bricks in front of you stop 3 balls.',bars:[1,5,2],icon:'lo_wall',cd:10},
+  {id:'hook',name:'Hook',desc:'Yanks a ball to you, even a held one.',bars:[3,2,5],icon:'lo_hook',cd:16},
+  {id:'dash',name:'Dash',desc:'Zip sideways. Your next return is hot.',bars:[3,4,2],icon:'lo_dash',cd:5},
+  {id:'mine',name:'Mine',desc:'Pulls balls in, then slings them at rivals.',bars:[4,2,4],icon:'lo_mine',cd:9.5},
+  {id:'curve',name:'Curve',desc:'Your flying balls turn to where you aim.',bars:[5,1,3],icon:'lo_curve',cd:7}];
+ const TWIN=10,SWARM=5,FREEZE=1.5,SMOKE=6,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
  const KIND=['shell','smoke','wall','mine','hook','curve'],tau2=Math.PI*2;
  const ult=id=>ULTS.find(u=>u.id===id)||ULTS[0],tac=id=>TACS.find(u=>u.id===id)||null,ti=id=>TACS.findIndex(u=>u.id===id);
  const rnd=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.floor(Math.random()*l.length)],R=Math.round,W=(r,s,x,y)=>Engine.toW(r.c,s,x,y),L=(r,s,x,y)=>Engine.toL(r.c,s,x,y);
@@ -1479,7 +1480,7 @@ const LOADOUT=(()=>{
   else if(k==='mine'){const q=aimed(r,s,o.at);shell(r,s,k,q,Math.max(q.d*.45,q.d-430),700)}
   else if(k==='wall'){const u=o.u??p.u,w=62*c.SP,lim=c.G-w*.6;const v=Math.max(-lim,Math.min(lim,u));r.tb=r.tb.filter(q=>q.k!=='wall'||q.s!==s);[x,y]=W(r,s,v,c.PY-32);put(r,{k:'wall',s,x,y,u:v,w,hp:3,t:8})}
   else if(k==='hook'){const b=hookBall(r,s);b.hk=s;b.cap=-1;b.bolt=0;b.seek=0;put(r,{k:'hook',s,x:b.x,y:b.y,b:b.id,t:1.3})}
-  else if(k==='dash'){const lim=padLim(p),D=dashD(r),u=+o.u;p.dtx=Math.max(-lim,Math.min(lim,Math.max(p.u-D,Math.min(p.u+D,isFinite(u)?u:p.u))));p.dsh=.3;p.pw=1.1}
+  else if(k==='dash'){const lim=padLim(p),D=dashD(r),u=+o.u;p.dtx=Math.max(-lim,Math.min(lim,Math.max(p.u-D,Math.min(p.u+D,isFinite(u)?u:p.u))));p.dsh=.3;p.pw=1.6}
   else if(k==='curve'){const q=aimed(r,s,o.at),bs=c.base(r.lv);for(const b of mine(r,s)){b.seek=1.3;b.tx=q.X;b.ty=q.Y;b.sk=s;b.surge=1.3;const v=Math.hypot(b.vx,b.vy)||1,n=Math.max(v*1.12,bs*1.25);b.vx*=n/v;b.vy*=n/v}put(r,{k:'curve',s,x:q.X,y:q.Y,t:1.3})}
   p.tc=tac(k).cd;ev(r,'tac',R(x),R(y),s,ti(k));return true}
  function ultimate(r,s){const p=r.P[s];if(p.ultk==='shield'||!p.ultk)return false;
@@ -1491,7 +1492,7 @@ const LOADOUT=(()=>{
  function claim(r,b,s,now){if(b.z>0||b.cap>=0||b.web||b.mn||b.hk!=null||b.t==='bu')return;const al=rivals(r,s);if(!al.length)return;
   if(!b.bomb&&!r.fuse)touch(b,s);b.cs=s;b.cl=b.last;const v=any(al);[b.gx,b.gy]=W(r,v,rnd(-.8,.8)*r.c.G,r.c.A+20);if(now)b.surge=1}
  // ---------- once per step ----------
- function reset(r,round){r.tb=[];for(const p of r.P){p.twn=p.swm=p.dsh=p.pw=0;p.tacQ=null;if(round)p.tc=Math.min(p.tc||0,2)}for(const b of r.balls){b.mn=0;b.hk=null}}
+ function reset(r,round){r.tb=[];for(const p of r.P){p.twn=p.swm=p.dsh=p.pw=p.fzt=0;p.tacQ=null;if(round)p.tc=Math.min(p.tc||0,2)}for(const b of r.balls){b.mn=0;b.hk=null}}
  function tick(r,dt){
   for(const q of r.tb){q.t-=dt;
    if(q.k==='shell'){q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.t<=0)burst(r,q)}
@@ -1501,8 +1502,8 @@ const LOADOUT=(()=>{
  function burst(r,q){const c=r.c,s=q.s;ev(r,'tbx',R(q.x),R(q.y),s,ti(q.tk));
   if(q.tk==='smoke')r.tb.push({k:'smoke',id:r.nid++,s,x:q.x,y:q.y,r:SMR*Math.min(1.25,c.SP),t:SMOKE});
   else if(q.tk==='mine')r.tb.push({k:'mine',id:r.nid++,s,x:q.x,y:q.y,t:MINE,n:0});
-  else for(const i of rivals(r,s)){const p=r.P[i],[x,y]=W(r,i,p.u,c.PY);if(p.shd>0||p.fx.icd>0||Math.hypot(x-q.x,y-q.y)>110*c.SP)continue; // the bubble keeps ice out, and nobody is frozen twice in a row
-   p.fx.ice=FREEZE;p.fx.icd=FREEZE+3;ev(r,'tfz',R(x),R(y),i)}}
+  else for(const i of rivals(r,s)){const p=r.P[i],[x,y]=W(r,i,p.u,c.PY);if(p.shd>0||p.fx.icd>0||Math.hypot(x-q.x,y-q.y)>130*c.SP)continue; // the bubble keeps ice out, and nobody is frozen twice in a row
+   p.fx.ice=FREEZE;p.fx.icd=FREEZE+3;p.fzb=s;p.fzt=r.gt+FREEZE+.6;ev(r,'tfz',R(x),R(y),i)}}
  function fling(r,q){const al=rivals(r,q.s),bs=r.c.base(r.lv);let k=0;ev(r,'tbx',R(q.x),R(q.y),q.s,TACS.length);
   for(const b of r.balls){if(b.mn!==q.id)continue;const v=al.length?al[k++%al.length]:-1,[gx,gy]=v>=0?W(r,v,rnd(-.7,.7)*r.c.G,r.c.A):[q.x+rnd(-1,1),q.y+rnd(-1,1)],d=Math.hypot(gx-q.x,gy-q.y)||1,sp=Math.min(1250,bs*1.6);
    b.mn=0;b.mcd=1;b.vx=(gx-q.x)/d*sp;b.vy=(gy-q.y)/d*sp;b.surge=.9;b.cap=-1;b.bk=0;if(!b.bomb)touch(b,q.s)}}
@@ -1521,10 +1522,10 @@ const LOADOUT=(()=>{
   if(p.ult>=1&&!p.ultQ){const n=p.ultk==='swarm'?free.filter(b=>!bomb(b)).length:threats(r,s,free).length+(p.lives<=2?1:0);if(n>=(p.ultk==='swarm'?3:2))p.ultQ=true}
   const k=p.tack;if(!k||p.tc>0)return;
   if(k==='smoke'||k==='freeze'){let best=null,bt=k==='smoke'?1.9:1.6; // when a ball is on its way to a rival's goal
-   for(const i of rivals(r,s))for(const b of free){const [lx,ly]=L(r,i,b.x,b.y),[vx,vy]=L(r,i,b.vx,b.vy);if(vy<60||ly>c.PY)continue;const t=(c.PY-ly)/vy;if(t>.5&&t<bt&&Math.abs(lx+vx*t)<c.G){bt=t;best=i}}
+   for(const i of rivals(r,s))for(const b of free){if(b.last!==s)continue;const [lx,ly]=L(r,i,b.x,b.y),[vx,vy]=L(r,i,b.vx,b.vy);if(vy<60||ly>c.PY)continue;const t=(c.PY-ly)/vy;if(t>.5&&t<bt&&Math.abs(lx+vx*t)<c.G){bt=t;best=i}}
    if(best!=null)use(r,s,{at:W(r,best,r.P[best].u,c.A)})}
-  else if(k==='wall'){const t=threats(r,s,free);if(t.length>1||t.length&&p.lives<=2)use(r,s,{u:t[0].u})}
-  else if(k==='dash'){const t=threats(r,s,free)[0];if(t&&Math.abs(t.u-p.u)>width(p)&&(Math.abs(t.u-p.u)-width(p))/(330*c.SP)>t.t*.7)use(r,s,{u:t.u+rnd(-20,20)})}
+  else if(k==='wall'){const t=threats(r,s,free);if(t.length>1||t.length&&(p.lives<=2||Math.abs(t[0].u-p.u)>width(p)))use(r,s,{u:t[0].u})}
+  else if(k==='dash'){const t=threats(r,s,free)[0];if(t&&Math.abs(t.u-p.u)>width(p)&&(Math.abs(t.u-p.u)-width(p))/(330*c.SP)>t.t*.4)use(r,s,{u:t.u+rnd(-20,20)})}
   else if(k==='hook'){if(p.cd<=0&&!p.mag&&hookBall(r,s)){const b=hookBall(r,s);if(b.last!==s)use(r,s)}}
   else if(k==='mine'){const n=free.filter(b=>Math.hypot(b.x,b.y)<240).length;if(n>=2){const q=free.find(b=>Math.hypot(b.x,b.y)<240),[x,y]=W(r,s,p.u,c.PY-24),d=Math.hypot(q.x-x,q.y-y)||1;const h=Engine.rayHit(c,x,y,(q.x-x)/d,(q.y-y)/d);use(r,s,{at:h})}}
   else if(k==='curve'){const m=mine(r,s);if(m.length&&!(p.mag)){const v=rivals(r,s);if(v.length){const i=v.sort((a,b)=>r.P[a].lives-r.P[b].lives+rnd(-3,3))[0];use(r,s,{at:W(r,i,(r.P[i].u>0?-1:1)*rnd(.3,.8)*c.G,c.A)})}}}}
@@ -1536,10 +1537,10 @@ const LOADOUT=(()=>{
   if(b.sk!=null&&b.last!==b.sk){b.seek=0;b.sk=null} // a rival touched it: the curve is over
   if(b.hk!=null){const s=b.hk,p=r.P[s],[lx,ly]=L(r,s,b.x,b.y),dx=p.u-lx,dy=c.PY-26-ly,d=Math.hypot(dx,dy)||1,v=Math.min(1150,500+d*3);b.cap=-1;
    if(p.lives<=0){b.hk=null;return false}
-   if(d<26||ly>c.PY-22){b.hk=null;touch(b,s);b.hot=3;b.xd=p.m.dmg;b.surge=.4;[b.vx,b.vy]=W(r,s,p.vu*.3,c.base(r.lv)*.8);return false}
+   if(d<26||ly>c.PY-22){b.hk=null;touch(b,s);b.surge=.4;[b.vx,b.vy]=W(r,s,p.vu*.3,c.base(r.lv)*.8);return false}
    [b.vx,b.vy]=W(r,s,dx/d*v,dy/d*v);b.x+=b.vx*dt;b.y+=b.vy*dt;return true}
   if(b.mn){const q=r.tb.find(q=>q.id===b.mn);if(!q){b.mn=0;return false}const a=b.id*2.4+r.gt*7,tx=q.x+Math.cos(a)*30,ty=q.y+Math.sin(a)*30,k=Math.min(1,dt*9);b.cap=-1;b.vx=-Math.sin(a)*210;b.vy=Math.cos(a)*210;b.x+=(tx-b.x)*k;b.y+=(ty-b.y)*k;return true}
-  for(const q of r.tb){if(q.k!=='mine'||b.cap>=0||b.mcd>0||b.bd||q.n>=5||b.t==='gi')continue;const dx=q.x-b.x,dy=q.y-b.y,d=Math.hypot(dx,dy)||1;if(d>MR)continue;
+  for(const q of r.tb){if(q.k==='smoke'){if(Math.hypot(b.x-q.x,b.y-q.y)<q.r){b.smo=q.s;b.smt=r.gt+1}continue}if(q.k!=='mine'||b.cap>=0||b.mcd>0||b.bd||q.n>=5||b.t==='gi')continue;const dx=q.x-b.x,dy=q.y-b.y,d=Math.hypot(dx,dy)||1;if(d>MR)continue;
    if(d<44){b.mn=q.id;q.n++;b.bolt=0;b.seek=0;b.hot=0;return true}const f=2600*dt,h=1-2.2*dt;b.vx=b.vx*h+dx/d*f;b.vy=b.vy*h+dy/d*f}
   const cs=b.cs!=null&&b.cap<0?r.P[b.cs]:null;
   if(cs?.swm>0&&b.last===b.cl){const v=Math.hypot(b.vx,b.vy)||1,want=Math.atan2(b.gy-b.y,b.gx-b.x),a0=Math.atan2(b.vy,b.vx),da=((want-a0+3*Math.PI)%tau2)-Math.PI,w=(b.t==='gi'||b.t==='hv'?1.5:2.8)*dt,a=a0+Math.max(-w,Math.min(w,da)),n=Math.max(v,c.base(r.lv)*1.2);b.vx=Math.cos(a)*n;b.vy=Math.sin(a)*n}
@@ -1548,13 +1549,16 @@ const LOADOUT=(()=>{
  // after(): right after the ball moved. Walls and twins return it like a paddle.
  function after(r,b,br){const c=r.c;
   for(const q of r.tb)if(q.k==='wall'&&b.cap!==q.s){const [lx,ly]=L(r,q.s,b.x,b.y),y=c.PY-32;if(ly+br<y-7||ly-br>y+7||Math.abs(lx-q.u)>q.w+br*.6)continue;
-   if(back(r,q.s,b,lx,y-7-br,0)){q.hp-=b.t==='gi'?3:1;ev(r,'twl',R(b.x),R(b.y),q.s,Math.max(0,q.hp));if(q.hp<=0)q.t=0}}
+   if(back(r,q.s,b,lx,y-7-br,0)){credit(r,q.s);q.hp-=b.t==='gi'?3:1;ev(r,'twl',R(b.x),R(b.y),q.s,Math.max(0,q.hp));if(q.hp<=0)q.t=0}}
   for(let s=0;s<r.N;s++){const p=r.P[s];if(!(p.twn>0)||p.lives<=0||b.cap===s)continue;const [lx,ly]=L(r,s,b.x,b.y),w=width(p)*.9;if(ly+br<c.PY-8||ly-br>c.PY+8||Math.abs(lx-p.twu)>w+br*.6)continue;
-   if(back(r,s,b,lx,c.PY-8-br,(lx-p.twu)/w*160)){p.st.hits++;p.st.h++;p.score++;ev(r,'h',R(b.x),R(b.y),s)}}}
+   if(back(r,s,b,lx,c.PY-8-br,(lx-p.twu)/w*160)){credit(r,s);ev(r,'h',R(b.x),R(b.y),s)}}}
+ function credit(r,s){const p=r.P[s];p.st.hits++;p.st.h++;p.cb++;p.score++;Engine.ultGain(p,.012)} // counts like a return with your own ship
+ // a goal against a ship you froze, or with a ball that just came out of your smoke, pays you too
+ function goal(r,s,b){const q=(p2,v=ASSIST)=>{if(p2!=null&&!mate(r,p2,s)&&r.P[p2]){r.P[p2].score+=v;Engine.ultGain(r.P[p2],.05)}};const p=r.P[s];if(p.fzt>r.gt)q(p.fzb,140);else if(b.smt>r.gt)q(b.smo)}
  function back(r,s,b,lx,y,push){let [vx,vy]=L(r,s,b.vx,b.vy);if(vy<=0)return false;const v=Math.min(1550,Math.hypot(vx,vy)*1.06+10);vx+=push;vy=-Math.max(Math.abs(vy),.4*v);const n=v/(Math.hypot(vx,vy)||1);[b.vx,b.vy]=W(r,s,vx*n,vy*n);[b.x,b.y]=W(r,s,lx,y);
   if(b.last!==s&&b.last>=0)r.P[s].st.saves++;touch(b,s);b.bk=0;b.seek=0;return true}
  // a paddle return right after a dash is a hot ball
- function hit(r,s,b){const p=r.P[s];if(p.pw>0&&!bomb(b)){p.pw=0;b.hot=3;b.xd=p.m.dmg}}
+ function hit(r,s,b){const p=r.P[s];if(p.pw>0&&!bomb(b)){p.pw=0;b.hot=3;b.xd=p.m.dmg;p.cb++;p.score+=20}}
  // ---------- smoke: hides balls from everyone but the owner's side ----------
  const smoked=(r,s,b)=>{for(const q of r.tb||[])if(q.k==='smoke'&&q.t<SMOKE-.25&&!mate(r,q.s,s)&&Math.hypot(b.x-q.x,b.y-q.y)<q.r-8)return true;return false};
  const hid=b=>!(b.z>30)&&b.cap!==0&&smoked(room,0,b);
@@ -1570,7 +1574,7 @@ const LOADOUT=(()=>{
  function unpack(r,a,my,Rr){if(!Array.isArray(a))return;
   a[0].forEach((v,i)=>{const p=r.P[Rr(i)];if(!p)return;p.ultk=ULTS[v[0]>>3]?.id;p.tack=TACS[(v[0]&7)-1]?.id||null;p.tc=v[1];p.twn=v[2];p.twu=v[3];p.swm=v[4]});
   r.tb=a[1].map(v=>{const [x,y]=L(r,my,v[2],v[3]),q={k:KIND[v[0]],id:v[1],x,y,s:Rr(v[4]),t:v[5]};if(q.k==='shell')q.tk=TACS[v[6]]?.id;else if(q.k==='wall'){q.hp=v[6];q.w=62*r.c.SP;q.u=L(r,q.s,x,y)[0]}else if(q.k==='hook')q.b=v[6];else if(q.k==='smoke')q.r=v[6];return q}).filter(q=>q.k)}
- return {ULTS,TACS,ult,tac,use,why,ultimate,busy,reset,tick,seat,move,ball,after,hit,smoked,hid,deal,early,wear,pack,unpack,ok,guests,dashD,T:{SMOKE,MR,MINE},get:()=>({ult:cur[0],tac:cur[1]}),
+ return {ULTS,TACS,ult,tac,use,why,ultimate,busy,reset,tick,seat,move,ball,after,hit,goal,smoked,hid,deal,early,wear,pack,unpack,ok,guests,dashD,T:{SMOKE,MR,MINE},get:()=>({ult:cur[0],tac:cur[1]}),
   get ask(){return ask},set(u,t,q=ask){if(!ok([u,t]))return false;cur=[u,t];ask=q?1:0;try{localStorage.swarmLoad=JSON.stringify([u,t,ask])}catch{}return true}}
 })();
 
@@ -1661,7 +1665,7 @@ Object.assign(LOADOUT,{nope:-9,quiet:false,
  badge:()=>{const g=LOADOUT.get(),b=(x,l)=>'<span class="loB"><img alt="" src="'+ICONS[x.icon].url(32)+'"><span><small>'+l+'</small><b>'+x.name+'</b></span></span>';return '<div class="loBadge">'+b(LOADOUT.ult(g.ult),'Ultimate')+b(LOADOUT.tac(g.tac),'Tactical')+'<button type="button" id="loChange">Change</button></div>'},
  help:()=>{const l=(L)=>L.map(x=>'<li><img alt="" src="'+ICONS[x.icon].url(32)+'"><div><b>'+x.name+'</b><span>'+x.desc+'</span></div></li>').join('');return '<h3>Ultimates · pick one</h3><ul class="puLeg">'+l(LOADOUT.ULTS)+'</ul><h3>Tacticals · pick one</h3><ul class="puLeg">'+l(LOADOUT.TACS)+'</ul>'},
  // host: a guest's choice (checked); it can still change until the first wave
- guest(s,ld){if(!LOADOUT.ok(ld))return;LOADOUT.guests[s]=ld;if(playing&&LOADOUT.early(room)&&room.seats[s])LOADOUT.wear(room.P[s],ld)},
+ guest(s,ld){if(!LOADOUT.ok(ld))return;ld=[ld[0],ld[1],ld[2]?1:0];LOADOUT.guests[s]=ld;if(playing&&LOADOUT.early(room)&&room.seats[s])LOADOUT.wear(room.P[s],ld)},
  net:()=>{const c=LOADOUT.get();return [c.ult,c.tac,LOADOUT.ask]}});
 
 setTimeout(()=>{
@@ -1700,7 +1704,7 @@ setTimeout(()=>{
   else [57,64,69].forEach((m,j)=>[0,.14].forEach(o=>auVoice({w:'tri',f:auMtof(m+(o?12:0)),at:.12+j*.07+o,d:.6,v:.03*v,pan,rv:.45,must:1})));if(me)auSay(sw?'SWARM':'ULTIMATE',{at:.4,pitch:96,force:1})};
  for(const k of ['tac','ulx','twl','tfz'])AU_OWN.add(k);
  // ---------- short notes ----------
- const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='FROZEN';until=clock+1.5}else if(e[0]==='ulx')rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
+ const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='FROZEN';until=clock+1.5}else if(e[0]==='ulx'&&!(e[3]===0&&FPV.on()))rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
 
  // ---------- the choice screen ----------
  const css=document.createElement('style');css.textContent=`
