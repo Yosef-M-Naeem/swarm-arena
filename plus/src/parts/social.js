@@ -35,14 +35,14 @@ const SOC=(()=>{
 #emoBar kbd{position:absolute;left:1px;top:1px;min-width:0;padding:1px 2px;font-size:8px;border:0;background:none;color:var(--mute)}
 #emoBar.touch{left:auto;right:12px;bottom:110px;transform:none;flex-direction:row;flex-wrap:wrap;width:200px}#emoBar.touch.lefty{right:auto;left:12px}
 .socRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#lobby .socBtn,#lobby .chip button{min-width:0!important;height:30px;padding:0 10px!important;font-size:11px!important;letter-spacing:.12em}
+#lobby .socBtn,#lobby #copyCode{min-width:0!important;min-height:36px;padding:0 9px!important;font-size:11px!important;letter-spacing:.08em!important}.socRow .socBtn{flex:1}
 #lobby .socBtn.on{background:var(--ink);color:#0b0c14;border-color:var(--ink)}
-#lobby .chip{display:inline-flex;align-items:center;gap:6px;margin:0 6px 6px 0;padding:4px 6px 4px 8px;font-size:12px;font-weight:600;letter-spacing:.1em;border:1px solid currentColor;border-radius:2px;background:#07080e}
+#lobby .chips{display:grid;grid-template-columns:1fr;gap:4px}#lobby .chips:has(.chip:nth-child(6)){grid-template-columns:1fr 1fr}#lobby .chip{display:flex;align-items:center;gap:7px;min-width:0;min-height:36px;padding:0 6px 0 10px;font-size:12px;font-weight:600;letter-spacing:.06em;border:1px solid var(--line);border-radius:2px;background:#07080e;white-space:nowrap;overflow:hidden}#lobby .chip i{flex:none}#lobby .chip>i{width:14px;height:14px}#lobby .chip small b{font-weight:600}#lobby .chips:has(.chip:nth-child(6)) :is(small b,.bars){display:none}#lobby .chips:has(.chip:nth-child(6)) .chip button{margin-left:auto}#lobby .chip.bots{color:var(--mute)}#lobby .chip .bars{margin-left:auto}
 #lobby .chip small{font-size:9px;letter-spacing:.14em;color:var(--mute)}#lobby .chip .ok{color:#9fd98a}
-#lobby .chip button{height:22px!important;padding:0 6px!important;color:var(--mute)!important;border-color:var(--line2)!important}
+#lobby .chip button{min-width:32px!important;height:28px!important;padding:0 6px!important;color:var(--mute)!important;border-color:var(--line2)!important}
 .bars{display:inline-flex;gap:1px;align-items:flex-end;height:10px}.bars i{width:3px;background:var(--line2)}.bars i.on{background:#9fd98a}.bars.mid i.on{background:#f0b44c}.bars.bad i.on{background:#e0614f}
 #lobby .chat{display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.08em;color:#cfcbc0;max-height:84px;overflow:hidden;border-left:2px solid var(--line2);padding-left:8px}
-#lobby .chat b{color:var(--acc);font-weight:600}#lobby .phr{display:flex;flex-wrap:wrap;gap:4px}#lobby .phr button{height:26px!important;min-width:0!important;padding:0 7px!important;font-size:10px!important;letter-spacing:.1em;color:var(--mute)!important}
+#lobby .chat b{color:var(--acc);font-weight:600}#lobby .phr{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#lobby .phr button{min-height:36px;min-width:0!important;padding:0 2px!important;font-size:10px!important;letter-spacing:.02em!important;color:var(--softink)!important}
 #lobby .phr button:hover{color:var(--ink)!important}#lobby .watch{font-size:11px;letter-spacing:.14em;color:var(--mute)}
 #qrBox{display:flex;gap:10px;align-items:center;font-size:11px;color:var(--mute);letter-spacing:.06em}#qrBox canvas{image-rendering:pixelated;background:#fff;padding:6px;width:132px;height:132px;flex:none}
 #inpBox{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}#inpBox h3{margin:0 0 8px;font:700 12px Space,monospace;letter-spacing:.2em;color:var(--ink)}
@@ -212,16 +212,16 @@ const SOC=(()=>{
    const q=document.createElement('button');q.id='qrBtn';q.className='socBtn'+(renderLobby.qr?' on':'');q.textContent='QR';q.title='Show a QR code of the invite link';row.append(l,q)}
   const seats=Object.keys(Net.humans).map(Number).sort((a,b)=>a-b),idOf={};for(const [id,s] of Object.entries(Net.assign))idOf[s]=id;
   const chips=seats.map(s=>{const isMe=host?s===0:s===Net.seat,ok=s===0||rd.has(s),ms=s===0?null:host?rt[s]:rt[s]??(isMe?rtt:null);
-   return '<span class="chip" style="color:'+C0[s]+'">■ '+esc(Net.humans[s])+(s===0?' <small>HOST</small>':'')+(isMe?' <small>YOU</small>':'')+(s?' <small class="'+(ok?'ok':'')+'">'+(ok?(Net.ep?'REMATCH ✓':'READY ✓'):'NOT READY')+'</small>':'')+barsHTML(ms)+(host&&s?'<button data-kick="'+esc(idOf[s]||'')+'" title="Remove from lobby" aria-label="Remove '+esc(Net.humans[s])+'">✕</button>':'')+'</span>'}).join('');
-  if(box.children[1])box.children[1].innerHTML=chips;
+   return '<span class="chip"><i style="background:'+C0[colPick.want[s]??colPick.col[s]??s]+'"></i>'+esc(Net.humans[s])+(s===0?' <small>HOST</small>':'')+(isMe?' <small>YOU</small>':'')+(s?' <small class="'+(ok?'ok':'')+'">'+(ok?'<b>'+(Net.ep?'REMATCH':'READY')+'</b> ✓':'<b>NOT READY</b>')+'</small>':'')+barsHTML(ms)+(host&&s?'<button data-kick="'+esc(idOf[s]||'')+'" title="Remove from lobby" aria-label="Remove '+esc(Net.humans[s])+'">✕</button>':'')+'</span>'}).join('')+(count>seats.length?'<span class="chip bots">+ '+(count-seats.length)+' BOTS</span>':'');
+  if(box.children[1]){box.children[1].className='chips';box.children[1].innerHTML=chips}
   let h='';
   if(renderLobby.qr)h+='<div id="qrBox"><canvas id="qrCv" width="33" height="33" aria-label="QR code of the invite link"></canvas><span>Scan with a phone camera to join lobby <b>'+esc(Net.code)+'</b>.</span></div>';
   const spn=(soc.spn||[]).filter(Boolean);if(spn.length)h+='<div class="watch">WATCHING · '+spn.map(esc).join(', ')+'</div>';
   if(host)h+='<div class="socRow"><button class="socBtn'+(opt.lock?' on':'')+'" data-o="lock" aria-pressed="'+opt.lock+'">'+(opt.lock?'LOCKED':'LOCK LOBBY')+'</button><button class="socBtn'+(opt.spec?' on':'')+'" data-o="spec" aria-pressed="'+opt.spec+'">SPECTATORS '+(opt.spec?'ON':'OFF')+'</button></div>';
   else{const mine=!!Net.mine.rdy;h+='<div class="socRow">'+(Net.spec?'<span class="watch">YOU ARE WATCHING THIS MATCH</span>':'<span class="watch">'+(mine?'READY. THE HOST CAN START NOW.':'PRESS THE BIG READY BUTTON WHEN YOU ARE SET.')+'</span>')+
    (soc.op?.lock?'<span class="watch">LOCKED LOBBY</span>':'')+'</div>'}
-  h+='<div class="chat" aria-live="polite">'+(chatLog.length?chatLog.slice(-4).map(c=>'<span><b>'+esc(cleanNick(c[1]))+'</b> '+esc(PHRASES[c[2]]||'')+'</span>').join(''):'<span style="color:var(--mute)">Quick chat · tap a phrase</span>')+'</div>';
-  h+='<div class="phr">'+PHRASES.map((p,i)=>'<button data-say="'+i+'">'+p+'</button>').join('')+'</div>';
+  if(!renderLobby.qr)h+='<div class="chat" aria-live="polite">'+(chatLog.length?chatLog.slice(-4).map(c=>'<span><b>'+esc(cleanNick(c[1]))+'</b> '+esc(PHRASES[c[2]]||'')+'</span>').join(''):'<span style="color:var(--mute)">Quick chat · tap a phrase</span>')+'</div>';
+  if(!renderLobby.qr)h+='<div class="phr">'+PHRASES.map((p,i)=>'<button data-say="'+i+'">'+p+'</button>').join('')+'</div>';
   const ex=document.createElement('div');ex.className='socX';ex.style.cssText='display:flex;flex-direction:column;gap:8px';ex.innerHTML=h;box.appendChild(ex);
   if(renderLobby.qr)drawQR($('qrCv'),inviteURL());
   if(host&&!cd&&$('go').firstElementChild.textContent.startsWith('START')){const gs=Object.keys(Net.assign),r=gs.filter(id=>Net.socRdy?.[id]).length;if(gs.length)$('go').firstElementChild.textContent=(Net.ep?'REMATCH':'START')+' · '+(r===gs.length?'ALL READY':r+'/'+gs.length+' READY')}

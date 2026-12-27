@@ -695,32 +695,26 @@ function getGameMode(){return RULES.cur().mode}
 function setGameMode(id){RULES.set('mode',id)}
 function getDifficulty(){return RULES.remote?RULES.remote.diff:RULES.diffNow()}
 function setDifficulty(id){const i=BOT_LEVELS.findIndex(l=>l.id===id);if(i<0)return;RULES.set('diff',id);
- try{if(typeof INP==='object'&&INP){INP.bots=i;if(typeof saveINP==='function')saveINP();if($('botLv'))[...$('botLv').children].forEach((b,j)=>b.classList.toggle('on',j===i))}}catch{}}
+ try{if(typeof INP==='object'&&INP){INP.bots=i;if(typeof saveINP==='function')saveINP()}}catch{}}
 function rulesMenu(){
  if(typeof document==='undefined'||!$('matchSetup'))return;
- if(!$('ruleMode')&&!$('ruleTog')){
-  const hasModes=!!$('hub'),hasDiff=!!$('botLv');
-  const st='font:600 12px Space,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:#0b0d15cc;border:1px solid var(--line2);border-radius:2px;padding:0 8px;min-height:36px;cursor:pointer';
-  const opt=(a)=>a.map(m=>'<option value="'+m.id+'">'+m.name+'</option>').join('');
+ if(!$('ruleTog')){
   const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield']];
-  $('matchSetup').closest('.field').insertAdjacentHTML('afterend',(hasModes&&hasDiff?'':'<div class="field" id="rulesField"><span class="lab">'+(hasModes?'Bots':'Rules')+'</span><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch">'+(hasModes?'':'<select id="ruleMode" aria-label="Game mode" title="Game mode" style="'+st+'">'+opt(GAME_MODES)+'</select>')+(hasDiff?'':'<select id="ruleDiff" aria-label="Bot difficulty" title="Bot difficulty" style="'+st+'">'+opt(BOT_LEVELS)+'</select>')+'</div></div>')+'<div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div>');
-  if($('ruleMode'))$('ruleMode').onchange=e=>RULES.set('mode',e.target.value);if($('ruleDiff'))$('ruleDiff').onchange=e=>setDifficulty(e.target.value);
+  $('matchSetup').closest('.field').insertAdjacentHTML('afterend','<div class="field" id="rulesField"><span class="lab">Bots</span><div class="seg" id="ruleDiff" role="group" aria-label="Bot difficulty">'+BOT_LEVELS.map(l=>'<button type="button" data-d="'+l.id+'" title="'+l.desc+'">'+l.name.toUpperCase()+'</button>').join('')+'</div></div><div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog" role="group" aria-label="Extras">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div>');
+  for(const b of $('ruleDiff').children)b.onclick=()=>setDifficulty(b.dataset.d);
   for(const b of $('ruleTog').children)b.onclick=()=>RULES.set(b.dataset.k,RULES[b.dataset.k]?0:1);
-  for(const id of ['ruleMode','ruleDiff'])if($(id))$(id).onkeydown=e=>e.stopPropagation();
  }
  rulesMenuSync()
 }
 function rulesMenuSync(){
  const c=RULES.cur(),guest=Net.role==='client';
- if($('ruleMode')){$('ruleMode').value=c.mode;$('ruleMode').disabled=guest}
- if($('ruleDiff')){$('ruleDiff').value=getDifficulty();$('ruleDiff').disabled=guest||c.mode==='practice'}
+ if($('ruleDiff'))for(const b of $('ruleDiff').children){const on=b.dataset.d===getDifficulty();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest||c.mode==='practice'}
  if($('ruleTog'))for(const b of $('ruleTog').children){const on=!!c[b.dataset.k];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
- if(!playing&&$('desc'))$('desc').textContent=rulesDesc();
+ if(!playing&&$('desc')&&/^\s*(SOLO|ONLINE)/.test($('mode').textContent))$('desc').textContent=rulesDesc(); // a result line stays until the setup changes
 }
 function rulesDesc(){
- const c=RULES.cur(),m=RULES.modeInfo(),d=RULES.diffInfo(getDifficulty()),n=count;
- let t=(['','','Duel','','Square','','Hexagon','','Octagon'][n]||'')+' · '+m.name+(c.mode==='practice'?'':' · '+d.name+' bots')+' — '+m.desc;
- if(c.mode==='daily'){const dl=RULES.daily();t+=' Today: '+dl.biome+', '+dl.text.join(', ')+(dl.best?'. Best '+dl.best:'')+'.'}
+ const c=RULES.cur(),m=RULES.modeInfo();let t=m.desc;
+ if(c.mode==='daily'){const dl=RULES.daily();t='Today: '+dl.biome+', '+dl.text.join(', ')+'. Same for everyone.'+(dl.best?' Best '+dl.best+'.':'')}
  else{const b=RULES.best(c.mode);if(b.score)t+=' Best '+b.score+(b.time?' · '+mmss(b.time):'')+'.'}
  return t
 }
