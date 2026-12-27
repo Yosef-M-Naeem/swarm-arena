@@ -1546,12 +1546,12 @@ const LOADOUT=(()=>{
   {id:'curve',name:'Curve',desc:'Your flying balls turn to where you aim.',bars:[5,1,3],icon:'lo_curve',cd:7}];
  // speed, width, magnet, power, pulse, recharge: what one point above or below 5 does. Worth about the same per point (measured in bot matches).
  const PTS=30,ATTR=[
-  {id:'spd',name:'Speed',desc:'How fast you move',f:(m,d)=>{m.speed+=.05*d}},
-  {id:'wid',name:'Width',desc:'How wide your ship is',f:(m,d)=>{m.width+=.03*d}},
-  {id:'mag',name:'Magnet',desc:'Reach, and how fast a shot charges',f:(m,d)=>{m.reach+=8*d;m.charge+=.03*d}},
-  {id:'pow',name:'Power',desc:'Speed of your shots',f:(m,d)=>{m.shot+=.05*d}},
-  {id:'pul',name:'Pulse',desc:'Size of your pulse',f:(m,d)=>{m.pulseR+=.06*d}},
-  {id:'rec',name:'Recharge',desc:'How soon magnet, pulse and tactical are back',f:(m,d)=>{m.cool+=.04*d}}];
+  {id:'spd',name:'Speed',desc:'How fast you move',f:(m,d)=>{m.speed+=.045*d}},
+  {id:'wid',name:'Width',desc:'How wide your ship is',f:(m,d)=>{m.width+=.02*d}},
+  {id:'mag',name:'Magnet',desc:'Reach, and how fast a shot charges',f:(m,d)=>{m.reach+=11*d;m.charge+=.04*d}},
+  {id:'pow',name:'Power',desc:'Speed of your shots',f:(m,d)=>{m.shot+=.08*d}},
+  {id:'pul',name:'Pulse',desc:'Size of your pulse',f:(m,d)=>{m.pulseR+=.12*d}},
+  {id:'rec',name:'Recharge',desc:'How soon magnet, pulse and tactical are back',f:(m,d)=>{m.cool+=.06*d}}];
  const CLASSES=[
   {id:'razor',name:'Razor',role:'Attack',desc:'Fast and slim. Strikes first.',ult:'swarm',tac:'dash',at:[8,2,4,7,4,5]},
   {id:'bastion',name:'Bastion',role:'Defence',desc:'Wide and heavy. Nothing gets past.',ult:'shield',tac:'wall',at:[3,8,5,3,7,4]},
@@ -1641,13 +1641,13 @@ const LOADOUT=(()=>{
   else if(k==='curve'){const m=mine(r,s);if(m.length&&!(p.mag)){const v=rivals(r,s);if(v.length){const i=v.sort((a,b)=>r.P[a].lives-r.P[b].lives+rnd(-3,3))[0];use(r,s,{at:W(r,i,(r.P[i].u>0?-1:1)*rnd(.3,.8)*c.G,c.A)})}}}}
  function threats(r,s,free){const c=r.c,o=[];for(const b of free){const [lx,ly]=L(r,s,b.x,b.y),[vx,vy]=L(r,s,b.vx,b.vy);if(vy<30||ly>c.PY)continue;const t=(c.PY-ly)/vy,u=lx+vx*t;if(t<1.5&&Math.abs(u)<c.G)o.push({t,u})}return o.sort((a,b)=>a.t-b.t)}
  // ---------- movement: a dash overrides everything else (also run by guests for their own ship) ----------
- function move(r,s,m,dt){const p=r.P[s];if(!(p.dsh>0))return m;if(p.fx?.ice>0){p.dsh=0;return 0}p.dsh-=dt;const d=p.dtx-p.u,v=DASHV*r.c.SP*dt;if(Math.abs(d)<=v){p.dsh=0;return d}return Math.sign(d)*v}
+ function move(r,s,m,dt){const p=r.P[s];if(!(p.dsh>0))return m;if(p.fx?.ice>0){p.dsh=0;return 0}p.dsh-=dt;p.v0=0;const d=p.dtx-p.u,v=DASHV*r.c.SP*dt;if(Math.abs(d)<=v){p.dsh=0;return d}return Math.sign(d)*v}
  // ---------- balls. ball(): before the magnets; true = it is on a hook or in a mine, skip the rest of its step ----------
  function ball(r,b,br,dt){const c=r.c;if(b.mcd>0)b.mcd-=dt;
   if(b.sk!=null&&b.last!==b.sk){b.seek=0;b.sk=null} // a rival touched it: the curve is over
-  if(b.hk!=null){const s=b.hk,p=r.P[s],[lx,ly]=L(r,s,b.x,b.y),dx=p.u-lx,dy=c.PY-26-ly,d=Math.hypot(dx,dy)||1,v=Math.min(1150,500+d*3);b.cap=-1;
+  if(b.hk!=null){const s=b.hk,p=r.P[s],[lx,ly]=L(r,s,b.x,b.y),dx=p.u-lx,dy=c.PY-Engine.HD-14-ly,d=Math.hypot(dx,dy)||1,v=Math.min(1150,500+d*3);b.cap=-1;
    if(p.lives<=0){b.hk=null;return false}
-   if(d<26||ly>c.PY-22){b.hk=null;touch(b,s);b.surge=.4;[b.vx,b.vy]=W(r,s,p.vu*.3,c.base(r.lv)*.8);return false}
+   if(d<26||ly>c.PY-Engine.HD-12){b.hk=null;touch(b,s);b.surge=.4;[b.vx,b.vy]=W(r,s,p.vu*.3,c.base(r.lv)*.8);return false}
    [b.vx,b.vy]=W(r,s,dx/d*v,dy/d*v);b.x+=b.vx*dt;b.y+=b.vy*dt;return true}
   if(b.mn){const q=r.tb.find(q=>q.id===b.mn);if(!q){b.mn=0;return false}const a=b.id*2.4+r.gt*7,tx=q.x+Math.cos(a)*30,ty=q.y+Math.sin(a)*30,k=Math.min(1,dt*9);b.cap=-1;b.vx=-Math.sin(a)*210;b.vy=Math.cos(a)*210;b.x+=(tx-b.x)*k;b.y+=(ty-b.y)*k;return true}
   for(const q of r.tb){if(q.k==='smoke'){if(Math.hypot(b.x-q.x,b.y-q.y)<q.r){b.smo=q.s;b.smt=r.gt+1}continue}if(q.k!=='mine'||b.cap>=0||b.mcd>0||b.bd||q.n>=5||b.t==='gi')continue;const dx=q.x-b.x,dy=q.y-b.y,d=Math.hypot(dx,dy)||1;if(d>MR*wide(r))continue;
@@ -1660,8 +1660,8 @@ const LOADOUT=(()=>{
  function after(r,b,br){const c=r.c;
   for(const q of r.tb)if(q.k==='wall'&&b.cap!==q.s){const [lx,ly]=L(r,q.s,b.x,b.y),y=c.PY-32;if(ly+br<y-7||ly-br>y+7||Math.abs(lx-q.u)>q.w+br*.6)continue;
    if(back(r,q.s,b,lx,y-7-br,0)){credit(r,q.s);q.hp-=b.t==='gi'?3:1;ev(r,'twl',R(b.x),R(b.y),q.s,Math.max(0,q.hp));if(q.hp<=0)q.t=0}}
-  for(let s=0;s<r.N;s++){const p=r.P[s];if(!(p.twn>0)||p.lives<=0||b.cap===s)continue;const [lx,ly]=L(r,s,b.x,b.y),w=width(p)*.9;if(ly+br<c.PY-8||ly-br>c.PY+8||Math.abs(lx-p.twu)>w+br*.6)continue;
-   if(back(r,s,b,lx,c.PY-8-br,(lx-p.twu)/w*160)){credit(r,s);ev(r,'h',R(b.x),R(b.y),s)}}}
+  for(let s=0;s<r.N;s++){const p=r.P[s];if(!(p.twn>0)||p.lives<=0||b.cap===s)continue;const [lx,ly]=L(r,s,b.x,b.y),w=width(p)*.9;if(ly+br<c.PY-Engine.HD||ly-br>c.PY+8||Math.abs(lx-p.twu)>w+br*.6)continue;
+   if(back(r,s,b,lx,c.PY-Engine.HD-br,(lx-p.twu)/w*160)){credit(r,s);ev(r,'h',R(b.x),R(b.y),s)}}}
  function credit(r,s){const p=r.P[s];p.st.hits++;p.st.h++;p.cb++;p.score++;Engine.ultGain(p,.012)} // counts like a return with your own ship
  // a goal against a ship you froze, or with a ball that just came out of your smoke, pays you too
  function goal(r,s,b){const q=(p2,v=ASSIST)=>{if(p2!=null&&!mate(r,p2,s)&&r.P[p2]){r.P[p2].score+=v;Engine.ultGain(r.P[p2],.05)}};const p=r.P[s];if(p.fzt>r.gt)q(p.fzb,140);else if(b.smt>r.gt)q(b.smo)}
@@ -1845,7 +1845,7 @@ setTimeout(()=>{
 .yoA u{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--v),#ffffff1c 0)}.yoE{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font:600 12px Space,monospace;letter-spacing:.06em}.yoE button{min-height:40px;padding:0 14px;font:inherit}.yoE b{color:var(--acc)}.yoE.no b{color:#f08a7a}
 .loBadge{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.loB{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border:1px solid var(--line2);border-radius:2px;background:#12141f;flex:1 1 130px}.loB img{width:32px;height:32px;image-rendering:pixelated}.loB small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}.loB b{font-size:13px;letter-spacing:.08em}
 .loBadge button,.loShip{min-height:48px;padding:0 18px;border:1px solid var(--acc);color:var(--acc);border-radius:2px;font:600 11px Space,monospace;letter-spacing:.12em;text-transform:uppercase}.loBadge button:hover,.loBadge button:focus-visible,.loShip:hover,.loShip:focus-visible{background:var(--acc);color:#16110a;outline:0}.loShip{display:flex;align-items:center;gap:12px;margin:10px 0;padding:2px 14px 2px 6px}.loShip img{height:44px}.puLeg .loPic{width:52px;height:auto;image-rendering:auto}
-@media(max-width:760px){.yo{grid-template-columns:1fr}.yoShips{grid-template-columns:repeat(4,1fr);gap:5px}.yoShips small{display:none}.yoShips button{min-height:70px}.yoShips b{font-size:10px;letter-spacing:.02em}.yoA{grid-template-columns:1fr}.yoL{grid-template-columns:1fr}.yoP>div{grid-template-columns:1fr;gap:3px}#loGo{position:sticky;bottom:-8px}#lobbyDlg .lSlots{display:none}}
+@media(max-width:760px){.yo{grid-template-columns:1fr}.yoSt canvas{height:min(150px,24vh);object-fit:cover}.yoShips{grid-template-columns:repeat(4,1fr);gap:5px}.yoShips small{display:none}.yoShips button{min-height:70px}.yoShips b{font-size:10px;letter-spacing:.02em}.yoA{grid-template-columns:1fr}.yoL{grid-template-columns:1fr}.yoP>div{grid-template-columns:1fr;gap:3px}#loGo{position:sticky;bottom:-8px}#lobbyDlg .lSlots{display:none}}
 @media(max-height:560px) and (min-width:700px){#lobbyDlg .lSlots{display:none}.yo{gap:6px 12px;grid-template-columns:210px 1fr}.yoShips button{min-height:60px;padding:2px}.yoShips img{max-width:84px}.yoShips small{display:none}.yoFilm{grid-template-columns:90px 1fr;font-size:11px}#loadDlg{padding:8px 12px}#loadDlg .top{margin-bottom:4px}}`;document.head.appendChild(css);
  let root=null,watch='',wT=0,ph=0,t0=0,raf=0,turn=0;
  const cap=(g,l,on)=>'<div role="radiogroup" aria-label="'+(g==='u'?'Ultimate':'Tactical')+'" class="yoC">'+l.map(x=>'<button type="button" role="radio" data-yo="'+g+'" data-id="'+x.id+'" aria-checked="'+(x.id===on)+'" title="'+x.desc+'"><img alt="" src="'+ICONS[x.icon].url(24)+'">'+x.name+'</button>').join('')+'</div>';
@@ -1872,7 +1872,7 @@ setTimeout(()=>{
   const E=root.querySelector('.yoE');E.querySelector('b').textContent=LOADOUT.PTS-rest-v;E.classList.toggle('no',no)});
  for(const t of ['pointerover','focusin'])document.addEventListener(t,e=>{const b=e.target.closest?.('[data-yo=u],[data-yo=t]');if(b&&root?.contains(b)&&watch!==b.dataset.id)see(b.dataset.id)});
  function loop(t){if(!root?.isConnected||!root.closest('dialog')?.open){root=null;return}raf=requestAnimationFrame(loop);const dt=Math.min(.1,(t-(t0||t))/1000),f=LOADOUT.fit;t0=t;const calm=window.PLUS_A11Y?.rm||matchMedia('(prefers-reduced-motion:reduce)').matches;
-  if(!calm)turn+=dt*.55;HULL.show(root.querySelector('.yoCv'),LOADOUT.body(f.k),C[0],-.5+turn,1+.03*(f.at[1]-5));
+  if(!calm)turn+=dt*.55;HULL.show(root.querySelector('.yoCv'),LOADOUT.body(f.k),C[0],-.5+turn,1+.02*(f.at[1]-5));
   ph+=dt/3.4;if(ph>=1){ph=0;if(performance.now()>wT||!watch)watch=watch===f.ult?f.tac:f.ult}if(!watch)watch=f.ult; // shows both powers in turn
   film(root.querySelector('.yoFilm canvas'),watch,calm?.55:ph);const x=LOADOUT.ULTS.find(u=>u.id===watch)||LOADOUT.tac(watch),d=root.querySelector('.yoFilm div');if(d.w!==watch){d.w=watch;d.innerHTML='<b>'+x.name+'</b>'+x.desc}}
  function film(cv,id,t){const x=cv.getContext('2d'),ME=C[0]||'#f0b44c',RV='#e0705a',R2='#7fa8e8',W2='#ece7da',P=(a,b,w,h,c,al=1)=>{x.globalAlpha=al;x.fillStyle=c;x.fillRect(Math.round(a)*2,Math.round(b)*2,Math.round(w)*2,Math.round(h)*2);x.globalAlpha=1};
@@ -1896,7 +1896,7 @@ setTimeout(()=>{
  dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()});
  dlg.addEventListener('close',()=>{changed();(from?.isConnected?from:$('loChange')||$('loadBtn'))?.focus({preventScroll:true})});
  LOADOUT.openPicker=openPicker;
- LOADOUT.lobbyRow=()=>'<button type="button" class="loShip"><img alt="" src="'+LOADOUT.pic(LOADOUT.k)+'"><span>'+LOADOUT.cls(LOADOUT.k).name+' · change ship</span></button>';
+ LOADOUT.lobbyRow=()=>'<button type="button" class="loShip"><img alt="" src="'+LOADOUT.pic(LOADOUT.k)+'"><span>'+LOADOUT.cls(LOADOUT.k).name+' · change</span></button>';
  // choosing another body in the settings or the designer means: fly your own ship
  {const v0=VFX.set;VFX.set=function(k){if(k==='paddle'&&LOADOUT.k!=='custom'){LOADOUT.set('custom');if(Net.role==='client')netSet({ld:LOADOUT.net()})}return v0.apply(this,arguments)}}
  // ---------- touch: a button of its own next to FIRE ----------
