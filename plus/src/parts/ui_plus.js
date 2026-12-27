@@ -77,7 +77,7 @@ const UIP=(()=>{
   toastBox.append(el);try{if(toastBox.showPopover){if(toastBox.matches(':popover-open'))toastBox.hidePopover();toastBox.showPopover()}}catch{} // popover = top layer, above open dialogs
   while(toastBox.children.length>3)toastBox.firstChild.remove();setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),300)},4200)}
  // ---------- per-match tracking ----------
- let M=null,wasPlaying=false,tPrev=performance.now(),tut=null,prevCount=null;
+ let M=null,wasPlaying=false,tPrev=performance.now();
  const newMatch=()=>{const N=room.N;M={t:0,N,biome:themeKey(),dealt:Array(N).fill(0),saves:Array(N).fill(0),taken:Array(N).fill(0),kos:Array(N).fill(0),lastHit:Array(N).fill(-1),
   shots:0,pulses:0,combo:0,comboT:0,best:0,outs:[],series:[room.P.map(p=>p.score)],lives:[room.P[0].lives],st:0,roundLives:room.P[0].lives,online:!!Net.role,mine:0,
   nums:[],feed:[],hold5:false,phoenix:0,maxRound:1,ended:false};
@@ -92,7 +92,7 @@ const UIP=(()=>{
  function ev(){
   if(!playing||!M)return;let ch=false;
   for(const e of room.ev){const [k,x,y,s]=e;
-   if(k==='h'){M.saves[s]=(M.saves[s]||0)+1;if(s===0){S.saves++;bump(1);ch=true;M.nums.push({x,y,t:clock,txt:'SAVE',col:UI.ink,small:1});if(tut)tutHit('h')}}
+   if(k==='h'){M.saves[s]=(M.saves[s]||0)+1;if(s===0){S.saves++;bump(1);ch=true;M.nums.push({x,y,t:clock,txt:'SAVE',col:UI.ink,small:1});}}
    else if(k==='g'){const dmg=e[4]||0,part=+e[6]||0,last=e[5],shown=dmg+(part>.4?.5:0)||(part?'1/3':1);M.taken[s]+=dmg;if(last>=0&&last!==s){M.dealt[last]+=dmg;M.lastHit[s]=last}
     M.nums.push({x,y,t:clock,txt:'-'+shown,col:last===0&&s!==0?UI.acc:C[s]||UI.ink});
     if(s===0){S.taken+=dmg;M.combo=0}else if(last===0){S.dealt+=dmg;bump(2);ch=true}
@@ -100,8 +100,8 @@ const UIP=(()=>{
    else if(k==='boom'&&e[4]>0&&s>=0){const n=e[4];M.taken[s]+=n;M.nums.push({x,y,t:clock,txt:'-'+n,col:C[s]||UI.ink});if(s===0){S.taken+=n;M.combo=0}feed('<b>BOMB</b> <i>hits</i> '+who(s)+' −'+n)}
    else if(k==='out'){M.outs.push(x);const by=M.lastHit[x];if(by>=0&&by!==x){M.kos[by]++;if(by===0){S.kos++;ch=true}}feed(who(x)+' <i>'+(x?'is':'are')+' out</i>'+(by>=0&&by!==x?' · '+who(by):''))}
    else if(k==='phoenix'){feed(who(s)+' <i>rises again</i>');if(s===0){S.phoenix++;ch=true}}
-   else if(k==='bl'&&s===0){M.shots++;S.shots++;ch=true;if(tut)tutHit('bl')}
-   else if(k==='mp'&&s===0){M.pulses++;S.pulses++;ch=true;if(tut)tutHit('mp')}
+   else if(k==='bl'&&s===0){M.shots++;S.shots++;ch=true;}
+   else if(k==='mp'&&s===0){M.pulses++;S.pulses++;ch=true;}
    else if(k==='lv'){M.maxRound=x;M.roundLives=room.P[0].lives;if(x>1)feed('<b>ROUND '+x+'</b>')}
    else if(k==='rend'){if(room.P[0].lives>0&&room.P[0].lives>=M.roundLives&&!room.P[0].disabled){S.flawless++;ch=true}}
   }
@@ -114,7 +114,6 @@ const UIP=(()=>{
  const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
  function over(){
   if(!M||M.ended)return;M.ended=true;
-  if(tut){finishTut(true);return}
   const me=room.P[0],win=room.win===0,order=rank(),place=order.indexOf(0)+1,N=order.length,acc=M.shots+M.pulses?Math.min(100,Math.round(100*M.dealt[0]/(M.shots+M.pulses))):0;
   M.series.push(room.P.map(p=>p.score));
   S.matches++;S.rounds+=room.lv;const pb=[];
@@ -196,7 +195,7 @@ const UIP=(()=>{
   const x=b.dataset.x;if(!x)return;
   if(x.startsWith('rt:')){[...body.querySelectorAll('.rPane')].forEach((p,i)=>p.hidden=i!=x.slice(3));for(const t of b.parentNode.children){t.classList.toggle('on',t===b);t.setAttribute('aria-pressed',t===b)}}
   else if(x==='again'){sheet.close();$('go').click()}else if(x==='menu')sheet.close();
-  else if(x==='tut'){sheet.close();startTut()}
+  else if(x==='tut'){sheet.close();TUTOR.open()}
   else if(x.startsWith('av:')){if(lock('av',x.slice(3)))return;P.av=x.slice(3);S.dress++;save();checkAll();show('profile');chip()}
   else if(x.startsWith('col:')){const c=COLOURS.find(c=>c[0]===x.slice(4));if(c[1]>lvInfo().lv)return;P.col=c[0];S.dress++;save();checkAll();applyColours();show('profile');chip()}
   else if(x.startsWith('skin:')){const sk=skins().find(s=>String(s.id)===x.slice(5));if(!sk||sk.lv>lvInfo().lv)return;try{VFX.set(sk.kind,sk.sid)}catch(e){console.warn(e)}S.dress++;save();checkAll();show('profile')}
@@ -257,7 +256,7 @@ const UIP=(()=>{
    '<h3>Sound effects</h3><div class="sfxg">'+sfxList().map(([k,n])=>'<button data-x="sfx:'+ue(k)+'">'+pix('play')+'<span>'+ue(n)+'</span></button>').join('')+'</div><p class="hint">Volumes live in Settings → Game &amp; Audio. '+CTL.glyph('sound')+' mutes everything.</p>'}
  // ---------- how to play ----------
  function helpHTML(){const k=a=>CTL.glyph(a);
-  return '<button class="primary sm" data-x="tut">'+pix('play')+' START INTERACTIVE TUTORIAL</button><p class="hint">A calm 1-vs-1 practice match. A coach walks you through every move and waits until you do it.</p>'+
+  return '<button class="primary sm" data-x="tut">'+pix('play')+' START THE TUTORIAL</button><p class="hint">Five short levels. You learn every move by doing it.</p>'+
   '<ol class="howto">'+
   '<li>'+pix('ball')+'<div><b>Defend your goal</b><span>The bowl in the middle pours balls in waves, aimed at a different player each wave. Every ball that crosses your goal line costs a life.</span></div></li>'+
   '<li>'+pix('bolt')+'<div><b>Move</b><span>'+k('move')+' moves. '+k('boost')+' boosts.</span></div></li>'+
@@ -315,32 +314,14 @@ const UIP=(()=>{
  pm.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.p;
   if(b.dataset.em!=null){pause();SOC.emote(+b.dataset.em)}else if(x==='view'){pause();VFX.nextCam()}else if(x==='resume')pause();else if(x==='settings'){clearInput();panel.showModal()}else if(x==='help')show('help');else if(x==='quit'){$('exitRun').click()}else if(x==='photo'){pause();try{VFX.photo()}catch{}}else if(x==='replay'){pause();try{VFX.replay()}catch{}}};
  pm.querySelector('[data-p=settings]').insertAdjacentHTML('beforebegin','<button data-p="view">Change view</button>');pm.querySelector('small').insertAdjacentHTML('beforebegin','<div id="pmEmo" hidden>'+SOC.EMO.map((e,i)=>'<button data-em="'+i+'" aria-label="Emote '+e[0]+'">'+SOC.icon(i)+'</button>').join('')+'</div>');
- // ---------- tutorial ----------
- const STEPS=[['Move','Move left and right',(b,k)=>k('move')],['Boost','Hold boost while moving',(b,k)=>k('boost')+(INP.dash&&(b.left||[]).some(Boolean)?' or tap '+k('left')+' / '+k('right')+' twice':'')],
-  ['Magnet','Hold the magnet',(b,k)=>k('mag')],['Catch','Pull a ball in with the magnet',(b,k)=>'hold '+k('mag')+' near a ball'],
-  ['Aimed shot','Aim, then fire the held ball',(b,k)=>'hold '+k('mag')+', aim, press '+k('fire')],['Pulse','Fire without the magnet to pulse',(b,k)=>k('fire')+' with nothing held'],
-  ['Defend','Return 3 balls with your paddle',()=>'block them before your goal'],['Done','You are ready',()=>'press the button to finish']];
- function startTut(){if(playing)return;try{if(onlineMode)setOnline(false)}catch{}prevCount=count;selectCount(2);tut={step:0,t:0,u0:null,acc:0,h:0};$('go').click();tutDraw()}
- function tutHit(k){if(!tut)return;const s=tut.step;if((s===4&&k==='bl')||(s===5&&k==='mp')||(s===6&&k==='h'&&++tut.h>=3)){tut.step++;tut.acc=0;tutDraw()}}
- function tutTick(dt){if(!tut||!playing)return;const p=room.P[0],s=tut.step;tut.u0??=p.u;let ok=false;
-  if(s===0)ok=Math.abs(p.u-tut.u0)>80;else if(s===1){if(p.fast&&Math.abs(p.vu||1)>0)tut.acc+=dt;ok=tut.acc>.4}else if(s===2){if(p.mag||p.pull)tut.acc+=dt;ok=tut.acc>.35}
-  else if(s===3)ok=room.balls.some(b=>b.cap===0);if(p.lives<2&&!p.disabled)p.lives=Math.max(p.lives,3); // practice: you can't be knocked out
-  if(ok){tut.step++;tut.acc=0;tutDraw()}}
- function tutDraw(){const el=$('coach');if(!tut){el.hidden=true;return}el.hidden=false;const b=CTL.binds(),k=a=>CTL.glyph(a);
-  const s=Math.min(tut.step,STEPS.length-1),[n,t,how]=STEPS[s];
-  el.innerHTML='<div class="cbar">'+STEPS.map((_,i)=>'<i class="'+(i<s?'d':i===s?'c':'')+'"></i>').join('')+'</div><small>STEP '+(s+1)+' / '+STEPS.length+' · '+n+'</small><b>'+t+'</b><span>'+how(b,k)+'</span>'+
-   (s===STEPS.length-1?'<button class="primary sm" data-t="done" data-confirm>FINISH TUTORIAL</button>':'<button class="ghost" data-t="skip">Skip tutorial</button>');
-  if(s===STEPS.length-1){S.tut=1;save();checkAll()}}
- $('coach').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;finishTut(false)};
- function finishTut(fromOver){const done=tut&&tut.step>=STEPS.length-1;tut=null;$('coach').hidden=true;if(playing&&!fromOver){paused=true;$('exitRun').click()}
-  if(prevCount!=null&&!playing){selectCount(prevCount);prevCount=null}if(done)toast('question','TUTORIAL','Complete. Have fun!')}
+ // the tutorial lives in tutor.js; this is its achievement
+ const graduate=()=>{S.tut=1;save();checkAll()};
  // ---------- per-frame ----------
  function tick(){
   const now=performance.now(),dt=Math.min(.1,(now-tPrev)/1000);tPrev=now;
   if(Net.role==='client'&&M&&!M.ended&&room.ph==='over')over();
-  if(playing&&!wasPlaying){newMatch();if(typeof CTL!=='undefined')CTL.resetToggle?.()}
-  if(!playing&&wasPlaying){if(M&&!M.ended){S.quits++;if(tut)finishTut(true)}else if(prevCount!=null&&!tut){selectCount(prevCount);prevCount=null}M=null;drawFeed();checkAll();pm.hidden=true}
-  if(!playing&&prevCount!=null&&!tut&&!sheet.open){try{selectCount(prevCount)}catch{}prevCount=null}
+  if(playing&&!wasPlaying){if(!TUTOR.on)newMatch(); /* lessons count for nothing */if(typeof CTL!=='undefined')CTL.resetToggle?.()}
+  if(!playing&&wasPlaying){if(M&&!M.ended)S.quits++;M=null;drawFeed();checkAll();pm.hidden=true}
   wasPlaying=playing;
   const showPm=playing&&(netMenu||paused&&!Net.role);if(pm.hidden===showPm){pm.hidden=!showPm;$('pmT').textContent=netMenu?'MENU':'PAUSED';for(const k of ['replay','photo'])pm.querySelector('[data-p='+k+']').hidden=netMenu;$('pmEmo').hidden=!netMenu;if(showPm)pm.querySelector('button').focus({preventScroll:true})}
   if(!M)return;
@@ -348,7 +329,7 @@ const UIP=(()=>{
   if(run){M.t+=dt;S.time+=dt;M.st+=dt;M.comboT+=dt;if(M.comboT>5&&M.combo){M.combo=0}
    if(M.st>=1){M.st=0;M.series.push(room.P.map(p=>p.score));if(M.series.length>600)M.series=M.series.filter((_,i)=>i%2===0)}
    if(!M.hold5&&room.balls.filter(b=>b.cap===0).length>=MAGMAX){M.hold5=true;S.held5++;checkAll()}
-   tutTick(dt)}
+  }
   if(M.feed.length)drawFeed()}
  // canvas overlay: damage numbers, combo counter, match clock lives in hud.js
  function draw(){if(!M||!playing)return;const rm=A.rm,s=W<520?1.5:2;
@@ -365,7 +346,7 @@ const UIP=(()=>{
  new MutationObserver(()=>{if(typeof offers==='undefined')return;let ch=0;for(const i of offers){const c=CARDS[i];if(c&&!P.seen[c[0]]){P.seen[c[0]]=1;ch=1}}if(ch)save()}).observe($('cards'),{childList:true});
  addEventListener('beforeunload',save);setInterval(save,15000);
  chip();a11yRender();applyA11y();if(A.cb||P.col!==ORIG[0])applyColours();checkAll();
- return {icons:ICONS,get M(){return M},ev,over,tick,draw,show,puLegend,time:()=>M&&playing?M.t:null,toast,get tut(){return tut},get A(){return A},pix,profile:P}
+ return {icons:ICONS,get M(){return M},ev,over,tick,draw,show,puLegend,time:()=>M&&playing?M.t:null,toast,graduate,get A(){return A},pix,profile:P}
 })();
 // ===== UI fix round: rounds selector, bowl-height slider placement, pre-game lobby (solo + online colours), pause legend =====
 const LOBBY=(()=>{
@@ -416,7 +397,7 @@ const LOBBY=(()=>{
  dlg.addEventListener('close',()=>opener?.focus?.({preventScroll:true}));
  const close=()=>dlg.close(),openSolo=()=>{soloRender();clearInput();dlg.showModal();dlg.querySelector('[data-l=go]').focus({preventScroll:true})};
  $('go').addEventListener('click',e=>{
-  if(pass||playing||Net.role||onlineMode)return;if(UIP.tut)return;
+  if(pass||playing||Net.role||onlineMode)return;
   e.stopImmediatePropagation();opener=$('go');ac??=new AudioContext();ac.resume();openSolo()},true);
  // ---------- online lobby: first-come colour picks (engine API: pickColour / colourTaken / colPick in p6) ----------
  const curMap=()=>{const m={};try{for(const [s,c] of Object.entries(colPick.want))m[s]=c}catch{}return m};

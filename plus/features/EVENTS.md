@@ -76,3 +76,11 @@
 - `CTL.glyph(what)` = HTML picture that follows the device by itself. what = an action id, `move`, `look`, `ok`, `back`, `dirs`, `tabs`, `scroll`, or a fixed pair `'k:KeyR|g:2'`. `CTL.glyph(action,true)` shows every bound button.
 - `NAV` moves the focus in the top-most `<dialog open>` or `[aria-modal=true]`, else the menu. Plain buttons, inputs and selects need nothing extra. Optional markup: `data-start`, `data-back`, `data-tabs` (row for LB / RB, active child `.on`), `data-pad="2"` (controller shortcut), `data-confirm` (button shown during a match: A / Enter presses it), `role="application"` (own cursor, gets arrows, `Paint`, `Wipe`, PageUp, PageDown).
 - `NAV.modal()` = a dialog has the controls. `netMenu` = the menu is open over a running online match.
+
+## TUTORIAL (tutor.js)
+- `TUTOR.open()` start card · `TUTOR.on` a lesson is running · `TUTOR.level` 0-4, `TUTOR.step` step id · `TUTOR.skip()`, `TUTOR.stop()`. Home button: `#tutBtn` (made here only when the menu has none).
+- A lesson is a solo room without waves, map events or a match record (`UIP.M` stays null). Settings, seats, mutator, view and couch seat are borrowed and given back when the match ends, however it ends.
+- Seat `{tut:1}` is the practice rival: scripted, not a bot. Level 5 uses normal easy bots.
+- Reads events `h g bl pulse tr boom pg use` and `p.tc`, `p.ult`, `p.inv` to see what the player did. The tactical step exists when `useTac` and `LOADOUT` do.
+- Saved: `localStorage.swarmTutor` {done:[],seen,fp}. All five done calls `UIP.graduate()` (achievement).
+- Wrapped while a lesson runs: `mode change hopper mevHud youMeter events FPV.tip`.
