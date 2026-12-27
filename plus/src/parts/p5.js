@@ -119,7 +119,7 @@ function frame(now){
    const sub=clear?(room.P[0].lives>0?'CHOOSE AN UPGRADE':''):room.total+' BALLS FROM THE BOWL';
    if(sub)hcap(sub,W/2,y+s*7/2+18,clear?UI.acc:UI.mute,'center',11);g.globalAlpha=1}}
   let p=room.P[0];
-  $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  F bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
+  $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  '+CTL.label(CTL.binds().bomb.find(Boolean))+' bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
   if(FPV.was)FPV.hud();
   hopper();youMeter();mevHud();UIP.draw();
  }

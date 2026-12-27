@@ -254,15 +254,15 @@ const UIP=(()=>{
   arcadeImpact(k,0,0,[k,0,0,0,1,0])}catch(e){console.warn(e)}}
  function soundHTML(){const sg=songs();
   return '<h3>Music</h3>'+(sg.length?'<div class="jl">'+sg.map(([k,n],i)=>'<button data-x="song:'+ue(k)+'" class="'+(juke.on===k?'on':'')+'" aria-pressed="'+(juke.on===k)+'"><em>'+String(i+1).padStart(2,'0')+'</em>'+pix(juke.on===k?'pause':'play')+'<span>'+ue(n)+'</span>'+(P.songs[k]?'':'<small>NEW</small>')+'</button>').join('')+'</div>'+(juke.on?'<button class="ghost" data-x="stop">Back to the normal soundtrack</button>':''):'<p class="hint">No tracks found.</p>')+
-   '<h3>Sound effects</h3><div class="sfxg">'+sfxList().map(([k,n])=>'<button data-x="sfx:'+ue(k)+'">'+pix('play')+'<span>'+ue(n)+'</span></button>').join('')+'</div><p class="hint">Volumes live in Settings → Game &amp; Audio. M mutes everything.</p>'}
+   '<h3>Sound effects</h3><div class="sfxg">'+sfxList().map(([k,n])=>'<button data-x="sfx:'+ue(k)+'">'+pix('play')+'<span>'+ue(n)+'</span></button>').join('')+'</div><p class="hint">Volumes live in Settings → Game &amp; Audio. '+CTL.glyph('sound')+' mutes everything.</p>'}
  // ---------- how to play ----------
- function helpHTML(){const b=CTL.binds(),k=a=>(b[a]||[]).filter(Boolean).map(c=>'<kbd>'+ue(CTL.label(c))+'</kbd>').join('')||'<kbd>—</kbd>';
+ function helpHTML(){const k=a=>CTL.glyph(a);
   return '<button class="primary sm" data-x="tut">'+pix('play')+' START INTERACTIVE TUTORIAL</button><p class="hint">A calm 1-vs-1 practice match. A coach walks you through every move and waits until you do it.</p>'+
   '<ol class="howto">'+
   '<li>'+pix('ball')+'<div><b>Defend your goal</b><span>The bowl in the middle pours balls in waves, aimed at a different player each wave. Every ball that crosses your goal line costs a life.</span></div></li>'+
-  '<li>'+pix('bolt')+'<div><b>Move</b><span>'+k('left')+k('right')+' or the mouse. '+k('boost')+' boosts.</span></div></li>'+
-  '<li>'+pix('target')+'<div><b>Magnet, then shot</b><span>Hold '+k('mag')+' to catch balls in front of you, aim with the mouse, right stick or '+k('aimL')+k('aimR')+', then press '+k('fire')+' to shoot them there. The longer you hold, the faster the shot. Each held ball slows you; 5 stops you.</span></div></li>'+
-  '<li>'+pix('eye')+'<div><b>First person</b><span>Choose <b style="display:inline">View: First person</b> in the menu, or press '+k('camMode')+' during a match. You sit inside your ship: the mouse turns your head, '+k('left')+k('right')+' move the ship. Shots and bombs fly where the crosshair points. The small scale above the hood shows where the next ball lands: bring the red arrow into the brackets, a double arrow means you need to boost. A green mark on your ship means you already cover it.</span></div></li>'+
+  '<li>'+pix('bolt')+'<div><b>Move</b><span>'+k('move')+' moves. '+k('boost')+' boosts.</span></div></li>'+
+  '<li>'+pix('target')+'<div><b>Magnet, then shot</b><span>Hold '+k('mag')+' to catch balls in front of you, aim with '+k('look')+', then press '+k('fire')+' to shoot them there. The longer you hold, the faster the shot. Each held ball slows you; 5 stops you.</span></div></li>'+
+  '<li>'+pix('eye')+'<div><b>First person</b><span>Choose <b style="display:inline">View: First person</b> in the menu, or press '+k('camMode')+' during a match. You sit inside your ship: '+k('look')+' turns your head, '+k('move')+' moves the ship. Shots and bombs fly where the crosshair points. The small scale above the hood shows where the next ball lands: bring the red arrow into the brackets, a double arrow means you need to boost. A green mark on your ship means you already cover it.</span></div></li>'+
   '<li>'+pix('fire')+'<div><b>Pulse</b><span>Press '+k('fire')+' without the magnet. It pushes every ball near you away. You cannot aim it, but it is quick and good for saving yourself.</span></div></li>'+
   '<li>'+pix('book')+'<div><b>Upgrade between rounds</b><span>Clear a round, visit the shop, then pick 1 of 3 cards. Rarer cards show up in later rounds.</span></div></li>'+
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
@@ -313,9 +313,10 @@ const UIP=(()=>{
  // ---------- pause menu ----------
  const pm=$('pauseMenu');
  pm.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.p;
-  if(x==='resume')pause();else if(x==='settings'){clearInput();panel.showModal()}else if(x==='help')show('help');else if(x==='quit'){$('exitRun').click()}else if(x==='photo'){pause();try{VFX.photo()}catch{}}else if(x==='replay'){pause();try{VFX.replay()}catch{}}};
+  if(b.dataset.em!=null){pause();SOC.emote(+b.dataset.em)}else if(x==='view'){pause();VFX.nextCam()}else if(x==='resume')pause();else if(x==='settings'){clearInput();panel.showModal()}else if(x==='help')show('help');else if(x==='quit'){$('exitRun').click()}else if(x==='photo'){pause();try{VFX.photo()}catch{}}else if(x==='replay'){pause();try{VFX.replay()}catch{}}};
+ pm.querySelector('[data-p=settings]').insertAdjacentHTML('beforebegin','<button data-p="view">Change view</button>');pm.querySelector('small').insertAdjacentHTML('beforebegin','<div id="pmEmo" hidden>'+SOC.EMO.map((e,i)=>'<button data-em="'+i+'" aria-label="Emote '+e[0]+'">'+SOC.icon(i)+'</button>').join('')+'</div>');
  // ---------- tutorial ----------
- const STEPS=[['Move','Move left and right',(b,k)=>k('left')+k('right')+(CTL.pointer()&&(!FPV.want()||FPV.mouseSteers())?' or the mouse':'')],['Boost','Hold boost while moving',(b,k)=>k('boost')+(INP.dash&&(b.left||[]).some(Boolean)?' or tap '+k('left')+' / '+k('right')+' twice':'')],
+ const STEPS=[['Move','Move left and right',(b,k)=>k('move')],['Boost','Hold boost while moving',(b,k)=>k('boost')+(INP.dash&&(b.left||[]).some(Boolean)?' or tap '+k('left')+' / '+k('right')+' twice':'')],
   ['Magnet','Hold the magnet',(b,k)=>k('mag')],['Catch','Pull a ball in with the magnet',(b,k)=>'hold '+k('mag')+' near a ball'],
   ['Aimed shot','Aim, then fire the held ball',(b,k)=>'hold '+k('mag')+', aim, press '+k('fire')],['Pulse','Fire without the magnet to pulse',(b,k)=>k('fire')+' with nothing held'],
   ['Defend','Return 3 balls with your paddle',()=>'block them before your goal'],['Done','You are ready',()=>'press the button to finish']];
@@ -325,10 +326,10 @@ const UIP=(()=>{
   if(s===0)ok=Math.abs(p.u-tut.u0)>80;else if(s===1){if(p.fast&&Math.abs(p.vu||1)>0)tut.acc+=dt;ok=tut.acc>.4}else if(s===2){if(p.mag||p.pull)tut.acc+=dt;ok=tut.acc>.35}
   else if(s===3)ok=room.balls.some(b=>b.cap===0);if(p.lives<2&&!p.disabled)p.lives=Math.max(p.lives,3); // practice: you can't be knocked out
   if(ok){tut.step++;tut.acc=0;tutDraw()}}
- function tutDraw(){const el=$('coach');if(!tut){el.hidden=true;return}el.hidden=false;const b=CTL.binds(),k=a=>(b[a]||[]).filter(Boolean).map(c=>'<kbd>'+ue(CTL.label(c))+'</kbd>').join('')||'<kbd>—</kbd>';
+ function tutDraw(){const el=$('coach');if(!tut){el.hidden=true;return}el.hidden=false;const b=CTL.binds(),k=a=>CTL.glyph(a);
   const s=Math.min(tut.step,STEPS.length-1),[n,t,how]=STEPS[s];
   el.innerHTML='<div class="cbar">'+STEPS.map((_,i)=>'<i class="'+(i<s?'d':i===s?'c':'')+'"></i>').join('')+'</div><small>STEP '+(s+1)+' / '+STEPS.length+' · '+n+'</small><b>'+t+'</b><span>'+how(b,k)+'</span>'+
-   (s===STEPS.length-1?'<button class="primary sm" data-t="done">FINISH TUTORIAL</button>':'<button class="ghost" data-t="skip">Skip tutorial</button>');
+   (s===STEPS.length-1?'<button class="primary sm" data-t="done" data-confirm>FINISH TUTORIAL</button>':'<button class="ghost" data-t="skip">Skip tutorial</button>');
   if(s===STEPS.length-1){S.tut=1;save();checkAll()}}
  $('coach').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;finishTut(false)};
  function finishTut(fromOver){const done=tut&&tut.step>=STEPS.length-1;tut=null;$('coach').hidden=true;if(playing&&!fromOver){paused=true;$('exitRun').click()}
@@ -341,7 +342,7 @@ const UIP=(()=>{
   if(!playing&&wasPlaying){if(M&&!M.ended){S.quits++;if(tut)finishTut(true)}else if(prevCount!=null&&!tut){selectCount(prevCount);prevCount=null}M=null;drawFeed();checkAll();pm.hidden=true}
   if(!playing&&prevCount!=null&&!tut&&!sheet.open){try{selectCount(prevCount)}catch{}prevCount=null}
   wasPlaying=playing;
-  const showPm=playing&&paused&&!Net.role;if(pm.hidden===showPm){pm.hidden=!showPm;if(showPm)pm.querySelector('button').focus({preventScroll:true})}
+  const showPm=playing&&(netMenu||paused&&!Net.role);if(pm.hidden===showPm){pm.hidden=!showPm;$('pmT').textContent=netMenu?'MENU':'PAUSED';for(const k of ['replay','photo'])pm.querySelector('[data-p='+k+']').hidden=netMenu;$('pmEmo').hidden=!netMenu;if(showPm)pm.querySelector('button').focus({preventScroll:true})}
   if(!M)return;
   const run=!paused&&!panel.open&&!$('draft').open;
   if(run){M.t+=dt;S.time+=dt;M.st+=dt;M.comboT+=dt;if(M.comboT>5&&M.combo){M.combo=0}

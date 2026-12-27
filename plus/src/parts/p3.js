@@ -4,7 +4,8 @@ const INP=(()=>{const d={lock:true,smooth:.25,sens:1,assist:1,toggle:false,rumbl
  let s={};try{s=JSON.parse(localStorage.swarmPlusInput||'{}')}catch{}return Object.assign(d,s)})();
 const saveINP=()=>{try{localStorage.swarmPlusInput=JSON.stringify(INP)}catch{}};
 function clearInput(){keys={};ptrT=null;magA=null;target=room.P[0].u/padLim(room.P[0]);sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
-const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;if(paused)LOCK.release();else if(FPV.on())LOCK.want();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
+const pauseIcon=$('pause').innerHTML;// online the match cannot stop: the same button opens the menu over the running match
+var netMenu=false;function pause(){if(playing&&Net.role){netMenu=!netMenu;if(netMenu)LOCK.release();else LOCK.want();clearInput();return}if(playing){paused=!paused;if(paused)LOCK.release();else if(FPV.on())LOCK.want();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
 $('pause').onclick=pause;$('tune').onclick=()=>{clearInput();panel.showModal()};
 for(const d of [panel,$('draft')])d.addEventListener('close',()=>{if(FPV.on())LOCK.want()}); // first person needs the mouse captured again
 $('cam').onclick=()=>change('angle',[54,72,90,35].find(v=>v>cfg.angle)||35);
@@ -15,6 +16,7 @@ let lastDev=window.matchMedia?.('(pointer:coarse)').matches&&!window.matchMedia?
 const isTouch=()=>lastDev==='touch'||INP.forceTouch;
 for(const t of ['pointerdown','pointermove'])addEventListener(t,e=>{const k=e.pointerType==='touch'?'touch':e.pointerType==='mouse'?'mouse':null;if(!k||k===lastDev||(k==='mouse'&&t==='pointermove'&&!e.movementX&&!e.movementY))return;lastDev=k;$('mobile').hidden=!playing||!isTouch();touchLayout()},true);
 function mode(on){
+ netMenu=false;
  $('exitRun').hidden=true;
  playing=on;$('exitRun').hidden=!(on&&Net.role);$('loadout').hidden=!on;for(let el of document.querySelectorAll('header,main,footer,#fade'))el.hidden=on;
  $('meter').hidden=$('pause').hidden=!on;$('mobile').hidden=!on||!isTouch();touchLayout();cache='';clearInput();
@@ -30,11 +32,11 @@ function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.
 $('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'){if(!Net.spec&&Net.seat!=null){netSet({rdy:Net.mine.rdy?0:1});sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);renderLobby()}return}if(onlineMode&&!Net.role)return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
 let lastPtr=null,prevAlt=false,magLatch=false,magPrev=false,fireBuf=0,dashT=0,lastTap={l:0,r:0};
 // Keyboard: every key goes through the rebindable action map in controls.js (CTL)
-onkeydown=e=>{if(CTL.capturing)return;if($('draft').open){e.preventDefault();if(!e.repeat&&['1','2','3'].includes(e.key))pick(+e.key-1);return}if(panel.open||e.repeat||e.target.closest?.('input,select'))return;
+onkeydown=e=>{if(CTL.capturing||NAV.modal()&&!$('draft').open)return;if($('draft').open){e.preventDefault();if(!e.repeat&&['1','2','3'].includes(e.key))pick(+e.key-1);return}if(panel.open||e.repeat||e.target.closest?.('input,select'))return;
  const c='k:'+e.code;
  if(couchSeat!=null&&playing&&P2KEYS.has(c)){keys[c]=true;e.preventDefault();return}
  if(playing&&!paused&&/^Digit[1-8]$/.test(e.code)&&!CTL.bound(c)&&typeof SOC!=='undefined'){SOC.emote(+e.code.slice(5)-1);return}
- if(playing&&INP.dash&&(CTL.binds().left.includes(c)||CTL.binds().right.includes(c))){const d=CTL.binds().left.includes(c)?'l':'r',n=performance.now();if(n-lastTap[d]<260)dashT=.32;lastTap[d]=n;lastTap[d==='l'?'r':'l']=0}
+ if(playing&&INP.dash&&(CTL.all('left').includes(c)||CTL.all('right').includes(c))){const d=CTL.all('left').includes(c)?'l':'r',n=performance.now();if(n-lastTap[d]<260)dashT=.32;lastTap[d]=n;lastTap[d==='l'?'r':'l']=0}
  CTL.press(c,e)};
 onkeyup=e=>{keys['k:'+e.code]=false};
 onblur=()=>{clearInput();if(playing&&!paused&&!panel.open&&!$('draft').open)pause()};
@@ -48,12 +50,12 @@ addEventListener('selectstart',e=>{if(playing&&!e.target.closest?.('input,textar
 var LOCK={lost:0,byEsc:false,
  ok:()=>!!(INP.lock&&cv.requestPointerLock&&CTL.pointer()&&!isTouch()),
  on:()=>document.pointerLockElement===cv,
- want(){if(playing&&!paused&&this.ok()&&!this.on()&&!panel.open&&!$('draft').open){try{const r=cv.requestPointerLock({unadjustedMovement:true});r?.catch?.(()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}})}catch{}}},
+ want(){if(playing&&!paused&&!netMenu&&this.ok()&&!this.on()&&!panel.open&&!$('draft').open){try{const r=cv.requestPointerLock({unadjustedMovement:true});r?.catch?.(()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}})}catch{}}},
  release(){if(this.on())try{document.exitPointerLock()}catch{}}};
 document.addEventListener('pointerlockchange',()=>{LOCK.live=LOCK.on()?performance.now()+60:Infinity; // around this moment the browser may report its own jump to the centre as movement: first person ignores it
  if(LOCK.on()){LOCK.byEsc=false;VC.x=lastPtr?.x??W/2;VC.y=lastPtr?.y??H/2;return}
  LOCK.lost=performance.now();clearInput();
- if(playing&&!paused&&!panel.open&&!$('draft').open){if(!Net.role)pause();else{note='CLICK TO RECAPTURE MOUSE';until=clock+2}LOCK.byEsc=true}});
+ if(playing&&!paused&&!netMenu&&!panel.open&&!$('draft').open){if(!Net.role)pause();else{note='CLICK TO RECAPTURE MOUSE';until=clock+2}LOCK.byEsc=true}});
 document.addEventListener("pointerlockerror",()=>{LOCK.failed=performance.now()});
 // Critically damped spring on the pointer target: no overshoot, no jitter (INP.smooth 0 = raw … 1 = very soft)
 var sm={x:0,v:0};
@@ -94,6 +96,7 @@ const holding=()=>INP.toggle?magLatch:!!(keys.mag||CTL.act('mag'));
 // One cursor for both modes. VC = the real pointer, or (mouse locked) a hidden one moved by the same amount. The paddle sits under it.
 var VC={x:0,y:0},magA=null;
 function ptrMove(e){
+ if(netMenu)return;
  if(paused||!FPV.on())FPV.lx=null; // the pointer moved while you were not looking around: start fresh, no jump
  if(FPV.on()){if(!paused){FPV.pointer(e);VC.x=lastPtr?.x??W/2;lastPtr??={x:W/2,y:H/2}}return}
  if(LOCK.on()){if(!playing||paused||!CTL.pointer())return;
@@ -110,10 +113,10 @@ var ptrT=null; // last absolute pointer position (paddle units): the paddle retu
 cv.onpointermove=e=>{if(e.pointerType!=='mouse')ptrMove(e)};
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse')ptrMove(e)});
 // Mouse buttons are bindable too (m:0 LMB, m:1 middle, m:2 RMB, m:3/m:4 side buttons). Chords only fire pointerdown once, so use mousedown.
-cv.addEventListener('mousedown',e=>{if(CTL.capturing||!playing||paused)return;if(!LOCK.on())LOCK.want();e.preventDefault();CTL.press('m:'+e.button,e)});
-addEventListener('mouseup',e=>{keys['m:'+e.button]=false;if(e.button>2&&CTL.bound('m:'+e.button))e.preventDefault()});
-// Wheel nudges the aim while the magnet is held (mouse schemes)
-cv.addEventListener('wheel',e=>{if(!playing||paused||!CTL.pointer())return;e.preventDefault();const p=room.P[0];if(holding()&&magA)magA.w+=Math.sign(e.deltaY)*.05},{passive:false});
+cv.addEventListener('mousedown',e=>{if(CTL.capturing||!playing||paused)return;if(!LOCK.on())LOCK.want();e.preventDefault();CTL.mouse(e.button,e)});
+addEventListener('mouseup',e=>{CTL.mouseUp(e.button);if(e.button>2&&CTL.bound('m:'+e.button))e.preventDefault()});
+// Wheel nudges the aim while the magnet is held (arena view), otherwise it is a bindable button
+cv.addEventListener('wheel',e=>{if(!playing||paused||!CTL.pointer())return;e.preventDefault();if(holding()&&magA&&!FPV.on())magA.w+=Math.sign(e.deltaY)*.05;else CTL.wheel(e.deltaY,e)},{passive:false});
 cv.onpointerdown=e=>{if(e.pointerType==='touch')cv.onpointermove(e);else if(e.pointerType!=='mouse'){keys[e.button===2?'pulse':'mag']=true;if(e.button===2)keys.fireTap=true}};
 // ---- touch controls: floating thumb stick on one half, big pixel-icon buttons on the other (left-handed layout swaps them) ----
 const stick={on:false,id:null,x0:0,y0:0,x:0,y:0};
@@ -165,12 +168,12 @@ function feel(k,x,y,s,e){
   else if(k==='lv'){rumble(0,.25,60,pd)}}
 }
 function input(dt){
- let p=room.P[0],gp=CTL.pad(),ax=gp?.axes[0]||0,dz=INP.dz;
- const P1=a=>{if(couchSeat==null)return CTL.act(a);return CTL.binds()[a].some(c=>c&&!P2KEYS.has(c)&&(c[0]==='g'?!!gp?.buttons[+c.slice(2)]?.pressed:!!keys[c]))};
+ let p=room.P[0],gp=NAV.busy()?null:CTL.pad(),ax=gp?.axes[0]||0,dz=INP.dz;
+ const P1=a=>{if(couchSeat==null)return CTL.act(a);return CTL.all(a).some(c=>c&&!P2KEYS.has(c)&&(c[0]==='g'?!!gp&&CTL.held(+c.slice(2)):!!keys[c]))};
  if(Math.abs(ax)>dz)ax=Math.sign(ax)*(Math.abs(ax)-dz)/(1-dz);else ax=0;
  // magnet toggle: each press of the magnet button flips it
  const magRaw=P1('mag');if(INP.toggle&&magRaw&&!magPrev)magLatch=!magLatch;magPrev=magRaw;
- const fp=FPV.on();if(fp){FPV.look(dt,gp,Number(P1('aimR'))-Number(P1('aimL')));ptrT=null}
+ const fp=FPV.on();if(fp){FPV.look(dt,gp,Number(P1('aimR'))-Number(P1('aimL')));const v=Number(P1('lookD'))-Number(P1('lookU'));if(v)FPV.turn(0,v*dt*1.1);ptrT=null}
  const pull=INP.toggle?magLatch:(!!keys.mag||magRaw),stx=stick.on?(Math.abs(stick.x)>.12?stick.x:0):0;
  let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);if(move)ptrT=null; // keys take over until the mouse moves again
  dashT=Math.max(0,dashT-dt);

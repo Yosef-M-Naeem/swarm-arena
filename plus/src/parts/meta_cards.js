@@ -200,14 +200,14 @@ function cxDecor(){
  let bar=$('cardBar');if(!bar){$('cards').insertAdjacentHTML('afterend','<div id="cardBar"></div><div id="cardShop"></div>');bar=$('cardBar')}
  const rc=cxRerollCost(p),ban=p.m.ban||0;
  bar.innerHTML='<span class="coins" title="Coins">'+cxCoinIcon+' '+coin+'</span>'+
-  (shop?'<button id="cbGo"><kbd>Enter</kbd>Next: cards</button>':((v.shop||[]).length?'<button id="cbShop">Back to shop</button>':'')+
-  '<button id="cbRe"'+(coin<rc?' disabled':'')+'><kbd>R</kbd>Reroll · '+(rc?rc+'c':'free')+'</button>'+
-  '<button id="cbBan"'+(ban<=0?' disabled':'')+' class="'+(CXB?'on':'')+'" aria-pressed="'+CXB+'"><kbd>B</kbd>'+(CXB?'Pick a card to banish':'Banish · '+ban+' left')+'</button>'+
-  '<button id="cbSkip"><kbd>S</kbd>Skip'+(pau?'':' · +'+roundCoin(room.lv)+'c')+'</button>');
+  (shop?'<button id="cbGo" data-pad="3">'+CTL.glyph('k:KeyN|g:3')+'Next: cards</button>':((v.shop||[]).length?'<button id="cbShop">'+CTL.glyph('k:Escape|g:1')+'Back to shop</button>':'')+
+  '<button id="cbRe" data-pad="2"'+(coin<rc?' disabled':'')+'>'+CTL.glyph('k:KeyR|g:2')+'Reroll · '+(rc?rc+'c':'free')+'</button>'+
+  '<button id="cbBan" data-pad="8"'+(ban<=0?' disabled':'')+' class="'+(CXB?'on':'')+'" aria-pressed="'+CXB+'">'+CTL.glyph('k:KeyB|g:8')+(CXB?'Pick a card to banish':'Banish · '+ban+' left')+'</button>'+
+  '<button id="cbSkip" data-pad="3">'+CTL.glyph('k:KeyS|g:3')+'Skip'+(pau?'':' · +'+roundCoin(room.lv)+'c')+'</button>');
  if(shop)$('cbGo').onclick=cxNext;else{if($('cbShop'))$('cbShop').onclick=()=>{CXS='shop';CXB=false;cxDecor()};$('cbRe').onclick=()=>cxDo('rr');$('cbBan').onclick=()=>{CXB=!CXB;cxDecor()};$('cbSkip').onclick=()=>cxDo('skip')}
  const sh=v.shop||[];
  $('cardShop').innerHTML=sh.length?sh.map((it,k)=>{const sold=v.bought.includes(k),c=cxPrice(p,it),nm=it<0?'Patch Up':CARDS[it][0],tx=it<0?'Restore 1 life':CARDS[it][1];
-  return '<button data-k="'+k+'"'+(sold||coin<c||(it<0&&p.lives>=9)?' disabled':'')+'><b><kbd>'+(k+1)+'</kbd>'+nm+' · <u>'+(sold?'sold':c+'c')+'</u></b><em>'+tx+'</em></button>'}).join(''):'';
+  return '<button data-k="'+k+'"'+(sold||coin<c||(it<0&&p.lives>=9)?' disabled':'')+'><b>'+CTL.glyph('k:Digit'+(k+1)+'|')+nm+' · <u>'+(sold?'sold':c+'c')+'</u></b><em>'+tx+'</em></button>'}).join(''):'';
  $('cardShop').querySelectorAll('button').forEach(b=>b.onclick=()=>cxDo('buy',+b.dataset.k));
  const hint=d.querySelector('.hint');if(hint&&!hint.dataset.cx){hint.dataset.cx=1;hint.insertAdjacentHTML('beforeend','<span>·</span><span>3 cards of one type = set bonus</span>')}}
 const cxShow0=showDraft;
@@ -217,14 +217,8 @@ const cxPick0=pick;
 pick=function(j){if(!$('draft').open||offers[j]==null)return;if(CXS==='shop'){if((cxView().shop||[])[j]!=null)cxDo('buy',j);return}if(CXB){CXB=false;cxDo('ban',j);return}CODEX.mark(offers[j],1);cxPick0(j)};
 addEventListener('keydown',e=>{
  if(!$('draft')?.open||e.repeat||CTL?.capturing)return;const k=e.key.toLowerCase();
- if(CXS==='shop'){if(k==='enter'||k===' ')cxNext();return}
+ if(CXS==='shop'){if(k==='n')cxNext();return}
  if(k==='4')pick(3);else if(k==='r')cxDo('rr');else if(k==='s')cxDo('skip');else if(k==='b'){if((room.P[0].m.ban||0)>0){CXB=!CXB;cxDecor()}}});
-// controller in the draft: A next (shop), X reroll, Y skip, Back banish
-setInterval(()=>{if(!$('draft')?.open)return;const gp=[...(navigator.getGamepads?.()||[])].find(Boolean);if(!gp)return;
- const pr=gp.buttons.map(b=>b.pressed),was=cxPad||[];cxPad=pr;const hit=i=>pr[i]&&!was[i];
- if(CXS==='shop'){if(hit(0))cxNext();return}
- if(hit(2))cxDo('rr');if(hit(3))cxDo('skip');if(hit(8)&&(room.P[0].m.ban||0)>0){CXB=!CXB;cxDecor()}},70);
-let cxPad=null;
 // ---------- online: guests send {cx:[lv,seq,act,arg]}; host replies through dr (shop/foil/bought ride along) + M ----------
 const cxHI0=hostInput;
 hostInput=function(s,st){cxHI0(s,st);const a=st?.cx;if(Array.isArray(a)&&a[0]===room.lv&&a[1]!==CXseen[s]){CXseen[s]=a[1];cardAct(s,String(a[2]),a[3])}};

@@ -69,3 +69,10 @@
 - `cfg.waveMax`: latest start of the next wave, counted from the last wave start (`r.wT`); bombs carry `bd` (damage) and `by` (thrower), `blast()` applies them
 - Ships: `SHIP.of(i)` = skin id or '#…' design of view seat i; guests send `shp`, the host shares them as `lob.sh`
 - p4: `wl` is the black hole's gravity well; `fl(x,z)` and the floor shader both include it. `world` tilts on Ocean, `project()` follows.
+
+## CONTROLS + NAVIGATION (controls.js, nav.js)
+- `CTL.binds()[action]` = live buttons of the device in use, `CTL.all(action)` = PC scheme + controller together, `CTL.label(code)` = text, `CTL.dev` = 'mouse' | 'kb' | 'pad' | 'touch' (used last), `CTL.scheme` = 'kbm' | 'mouse' | 'kb' | 'pad'.
+- Codes: `k:KeyE`, `m:0`, `w:u` / `w:d` (wheel), `c:0+2` (two mouse buttons together), `g:7`. New actions: `tac` (calls `useTac()`), `lookU`, `lookD`.
+- `CTL.glyph(what)` = HTML picture that follows the device by itself. what = an action id, `move`, `look`, `ok`, `back`, `dirs`, `tabs`, `scroll`, or a fixed pair `'k:KeyR|g:2'`. `CTL.glyph(action,true)` shows every bound button.
+- `NAV` moves the focus in the top-most `<dialog open>` or `[aria-modal=true]`, else the menu. Plain buttons, inputs and selects need nothing extra. Optional markup: `data-start`, `data-back`, `data-tabs` (row for LB / RB, active child `.on`), `data-pad="2"` (controller shortcut), `data-confirm` (button shown during a match: A / Enter presses it), `role="application"` (own cursor, gets arrows, `Paint`, `Wipe`, PageUp, PageDown).
+- `NAV.modal()` = a dialog has the controls. `netMenu` = the menu is open over a running online match.
