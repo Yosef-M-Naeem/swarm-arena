@@ -4,23 +4,23 @@ const FPV=(()=>{
  const YMAX=1.75,PUP=.85,PDN=-.42,REST=-.17; // REST = where you look when sitting still; the dashboard is built around it
  const F={REST,high:53,back:50,yaw:0,pitch:REST,u:0,vy:0,roll:0,fov:74,was:false,eye:[0,60,520],lx:null,ly:null,
   want:()=>VFX.opt.cam==='first',
-  // live = the picture is first person right now (knocked out, menu, photo mode and couch 2P use the arena camera)
-  on:()=>F.want()&&playing&&!!view&&couchSeat==null&&!VFX.photoOn&&room.P[0].lives>0&&!room.P[0].disabled,
+  // live = the picture is first person right now (knocked out, watching online, menu, photo mode and couch 2P use the arena camera)
+  on:()=>F.want()&&playing&&!!view&&couchSeat==null&&!Net.spec&&!VFX.photoOn&&room.P[0].lives>0&&!room.P[0].disabled,
   // short key reminder at the start and whenever the view is switched on
   tip(){if(!F.on())return;const L=a=>(CTL.binds()[a]||[]).filter(Boolean).map(CTL.label)[0],v=L('camMode'),l=L('left'),r=L('right');
    note=(isTouch()?'DRAG TO LOOK':CTL.scheme==='pad'?'RIGHT STICK LOOKS':CTL.pointer()?'MOUSE LOOKS'+(F.mouseSteers()?' AND STEERS':''):L('aimL')+' '+L('aimR')+' LOOK')+(l&&r&&!isTouch()&&CTL.scheme!=='pad'?' · '+l+' '+r+' MOVE':'')+(v&&!isTouch()?' · '+v+' CHANGES VIEW':'');until=clock+6},
   reset(){F.yaw=0;F.pitch=REST;F.seat=0;F.u=room.P[0].u;F.roll=0;F.lx=null},
   turn(dx,dy){F.yaw=Math.max(-YMAX,Math.min(YMAX,F.yaw+dx));F.pitch=Math.max(PDN,Math.min(PUP,F.pitch-dy))},
   mouseSteers:()=>CTL.scheme==='mouse',
-  // mouse / touch: movement turns your head. In the "Mouse only" scheme the ship also slides the same way while the magnet is off.
+  // mouse / touch: movement turns your head. In the "Mouse only" scheme (and with touch movement set to Follow, which has no thumb stick) the ship also slides the same way while the magnet is off.
   pointer(e){let mx,my;
-   if(LOCK.on()){mx=e.movementX||0;my=e.movementY||0;if(Math.abs(mx)>250||Math.abs(my)>250)return}
+   if(LOCK.on()){mx=e.movementX||0;my=e.movementY||0;F.lx=null;if(!(performance.now()>LOCK.live)||Math.abs(mx)>250||Math.abs(my)>250)return}
    else{if(e.pointerType==='mouse'&&e.target!==cv&&e.target.closest?.('dialog,button,input,select')){F.lx=null;return}
-    if(e.pointerType==='touch'&&e.type!=='pointermove'){F.lx=e.clientX;F.ly=e.clientY;return}
+    if(e.pointerType==='touch'){if(e.type!=='pointermove'){F.pid=e.pointerId;F.lx=e.clientX;F.ly=e.clientY;return}if(e.pointerId!==F.pid)return} // the newest finger looks; two fingers must not pull the view between them
     mx=F.lx==null?0:e.clientX-F.lx;my=F.lx==null?0:e.clientY-F.ly;F.lx=e.clientX;F.ly=e.clientY}
    if(e.pointerType==='mouse'&&!CTL.pointer())return;
    const k=(e.pointerType==='touch'?.0055:.0021)*INP.sens*(cfg.fpSens||1);F.turn(mx*k,my*k);
-   if(e.pointerType==='mouse'&&F.mouseSteers()&&!holding())target=Math.max(-1,Math.min(1,target+mx*k*1.5))},
+   if((e.pointerType==='touch'?INP.touch!=='stick':F.mouseSteers())&&!holding())target=Math.max(-1,Math.min(1,target+mx*k*1.5))},
   // sticks and aim keys turn the view too; called once per frame from input()
   look(dt,gp,keysX){const dz=Math.max(.16,INP.dz),cv=v=>Math.abs(v)<dz?0:Math.sign(v)*((Math.abs(v)-dz)/(1-dz))**1.6,s=cfg.fpSens||1;
    const x=cv(gp?.axes[2]||0)*2.9+keysX*1.7,y=cv(gp?.axes[3]||0)*1.7;if(x||y)F.turn(x*dt*s,y*dt*s)},
@@ -28,8 +28,10 @@ const FPV=(()=>{
   aim(p){const c=room.c,ya=Math.max(-1.45,Math.min(1.45,F.yaw)),dx=Math.sin(ya),dy=-Math.cos(ya),g=c.G-2;
    const x0=Math.max(-g,Math.min(g,p.u+dx*F.back/-dy)),[tx,ty]=Engine.rayHit(c,x0,c.PY-1,dx,dy);
    p.aim=Math.max(-1,Math.min(1,Math.atan2(tx-p.u,-(ty-c.PY))/1.48))},
+  // the sandstorm hides balls from everyone unless they are close (same distance as the arena view): hints must not give them away
+  veiled:b=>MEV.hidden(room,b.x,b.y)&&Math.hypot(b.x-room.P[0].u,b.y-room.c.PY)>=300,
   // nearest ball that will cross your line: {u, t, x, y, col}
-  threat(){const c=room.c;let best=null;for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY)continue;const t=(c.PY-b.y)/b.vy;if(t>1.5||best&&t>=best.t)continue;const u=b.x+b.vx*t;if(Math.abs(u)<c.G+10)best={u,t,b}}return best},
+  threat(){const c=room.c;let best=null;for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY||F.veiled(b))continue;const t=(c.PY-b.y)/b.vy;if(t>1.5||best&&t>=best.t)continue;const u=b.x+b.vx*t;if(Math.abs(u)<c.G+10)best={u,t,b}}return best},
   // 2D layer on top of the 3D picture: crosshair, landing marker, arrows to balls you cannot see
   hud(){const c=room.c,p=room.P[0],X=W/2,Y=H/2,s=W<520?1:1.25,hold=p.mag&&!p.pulse;
    g.save();g.lineWidth=1;

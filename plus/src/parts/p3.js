@@ -4,8 +4,9 @@ const INP=(()=>{const d={lock:true,smooth:.25,sens:1,assist:1,toggle:false,rumbl
  let s={};try{s=JSON.parse(localStorage.swarmPlusInput||'{}')}catch{}return Object.assign(d,s)})();
 const saveINP=()=>{try{localStorage.swarmPlusInput=JSON.stringify(INP)}catch{}};
 function clearInput(){keys={};ptrT=null;magA=null;target=room.P[0].u/Math.max(1,room.c.G-width(room.P[0]));sm.x=target;sm.v=0;magLatch=false;stick.on=false;stick.x=0;stick.y=0}
-const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;if(paused)LOCK.release();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
+const pauseIcon=$('pause').innerHTML;function pause(){if(playing&&!Net.role){paused=!paused;if(paused)LOCK.release();else if(FPV.on())LOCK.want();$('exitRun').hidden=!paused;clearInput();$('pause').innerHTML=paused?'<svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></svg>':pauseIcon}}
 $('pause').onclick=pause;$('tune').onclick=()=>{clearInput();panel.showModal()};
+for(const d of [panel,$('draft')])d.addEventListener('close',()=>{if(FPV.on())LOCK.want()}); // first person needs the mouse captured again
 $('cam').onclick=()=>change('angle',[54,72,90,35].find(v=>v>cfg.angle)||35);
 $('audio').onclick=()=>{muted=!muted;updateMute();$('waves').style.display=muted?'none':''};
 $('exitRun').onclick=()=>{if(!paused&&!Net.role)return;paused=false;if(Net.role==='host')netEnd();if(Net.role==='client')netLeave();room.seats=room.seats.map(()=>null);mode(false);selectCount(count);renderLobby();$('go').firstElementChild.textContent='PLAY SWARM'};
@@ -49,7 +50,8 @@ var LOCK={lost:0,byEsc:false,
  on:()=>document.pointerLockElement===cv,
  want(){if(playing&&!paused&&this.ok()&&!this.on()&&!panel.open&&!$('draft').open){try{const r=cv.requestPointerLock({unadjustedMovement:true});r?.catch?.(()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}})}catch{}}},
  release(){if(this.on())try{document.exitPointerLock()}catch{}}};
-document.addEventListener('pointerlockchange',()=>{if(LOCK.on()){LOCK.byEsc=false;VC.x=lastPtr?.x??W/2;VC.y=lastPtr?.y??H/2;return}
+document.addEventListener('pointerlockchange',()=>{LOCK.live=LOCK.on()?performance.now()+60:Infinity; // around this moment the browser may report its own jump to the centre as movement: first person ignores it
+ if(LOCK.on()){LOCK.byEsc=false;VC.x=lastPtr?.x??W/2;VC.y=lastPtr?.y??H/2;return}
  LOCK.lost=performance.now();clearInput();
  if(playing&&!paused&&!panel.open&&!$('draft').open){if(!Net.role)pause();else{note='CLICK TO RECAPTURE MOUSE';until=clock+2}LOCK.byEsc=true}});
 document.addEventListener("pointerlockerror",()=>{LOCK.failed=performance.now()});
@@ -92,6 +94,7 @@ const holding=()=>INP.toggle?magLatch:!!(keys.mag||CTL.act('mag'));
 // One cursor for both modes. VC = the real pointer, or (mouse locked) a hidden one moved by the same amount. The paddle sits under it.
 var VC={x:0,y:0},magA=null;
 function ptrMove(e){
+ if(paused||!FPV.on())FPV.lx=null; // the pointer moved while you were not looking around: start fresh, no jump
  if(FPV.on()){if(!paused){FPV.pointer(e);VC.x=lastPtr?.x??W/2;lastPtr??={x:W/2,y:H/2}}return}
  if(LOCK.on()){if(!playing||paused||!CTL.pointer())return;
   const mx=e.movementX||0;if(Math.abs(mx)>250)return; // drop warp spikes some browsers emit on lock/re-centre
@@ -175,7 +178,7 @@ function input(dt){
  const lim=Math.max(1,room.c.G-width(p));
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
  if(!move&&ptrT!=null&&!stick.on)target=ptrT; // where the mouse is, the paddle goes: also while the magnet is held
- else if(p.mag&&!p.pulse&&!move)target=p.u/lim; // no drift after letting go while slowed
+ else if(p.mag&&!p.pulse&&!move)target=p.u/(fp?padLim(p):lim); // no drift after letting go while slowed
  p.tu=(stick.on||move||!CTL.pointer()||fp&&!FPV.mouseSteers())?(sm.x=target,sm.v=0,target):smoothTarget(dt);
  const alt=!!(keys.pulse||P1('fire')),ptr=CTL.pointer();
  // Mouse aim: slide the mouse sideways from where you grabbed; the shot leans the same way (wheel fine-tunes)

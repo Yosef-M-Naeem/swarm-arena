@@ -150,7 +150,7 @@ const COCKPIT=(()=>{
     x.strokeStyle=on?C[s]:'#333a4a';x.globalAlpha=on?.55:.8;x.lineWidth=U*.8;x.beginPath();x.moveTo(px(a0)*U,py(0,b0)*U);x.lineTo(px(a1)*U,py(0,b1)*U);x.stroke();x.globalAlpha=1;
     if(on){const hw=width(P)*1.05,y1=c.PY-14,q0=P.u-hw,q1=P.u+hw;x.strokeStyle=C[s];x.lineWidth=U*(s?2:2.4);x.beginPath();x.moveTo(px(q0*cc-y1*sn)*U,py(0,q0*sn+y1*cc)*U);x.lineTo(px(q1*cc-y1*sn)*U,py(0,q1*sn+y1*cc)*U);x.stroke()}}
    const th=FPV.threat()?.b;
-   for(const b of room.balls){if(MEV.hidden(room,b.x,b.y))continue;const z=b===th?3.4:b.z>60?1.4:2.4,a=px(b.x),q=py(0,b.y);R(a-z/2-.5,q-z/2-.5,z+1,z+1,'#05070c');R(a-z/2,q-z/2,z,z,b.bomb?UI.warn:C[b.last]||INK)}
+   for(const b of room.balls){if(MEV.hidden(room,b.x,b.y)||b.t==='gh'&&!Engine.ghostVis(room,b))continue;const z=b===th?3.4:b.z>60?1.4:2.4,a=px(b.x),q=py(0,b.y);R(a-z/2-.5,q-z/2-.5,z+1,z+1,'#05070c');R(a-z/2,q-z/2,z,z,b.bomb?UI.warn:C[b.last]||INK)}
    x.restore();ptex.needsUpdate=true}
 
   // ---------- per frame ----------

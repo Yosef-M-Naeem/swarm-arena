@@ -461,7 +461,8 @@ function retroView(){
  // rings (ball type, and the planet skin's own): rounded hoops, so they still read edge-on from paddle height
  const hoop=(r,t,flat)=>{const g=new THREE.TorusGeometry(r,t,8,48);g.scale(1,1,flat);return g};
  const ringGeo=BSK==='ringed'?hoop(BR*1.52,BR*.22,.2):null,bandGeo=hoop(BR*1.46,BR*.19,.5);
- const hoopMat=()=>{const m=new THREE.ShaderMaterial(Object.assign({uniforms:Object.assign({uC:{value:col(0xffffff)}},ballL),
+ const hoopMat=()=>{if(!renderer.capabilities.isWebGL2)return new THREE.MeshBasicMaterial(); // this shader needs WebGL2
+  const m=new THREE.ShaderMaterial(Object.assign({uniforms:Object.assign({uC:{value:col(0xffffff)}},ballL),
   vertexShader:'varying vec3 vN,vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(transpose(inverse(mat3(modelMatrix)))*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:`uniform vec3 uC,uL;varying vec3 vN,vW;void main(){vec3 n=normalize(vN);float v=dot(n,normalize(cameraPosition-vW)),e=v/clamp(fwidth(v),1e-4,.3);if(e<-.45)discard;
    gl_FragColor=vec4(uC*(.72+.34*smoothstep(-.4,1.,dot(n,uL)))*mix(.6,1.,smoothstep(0.,1.6,e)),clamp(e+.5,0.,1.));}`},SOFT));m.color=m.uniforms.uC.value;return m};
@@ -476,7 +477,7 @@ function retroView(){
  const IDLE=col(0xe9e3d3);
  function mkBall(){
   const mat=ballMat(0xe9e3d3),grp=new THREE.Group(),mesh=new THREE.Mesh(ballGeo,mat);mesh.castShadow=FACET;grp.add(mesh);
-  if(ringGeo){const rg=new THREE.Mesh(ringGeo,hoopMat());rg.material.color=rg.material.uniforms.uC.value=mat.color;rg.rotation.x=-Math.PI/2+.45;rg.renderOrder=1;grp.add(rg);grp.hoop=rg}
+  if(ringGeo){const rg=new THREE.Mesh(ringGeo,hoopMat());rg.material.color=mat.color;if(rg.material.uniforms)rg.material.uniforms.uC.value=mat.color;rg.rotation.x=-Math.PI/2+.45;rg.renderOrder=1;grp.add(rg);grp.hoop=rg}
   const blob=new THREE.Mesh(blobGeo,blobMat());blob.renderOrder=-1;
   const band=new THREE.Mesh(bandGeo,hoopMat());band.rotation.x=-Math.PI/2;band.visible=false;band.renderOrder=1;grp.add(band);
   world.add(grp,blob);const v={band,mesh,grp,mat,blob,sq:0,roll:new THREE.Quaternion(),id:null,x:0,z:0};bvs.push(v);return v}

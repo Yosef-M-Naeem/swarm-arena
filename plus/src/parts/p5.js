@@ -14,7 +14,7 @@ function paintField(){
  }
  g.globalAlpha=1;
  for(let q of room.balls)if(q.bolt>0){
-  let [x,y]=fieldPoint(q.x,q.y),[a,b]=fieldPoint(...(q.trail?.slice(-3)[0]?.slice(0,2)||[q.x,q.y]));
+  let [x,y]=fieldPoint(q.x,q.y),[a,b]=fieldPoint(...(q.trail?.slice(-3)[0]?.slice(0,2)||[q.x,q.y]));if(Math.min(x,a)<-9e3)continue; // one end hidden (first person): no streak to the screen corner
   g.globalAlpha=Math.min(1,q.bolt*7)*.8;line(a,b,x,y,'#f0b44c',2)
  }
  g.globalAlpha=1;

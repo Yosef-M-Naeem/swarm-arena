@@ -188,7 +188,7 @@ function auCockpit(awake){
   if(e.d<420){ // air: louder when fast, close and coming at you; your own shots leaving stay faint
    const vc=-(b.vx*(b.x-FPV.eye[0])+b.vy*(b.y-FPV.eye[2]))/e.d,q=auClamp((sp/base-.5)/1.6,0,1),px=(1-e.d/420)**2,w=auClamp((vc/sp+.3)/.9,0,1);
    cand.push({b,e,vc,q,px,l:(.35+.65*q)*px*(.35+.65*w*w*(3-2*w))*(b.last===0&&vc<0?.25:1)})}
-  if(b.vy>30&&b.y<c.PY){const tt=(c.PY-b.y)/b.vy,u=b.x+b.vx*tt,m=L.cue.id===b.id?-3:6;
+  if(b.vy>30&&b.y<c.PY&&!FPV.veiled(b)){const tt=(c.PY-b.y)/b.vy,u=b.x+b.vx*tt,m=L.cue.id===b.id?-3:6;
    if(tt<.85&&Math.abs(u)<c.G+10&&Math.abs(u-p.u)>wide+m&&(L.cue.id===b.id||tt>.12)&&(!miss||tt<miss.tt))miss={b,u,tt}}
  }
  // --- air voices: a voice keeps its ball; it only moves to another one after fading out
