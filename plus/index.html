@@ -2723,7 +2723,7 @@ const FPV=(()=>{
    g.save();g.lineWidth=1;
    const dot=(x,y,w,h,col)=>{g.fillStyle='#05060baa';g.fillRect(Math.round(x-w/2)-1,Math.round(y-h/2)-1,w+2,h+2);g.fillStyle=col;g.fillRect(Math.round(x-w/2),Math.round(y-h/2),w,h)};
    const col=hold?C[0]:UI.ink,r=hold?7+7*(1-Math.min(1,p.ch/charge(p))):9;
-   dot(X,Y,2,2,col);dot(X-r-3,Y,6,2,col);dot(X+r+3,Y,6,2,col);dot(X,Y+r+3,2,6,col);if(hold)dot(X,Y-r-3,2,6,col);
+   dot(X,Y,3,3,col);dot(X-r-4,Y,8,2,col);dot(X+r+4,Y,8,2,col);dot(X,Y+r+4,2,8,col);if(hold)dot(X,Y-r-4,2,8,col);
    // Where the next two balls will land. Covered: a green mark on the front edge of your ship, at the very spot. Not covered: the little scale
    // above the hood = the goal mouth, brackets = your ship, red arrow = the ball. Bring the arrow into the brackets; a double arrow means boost.
    const th=F.threats(),wd=width(p);
@@ -2736,7 +2736,7 @@ const FPV=(()=>{
     for(const q of list)if(q.safe){const [a,b]=view.project(q.u,c.PY-8,view.height(q.u,c.PY-8)+21);if(a>10&&a<W-10&&b>0&&b<H){g.globalAlpha=q.i?.4:.55+.45*k;tri(a,b-4,0,1,q.i?4:6,'#8fd6a8')}}
     g.globalAlpha=1}
    const T=F.teach;if(T){if(room.ph==='play'&&!paused){T.moved+=Math.abs(p.u-T.u)>.2?1:0;if(Math.abs(p.u-T.u)>90&&T.t>clock+1.5){F.learned=true;T.t=clock+1.5}}
-    if(clock>T.t)F.teach=null;else{g.globalAlpha=Math.min(1,(T.t-clock)*2);const y=Math.round(H*(W>H?.3:.335)),z=W<520?1.5:2;if(T.a)ptext(T.a,X,y,z,UI.ink);const w=capW(T.b,W<520?9:11)+18;g.fillStyle='#07080ecc';g.fillRect(Math.round(X-w/2),y+14,Math.round(w),20);hcap(T.b,X,y+24,UI.acc,'center',W<520?9:11);g.globalAlpha=1}}
+    if(clock>T.t)F.teach=null;else{g.globalAlpha=Math.min(1,(T.t-clock)*2);const y=Math.round(H*(W>H?.285:.355)),z=W<520?1.5:2;if(T.a)ptext(T.a,X,y,z,UI.ink);const w=capW(T.b,W<520?9:11)+18;g.fillStyle='#07080ecc';g.fillRect(Math.round(X-w/2),y+14,Math.round(w),20);hcap(T.b,X,y+24,UI.acc,'center',W<520?9:11);g.globalAlpha=1}}
    for(const b of room.balls){if(b.z>60||b.cap===0||b.vy<60)continue;const rel=Math.atan2(b.x-F.eye[0],-(b.y-F.eye[2]))-F.yaw,h=F.hf*.5*.94;if(Math.abs(rel)<h||Math.hypot(b.x-p.u,b.y-c.PY)>330)continue;
     const d=Math.sign(rel),x=d>0?W-20:20,y=Y+Math.min(H*.2,Math.max(-H*.2,(b.y-c.PY+165)*.6));g.fillStyle=C[b.last]||UI.ink;g.globalAlpha=.85;for(let j=0;j<5;j++)g.fillRect(Math.round(x+d*(j*3-6)),Math.round(y-(4-j)*3-1),3,(4-j)*6+3)}
    g.restore()},
@@ -6110,7 +6110,7 @@ function frame(now){
    pixelRing(px,py,t*(e.big?150:46)*scale*1.6,e.col,e.big?4:3);
    g.globalAlpha=1}
   if(banner){const t=clock-banner.t;if(t>2)banner=null;else{
-   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.21:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
+   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.19:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
    g.globalAlpha=a;const tw=ptext(banner.title,W/2,y,s,UI.ink),k=Math.min(1,t*3),lw=Math.min(W*.18,140)*k;
    g.fillStyle=clear?UI.acc:UI.ink+'88';g.fillRect(Math.round(W/2-tw/2-18-lw),Math.round(y),Math.round(lw),2);g.fillRect(Math.round(W/2+tw/2+18),Math.round(y),Math.round(lw),2);
    const sub=clear?(room.P[0].lives>0?'CHOOSE AN UPGRADE':''):room.total+' BALLS FROM THE BOWL';

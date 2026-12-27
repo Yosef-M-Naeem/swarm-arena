@@ -113,7 +113,7 @@ function frame(now){
    pixelRing(px,py,t*(e.big?150:46)*scale*1.6,e.col,e.big?4:3);
    g.globalAlpha=1}
   if(banner){const t=clock-banner.t;if(t>2)banner=null;else{
-   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.21:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
+   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.19:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
    g.globalAlpha=a;const tw=ptext(banner.title,W/2,y,s,UI.ink),k=Math.min(1,t*3),lw=Math.min(W*.18,140)*k;
    g.fillStyle=clear?UI.acc:UI.ink+'88';g.fillRect(Math.round(W/2-tw/2-18-lw),Math.round(y),Math.round(lw),2);g.fillRect(Math.round(W/2+tw/2+18),Math.round(y),Math.round(lw),2);
    const sub=clear?(room.P[0].lives>0?'CHOOSE AN UPGRADE':''):room.total+' BALLS FROM THE BOWL';
