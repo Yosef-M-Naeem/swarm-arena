@@ -3330,7 +3330,7 @@ const PALETTES={
   sun:0xffd4a8,sunI:1.0,hemiS:0xe0b4a4,hemiG:0x301410,hemiI:.72,stars:0,sunS:.006,name:'Volcano',sky:'#f0a050'},
  Reef:{kind:5,a:0xf08a6a,bg:0x0e3a4a,top:0x3f8fc8,hor:0xcfeaf0,bot:0x0e4a5a,floor:0x6a6250,f2:0x3a8a8a,haze:0x2a7a8a,hull:0x7c7c74,trim:0xf4efe0,rock:0x8a7a60,
   sun:0xfff4dc,sunI:1.06,hemiS:0xd8f0f4,hemiG:0x1a3a40,hemiI:.7,stars:0,sunS:.01,name:'Ocean Reef',sky:'#5ec8d8'},
- City:{kind:6,a:0xf0b45c,bg:0x1c1a2a,top:0x2a3058,hor:0xd89a78,bot:0x14141e,floor:0x3a3a40,f2:0x8a7a50,haze:0x3a3048,hull:0x5a5a66,trim:0xe8e0d0,rock:0x4a4a52,
+ City:{kind:6,a:0xf0b45c,bg:0x1c1a2a,top:0x2a3058,hor:0xe0986c,bot:0x14141e,floor:0x46454c,f2:0x9a8656,haze:0x3a3048,hull:0x5a5a66,trim:0xe8e0d0,rock:0x4a4a52,
   sun:0xffc890,sunI:1.0,hemiS:0xd0b8c8,hemiG:0x1a1a24,hemiI:.7,stars:.25,sunS:.01,name:'Dusk City',sky:'#d89a78'},
  Moon:{kind:7,a:0x9fd0f0,bg:0x040508,top:0x030408,hor:0x0c0e16,bot:0x040508,floor:0x505158,f2:0x5a5c62,haze:0x202228,hull:0x6a6c74,trim:0xeceae4,rock:0x8a8a8c,
   sun:0xfffaf0,sunI:1.2,hemiS:0xc0c4d0,hemiG:0x141418,hemiI:.6,stars:1,sunS:0,name:'Moon Base',sky:'#c8ccd8'}};
@@ -3359,7 +3359,7 @@ const VFX=(()=>{
  const reduced=()=>opt.motion==='on'||(opt.motion==='auto'&&!!mq?.matches);
  const phone=()=>!!window.matchMedia?.('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820;
  // auto: start high (phones medium) and step down for this session if the machine cannot keep up
- let autoQ=sessionStorage.swarmAutoQ||'',slowN=0,slowT=0;
+ let autoQ='',slowN=0,slowT=0;try{autoQ=sessionStorage.swarmAutoQ||''}catch{}
  const quality=()=>opt.quality==='auto'?(autoQ||(phone()?'med':'high')):opt.quality;
  const pace=(dt,safe)=>{if(opt.quality!=='auto'||dt<=0||dt>.09||document.hidden)return;slowN++;slowT+=dt;if(slowT<4)return;const ms=slowT/slowN*1000,q=quality();
   if(ms<23||q==='low'){slowN=slowT=0;return}if(!safe)return;slowN=slowT=0;autoQ=q==='high'?'med':'low';try{sessionStorage.swarmAutoQ=autoQ}catch{}setTimeout(()=>{sceneKey='';ensureView()},0)};
@@ -4177,7 +4177,7 @@ function retroView(){
   if(rainy&&(KIND===0||KIND===6)&&wxI>.7&&!VFX.reduced()&&T>boltNext){boltNext=T+R1(7,14);bolt=1}
  }
  // ---------- day / night: a slow 4-minute loop for the biomes with an atmosphere ----------
- const DAYAMP=[1,0,1,1,.6,1,1,0][KIND],skyTop=col(PAL.top),skyHor=col(PAL.hor),skyBot=col(PAL.bot),nightT=col(0x05070f),nightH=col(KIND===6?0x3a2c48:0x161c2e),overC=col(0x6a7078),boltC=col(0xdce0f0);
+ const DAYAMP=[1,0,1,1,.6,1,1,0][KIND],skyTop=col(PAL.top),skyHor=col(PAL.hor),skyBot=col(PAL.bot),nightT=col(0x05070f),nightH=col(KIND===6?0x55384a:0x161c2e),overC=col(0x6a7078),boltC=col(0xdce0f0);
  let dayV=1,dusk=0,nightK=0;const duskC=col(0xff9c60),moonC=col(0x9cb8f0);
  function dayNight(dt){
   let dn=1;if(DAYAMP&&VFX.opt.cycle)dn=.5+.5*Math.cos(T/240*tau+(KIND===6?1.9:0));else if(KIND===6)dn=.35;
@@ -4212,7 +4212,7 @@ function retroView(){
    if(o.grow){o.vx*=1-dt;o.vz*=1-dt}const k=o.t/o.life;s=o.s*(1+k*o.grow)*(k>.7?(1-k)/.3:1)}
   dm.position.set(o.x,o.y,o.z);dm.rotation.set(o.rx+o.t*4,o.ry+o.t*3,0);dm.scale.setScalar(Math.max(.001,s));dm.updateMatrix();dbM.setMatrixAt(i,dm.matrix)}dbM.instanceMatrix.needsUpdate=true}
  // ---------- scorch decals left by bombs ----------
- const scorch=[0,1,2,3,4,5].map(()=>{const m=new THREE.Mesh(new THREE.CircleGeometry(1,12),new THREE.MeshBasicMaterial({color:0x0a0806,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.visible=false;world.add(m);return {m,t:99}});let scI=0;
+ const scorch=[0,1,2,3,4,5].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3),new THREE.ShaderMaterial({uniforms:{uO:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv*2.3-1.15;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float uO;varying vec2 v;void main(){float a=atan(v.y,v.x),r=length(v)+.07*sin(a*5.)+.04*sin(a*11.+2.);gl_FragColor=vec4(.04,.03,.024,uO*(1.-smoothstep(.35,1.02,r)));}',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.visible=false;world.add(m);return {m,t:99}});let scI=0;
  const scorchAt=(x,y,r)=>{const o=scorch[scI++%6];o.t=0;o.m.position.set(x,fl(x,y)+.8,y);o.m.scale.setScalar(r)};
  // ---------- victory podium: the last ship standing rises on a voxel pillar in the middle ----------
  const pod=new THREE.Group();pod.visible=false;world.add(pod);
@@ -4641,7 +4641,7 @@ function retroView(){
   // biome backdrop + juice systems
   for(const f of anim)f(T,dtv);updParts(dtv);mevVis(dtv,SP,SB);
   updDebris(photo?0:rp?rdt*rp.sp:dtv);updPodium(dtv);
-  for(const o of scorch){o.t+=dtv;o.m.visible=o.t<9;o.m.material.opacity=.42*Math.min(1,(9-o.t)/3)}
+  for(const o of scorch){o.t+=dtv;o.m.visible=o.t<9;o.m.material.uniforms.uO.value=.42*Math.min(1,(9-o.t)/3)}
   for(const [pts,,sp] of starSets)pts.rotation.y=T*sp;
 
   // camera: fixed fit + optional follow / cinematic sway / menu orbit / replay push-in / photo free camera
