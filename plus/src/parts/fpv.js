@@ -34,7 +34,7 @@ const FPV=(()=>{
    const x0=Math.max(-g,Math.min(g,p.u+dx*F.back/-dy)),[tx,ty]=Engine.rayHit(c,x0,c.PY-1,dx,dy);
    p.aim=Math.max(-1,Math.min(1,Math.atan2(tx-p.u,-(ty-c.PY))/1.48))},
   // the sandstorm hides balls from everyone unless they are close (same distance as the arena view): hints must not give them away
-  veiled:b=>MEV.hidden(room,b.x,b.y)&&Math.hypot(b.x-room.P[0].u,b.y-room.c.PY)>=300,
+  veiled:b=>LOADOUT.hid(b)||MEV.hidden(room,b.x,b.y)&&Math.hypot(b.x-room.P[0].u,b.y-room.c.PY)>=300,
   // balls that will cross your line, soonest first: {u, t, b}
   threats(){const c=room.c,o=[];for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY||F.veiled(b))continue;const t=(c.PY-b.y)/b.vy;if(t>1.5)continue;const u=b.x+b.vx*t;if(Math.abs(u)<c.G+10)o.push({u,t,b})}return o.sort((p,q)=>p.t-q.t)},
   threat:()=>F.threats()[0]||null,

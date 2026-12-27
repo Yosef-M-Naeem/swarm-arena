@@ -129,7 +129,7 @@ async function netOpen(asHost,forced){ // forced: lobby code chosen by host migr
  if(Net.code!==code){link.close();return}
  Net.link=link;
  if(asHost){netSet({h:1,nick:myNick()});netLobby();setStatus('Share the code. Friends pick ONLINE, type it and press JOIN.')}
- else{netSet({g:1,nick:myNick(),cp:colPick.mine,shp:SHIP.mine()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
+ else{netSet({g:1,nick:myNick(),cp:colPick.mine,shp:SHIP.mine(),ld:LOADOUT.net()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
  renderLobby()
 }
 function netPeers(list){
@@ -168,6 +168,7 @@ function hostPeers(list){
    if(playing)Net.refuse[g.id]='That match has already started. Ask the host to start a new one.';
    else{const free=seatOrder().find(i=>!takenSeats().includes(i));if(free==null)Net.refuse[g.id]='That lobby is full.';else{Net.assign[g.id]=s=free;sound(600,.15,900);setStatus(nick+' joined.')}}}
   if(s!=null&&!playing&&g.st.cp!=null&&colPick.want[s]!==+g.st.cp&&!colourTaken(+g.st.cp,s)){colPick.want[s]=+g.st.cp;changed=true}
+  if(s!=null)LOADOUT.guest(s,g.st.ld);
   if(s!=null&&playing&&room.seats[s])hostInput(s,g.st);
  }
  if(changed)netLobby();
@@ -176,7 +177,7 @@ function hostInput(s,st){
  const p=room.P[s],i=st.i;
  if(i&&typeof i==='object'){const L=Net.lastIn[s];
   const lim=padLim(p);p.tu=Math.max(-1,Math.min(1,(+i.u||0)/lim));p.pull=!!i.p;p.alt=!!i.a;p.aim=Math.max(-1,Math.min(1,+i.aim||0));p.fast=!!i.fa;
-  if(!L)Net.lastIn[s]={f:i.f,b:i.b,U:i.U|0,I:i.I?.[0]|0};else{if(i.f!==L.f){L.f=i.f;p.fire=true}if(i.b!==L.b){L.b=i.b;fireFor(s)}if((i.U|0)!==(L.U|0)){L.U=i.U|0;p.ultQ=true}if((i.I?.[0]|0)!==(L.I|0)){L.I=i.I?.[0]|0;if(L.I)Engine.useItem(room,s,String(i.I[1]))}}}
+  if(!L)Net.lastIn[s]={f:i.f,b:i.b,U:i.U|0,I:i.I?.[0]|0,T:i.T?.[0]|0};else{if((i.T?.[0]|0)!==(L.T|0)){L.T=i.T?.[0]|0;if(L.T)p.tacQ=p.tack==='dash'?{u:+i.T[1]||0}:{}}if(i.f!==L.f){L.f=i.f;p.fire=true}if(i.b!==L.b){L.b=i.b;fireFor(s)}if((i.U|0)!==(L.U|0)){L.U=i.U|0;p.ultQ=true}if((i.I?.[0]|0)!==(L.I|0)){L.I=i.I?.[0]|0;if(L.I)Engine.useItem(room,s,String(i.I[1]))}}}
  const pk=st.pk,o=Net.offers[s];
  if(Array.isArray(pk)&&o&&pk[0]===room.lv&&room.gate.has(s)&&o[pk[1]]!=null){
   grant(p,o[pk[1]]);delete Net.offers[s];room.gate.delete(s);if(!room.gate.size)room.timer=1.3;netDrafts();netMods()}
@@ -275,7 +276,7 @@ function guestBall(b,dt){const c=room.c,p=room.P[0];for(let left=dt;left>1e-4;le
 function guestPaddles(dt){for(let i=1;i<room.N;i++){const p=room.P[i];if(p.nu==null)continue;p.nu+=(p.vu||0)*dt*.6;p.u+=(p.nu-p.u)*(1-Math.exp(-dt*22))}}
 function netClientTick(dt){
  const p=room.P[0],c=room.c;clock+=dt;
- const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*dt*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=MEV.move(room,0,Math.max(-mx,Math.min(mx,tg-p.u)),dt);
+ const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*dt*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=LOADOUT.move(room,0,MEV.move(room,0,Math.max(-mx,Math.min(mx,tg-p.u)),dt),dt);
  if(p.lives>0){const u0=p.u;p.u=Math.max(-lim,Math.min(lim,p.u+mv));p.vu=(p.u-u0)/Math.max(dt,1e-3)}
  if(p.fire){Net.fireN++;p.fire=false}
  guestPaddles(dt);const k=1-Math.exp(-dt*13);
@@ -285,7 +286,7 @@ function netClientTick(dt){
   if(b.cap<0)guestBall(b,dt);
   if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);if(b.trail.length>MEV.trail(b))b.trail.shift()}
  Net.sendAcc+=dt;
- if(Net.sendAcc>=1/60){Net.sendAcc=0;netSet({i:{u:r1(p.u),p:p.pull?1:0,a:p.alt?1:0,aim:r3(p.aim),fa:p.fast?1:0,f:Net.fireN,b:Net.bombN,U:Net.ultN||0,I:Net.itemQ||0}})}
+ if(Net.sendAcc>=1/60){Net.sendAcc=0;netSet({i:{u:r1(p.u),p:p.pull?1:0,a:p.alt?1:0,aim:r3(p.aim),fa:p.fast?1:0,f:Net.fireN,b:Net.bombN,U:Net.ultN||0,I:Net.itemQ||0,T:Net.tacQ||0}})}
 }
 $('soloTab').onclick=()=>setOnline(false);$('onlineTab').onclick=()=>setOnline(true);
 $('hostBtn').onclick=()=>netOpen(true);$('joinBtn').onclick=()=>netOpen(false);$('netLeave').onclick=()=>{netLeave();setStatus('Left the lobby.')};

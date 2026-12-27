@@ -863,6 +863,7 @@ function retroView(){
  // visual-only part (also re-fired while a replay plays back)
  function fxVis(e){
   const [k,x,y,s]=e,fh=(a,b)=>fl(a,b);
+  lo.fx(e); // tacticals and new ultimates (loadout.js); ignores the rest
   if(k==='g'){ripple(x,y,PCs[s]||'#ffffff',380);debris(x,fh(x,y)+6,y,12+4*(e[4]||1),[PCs[s]||0xffffff,0xf4f0e6,PCs[s]||0xffffff],170,220,4.5,1.2)}
   else if(k==='h'){debris(x,fh(x,y)+10,y,5,[PCs[s]||0xffffff,0xffffff],130,90,2.5,.45,.6)}
   else if(k==='wall'){debris(x,fh(x,y)+12,y,5,WALLC,110,130,3,.75)}
@@ -1154,10 +1155,11 @@ function retroView(){
    v.mat.color.copy(cc);v.mat.emissive.copy(cc).multiplyScalar(em);
    const air=clamp((v.grp.position.y-h-br)/30,0,1),bs=br*(1+.25*air)*(1-.45*clamp(z/220,0,1)),bu=v.blob.material.uniforms; // the shadow lies on the slope of the bowl and hides with a hidden ghost
    v.blob.visible=v.grp.visible;v.blob.position.set(b.x,h+1,b.y);v.blob.scale.setScalar(bs);v.blob.quaternion.setFromUnitVectors(Zax,rollA.set(fl(b.x-4,b.y)-fl(b.x+4,b.y),8,fl(b.x,b.y-4)-fl(b.x,b.y+4)).normalize());
-   bu.uP.value.set(b.x,b.y,bs);bu.uZ.value=air;bu.uS.value=Math.min(1,sun.intensity)}
+   bu.uP.value.set(b.x,b.y,bs);bu.uZ.value=air;bu.uS.value=Math.min(1,sun.intensity);
+   if(LOADOUT.hid(b))v.grp.visible=v.blob.visible=false} // in a rival's smoke
 
   // biome backdrop + juice systems
-  for(const f of anim)f(T,dtv);updParts(dtv);mevVis(dtv,SP,SB);
+  for(const f of anim)f(T,dtv);updParts(dtv);mevVis(dtv,SP,SB);lo.draw(dtv,!!rp);
   updDebris(photo?0:rp?rdt*rp.sp:dtv);updPodium(dtv);
   for(const o of scorch){o.t+=dtv;o.m.visible=o.t<9;o.m.material.opacity=.42*Math.min(1,(9-o.t)/3)}
   for(const [pts,,sp] of starSets)pts.rotation.y=T*sp;
@@ -1184,6 +1186,7 @@ function retroView(){
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
  const cock=COCKPIT.make({world,renderer,PC,PAL,fl,shipFn:(q=>q[0]==='#'?SHIP.fn(q):SHIPS[q]||shipF)(SHIP.of(0))});
+ const lo=LOADOUT.vis({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock});
  function dispose(){
   cock.dispose();
   const assets=new Set([ballGeo,blobGeo,rtS,rtS.depthTexture,finalM,quad.geometry,lampGeo,gateGeo,fieldGeo,...Object.values(boxCache)]);
@@ -1213,7 +1216,7 @@ function worldOverlay(){
    const P=pixSize,scale_=scale;if(view?.frozen?.())return;
    for(let b of room.balls){
     if(b.z||!b.trail||FPV.was&&b.cap===0)continue; // first person: no trail blocks over the balls you hold
-    if(MEV.hidden(room,b.x,b.y))continue;
+    if(MEV.hidden(room,b.x,b.y)||LOADOUT.hid(b))continue;
     let col=C[b.last]||'#d8d2c4',life=MEV.life(b),br=BALL_TYPES[b.t]?.r||10; // no squares on top of the ball itself
     for(let i=0;i<b.trail.length;i++){const [x,y,t]=b.trail[i];let k=1-(clock-t)/life;if(k<=0||Math.hypot(x-b.x,y-b.y)<br)continue;
      let [px,py]=view.project(x,y,view.height(x,y)+10);if(px<-99)continue;const scale=FPV.was?Math.min(2.4,FPV.px*.8):scale_;let s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}

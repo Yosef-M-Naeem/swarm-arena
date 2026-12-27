@@ -1,6 +1,6 @@
 // ===== Item buttons (bomb, freeze, wide, ultimate) + between-round card timer. ITEMS.tick(dt) runs every frame (p5). =====
 const ITEMS=(()=>{
- const INFO={ult:['ULTIMATE','ult','ult'],bomb:['BOMB','bomb','bomb'],freeze:['FREEZE','freeze','item'],wide:['WIDE','wide','item']};
+ const INFO={get ult(){const u=LOADOUT.ult(room.P[0].ultk);return [(u.short||u.name).toUpperCase(),u.icon,'ult']},bomb:['BOMB','bomb','bomb'],freeze:['FREEZE','freeze','item'],wide:['WIDE','wide','item']};
  const st=document.createElement('style');st.textContent=`
 #itemBar{position:fixed;left:calc(50% + 214px);bottom:14px;display:flex;gap:6px;z-index:5}
 #itemBar.mid{left:50%;transform:translateX(-50%);bottom:84px}#itemBar.touch{left:50%;transform:translateX(-50%);bottom:160px}

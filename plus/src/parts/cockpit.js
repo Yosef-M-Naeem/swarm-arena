@@ -130,13 +130,14 @@ const COCKPIT=(()=>{
    const inv=p.inv||[];if(wd)txt('ITEMS',5,y0+34,MUT);for(let i=0;i<3;i++){const a=(wd?44:5)+i*(wd?20:20),b=y0+30;R(a,b,14,14,DIM);R(a+.67,b+.67,12.67,12.67,BG);if(inv[i]&&ICONS[inv[i]]){const px=ICONS[inv[i]].px,ic=ICONS[inv[i]].col;for(let r=0;r<8;r++)for(let q=0;q<8;q++){const ch=px[r][q];if(ch!=='.')R(a+3+q,b+3+r,1,1,ch==='#'?ic:ch==='w'?'#f4f0e6':'#05060b')}}}
    // right: held balls, magnet, pulse, ultimate
    let held=0;for(const b of room.balls)if(b.cap===0)held++;
-   const full=held>=MAGMAX,cs=wd?9:5,cg=wd?3:2;txt('HELD',X2+5,y0+4,full?UI.acc:MUT);for(let i=0;i<MAGMAX;i++)R(L.w-5-(MAGMAX-i)*(cs+cg)+cg,y0+4+(7-Math.min(7,cs))/2,cs,Math.min(7,cs),i<held?(full?UI.acc:INK):DIM);
+   const full=held>=MAGMAX,cs=wd?9:5,cg=wd?3:2;txt('HELD',X2+5,y0+2,full?UI.acc:MUT);for(let i=0;i<MAGMAX;i++)R(L.w-5-(MAGMAX-i)*(cs+cg)+cg,y0+2+(7-Math.min(7,cs))/2,cs,Math.min(7,cs),i<held?(full?UI.acc:INK):DIM);
    const aim=p.mag&&!p.pulse,pul=p.mag&&p.pulse,u=Math.min(1,p.ult||0),lw=wd?42:23,bx=X2+5+lw,bw=S-10-lw;
-   const row=(i,t,f,col,tc2)=>{const b=y0+15+i*10;txt(t,X2+5,b,tc2);R(bx,b+1,bw,5,DIM);if(f>0)R(bx,b+1,bw*Math.min(1,f),5,col)};
+   const row=(i,t,f,col,tc2)=>{const b=y0+12+i*8.5;if(ICONS[t]){const px=ICONS[t].px;for(let r=0;r<8;r++)for(let q=0;q<8;q++)if(px[r][q]!=='.')R(X2+7+q,b-.5+r,1,1,px[r][q]==='#'?tc2:px[r][q]==='w'?INK:'#05060b')}else txt(t,X2+5,b,tc2);R(bx,b+1,bw,5,DIM);if(f>0)R(bx,b+1,bw*Math.min(1,f),5,col)};
    const cdf=(v,m)=>v>0?Math.max(0,1-v/m):1;
    if(aim){const f=p.ch/charge(p);row(0,wd?'CHARGE':'CHG',f,f>=1?UI.acc:INK,f>=1?UI.acc:INK)}else row(0,wd?'MAGNET':'MAG',cdf(p.cd||0,cfg.cool||1),p.cd>0?MUT:cl,p.cd>0?MUT:INK);
    if(pul){const f=p.ch/pulseCharge(p);row(1,wd?'PULSE':'PUL',f,UI.acc,UI.acc)}else row(1,wd?'PULSE':'PUL',cdf(p.pc||0,cfg.pulseCool||1),p.pc>0?MUT:cl,p.pc>0?MUT:INK);
-   row(2,wd?(u>=1?'READY!':'ULT'):'ULT',u,u>=1?UI.acc:'#b9a6ea',u>=1?UI.acc:MUT);
+   {const on=LOADOUT.left(p),t=LOADOUT.tac(p.tack),f=t?1-Math.min(1,(p.tc||0)/t.cd):0;row(2,wd?LOADOUT.name(p):LOADOUT.ult(p.ultk).icon,on||u,u>=1||on?UI.acc:'#b9a6ea',u>=1||on?UI.acc:MUT);
+    if(t)row(3,wd?t.name.toUpperCase():t.icon,f,f>=1?cl:MUT,f>=1?INK:MUT)}
    // radar: the arena from above, you at the bottom; the light wedge is where you look
    const r0=rr-1.5,k=(r0-3)/(c.A/Math.cos(Math.PI/N)+6),px=(X,Y)=>rx+X*k,py=(X,Y)=>ry+Y*k;
    const disc=(r,col)=>{x.fillStyle=col;for(let j=-Math.ceil(r);j<r;j++){const h=Math.sqrt(Math.max(0,r*r-(j+.5)*(j+.5)));x.fillRect(Math.round((rx-Math.round(h))*U),Math.round((ry+j)*U),Math.round(2*Math.round(h)*U),Math.round(U))}};
@@ -150,7 +151,8 @@ const COCKPIT=(()=>{
     x.strokeStyle=on?C[s]:'#333a4a';x.globalAlpha=on?.55:.8;x.lineWidth=U*.8;x.beginPath();x.moveTo(px(a0)*U,py(0,b0)*U);x.lineTo(px(a1)*U,py(0,b1)*U);x.stroke();x.globalAlpha=1;
     if(on){const hw=width(P)*1.05,y1=c.PY-14,q0=P.u-hw,q1=P.u+hw;x.strokeStyle=C[s];x.lineWidth=U*(s?2:2.4);x.beginPath();x.moveTo(px(q0*cc-y1*sn)*U,py(0,q0*sn+y1*cc)*U);x.lineTo(px(q1*cc-y1*sn)*U,py(0,q1*sn+y1*cc)*U);x.stroke()}}
    const th=FPV.threat()?.b;
-   for(const b of room.balls){if(MEV.hidden(room,b.x,b.y)||b.t==='gh'&&!Engine.ghostVis(room,b))continue;const z=b===th?3.4:b.z>60?1.4:2.4,a=px(b.x),q=py(0,b.y);R(a-z/2-.5,q-z/2-.5,z+1,z+1,'#05070c');R(a-z/2,q-z/2,z,z,b.bomb?UI.warn:C[b.last]||INK)}
+   LOADOUT.radar(px,py,k,R);
+   for(const b of room.balls){if(MEV.hidden(room,b.x,b.y)||LOADOUT.hid(b)||b.t==='gh'&&!Engine.ghostVis(room,b))continue;const z=b===th?3.4:b.z>60?1.4:2.4,a=px(b.x),q=py(0,b.y);R(a-z/2-.5,q-z/2-.5,z+1,z+1,'#05070c');R(a-z/2,q-z/2,z,z,b.bomb?UI.warn:C[b.last]||INK)}
    x.restore();ptex.needsUpdate=true}
 
   // ---------- per frame ----------

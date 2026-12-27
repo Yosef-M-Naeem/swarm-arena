@@ -69,3 +69,14 @@
 - `cfg.waveMax`: latest start of the next wave, counted from the last wave start (`r.wT`); bombs carry `bd` (damage) and `by` (thrower), `blast()` applies them
 - Ships: `SHIP.of(i)` = skin id or '#…' design of view seat i; guests send `shp`, the host shares them as `lob.sh`
 - p4: `wl` is the black hole's gravity well; `fl(x,z)` and the floor shader both include it. `world` tilts on Ocean, `project()` follows.
+## LOADOUT (loadout.js)
+- Every ship has `p.ultk` ('shield' | 'twin' | 'swarm') and `p.tack` ('smoke' 'freeze' 'wall' 'hook' 'dash' 'mine' 'curve', or null = none). `p.tc` = tactical cooldown left (s). `p.twn`/`p.twu` = twin seconds left / place, `p.swm` = swarm call seconds left, `p.dsh`/`p.dtx` dash, `p.pw` hot return window after a dash
+- `useTac()` fires your tactical (solo, host, guest). `LOADOUT.use(room,seat,{at:[x,y],u})` = engine side, `LOADOUT.why(room,seat)` null = ready, '' = recharging, else the reason
+- `LOADOUT.openPicker()`, `.get()` → {ult,tac}, `.set(ult,tac,ask)`, `.ULTS`, `.TACS` ({id,name,desc,bars [attack,defence,control],icon}), `.quiet=true` = do not ask before the match (tutorials)
+- `room.tb` things in the arena: {k 'shell'|'smoke'|'wall'|'mine'|'hook'|'curve', id, s owner, x, y, t left}; snapshot field `L`. `LOADOUT.hid(ball)` = in a rival's smoke for you: do not draw it, no hints
+- `tac` · [x,y,seat,index in TACS] · tactical used
+- `tbx` · [x,y,seat,index] · smoke, freeze or mine opened; index 7 = the mine slings its balls
+- `tfz` · [x,y,victim] · ship frozen
+- `twl` · [x,y,owner,bricks left] · wall hit
+- `ulx` · [x,y,seat,index in ULTS] · Twin or Swarm Call started (Shield still sends `ult`)
+- Net: guests share `ld:[ult,tac,asking]` (checked by the host, may change until the first wave), input `T:[n,dashTarget]`

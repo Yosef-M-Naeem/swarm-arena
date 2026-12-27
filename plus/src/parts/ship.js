@@ -31,7 +31,7 @@ const SHIP=(()=>{
 .shipRow .sp{flex:1}#shCnt{font:600 13px Space,monospace;letter-spacing:.08em;color:var(--ink)}#shCnt.full{color:#f08a7a}.shipEd small{color:var(--mute);line-height:1.5}`;document.head.appendChild(css);
  const btn=(k,t,on,x='')=>'<button type="button" data-s="'+k+'"'+(on==null?'':' class="'+(on?'on':'')+'" aria-pressed="'+!!on+'"')+x+'>'+t+'</button>';
  function html(){return '<div class="shipEd"><div class="shipTop"><canvas id="shView" width="420" height="190" role="img" aria-label="Preview of your ship"></canvas>'+
-  '<div class="shipRow" id="shTools"></div></div>'+
+  '<div class="shipRow" id="shTools"></div></div>'+LOADOUT.badge()+
   '<canvas id="shGrid" width="'+L*24+'" height="'+(D*24+18)+'" tabindex="0" role="application" aria-label="Ship grid, 23 long and 7 wide. Arrow keys move, space paints, Page up and Page down change the layer."></canvas>'+
   '<div class="shipRow" id="shMore"></div><small>Drag to paint, right-click to erase. The dim line is the full paddle width: it is always there, so the hit area stays the same for every design. Friends see your ship online.</small></div>'}
  function tools(){const c=PCOL();$('shTools').innerHTML=btn('p2','<i style="background:'+c+'"></i>Your colour',paint===2)+btn('p4','<i style="background:'+hue(4)+'"></i>Light colour',paint===4)+btn('p1','<i style="background:#ecebe6"></i>White',paint===1)+btn('p3','<i style="background:'+GREY+'"></i>Grey',paint===3)+btn('p0','Erase',paint===0)+'<span class="sp"></span><span id="shCnt" aria-live="polite"></span>';
