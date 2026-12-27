@@ -3303,7 +3303,8 @@ body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
   const H=d==='l'||d==='r';
   if(H&&f.type==='range')return slide(f,d==='r'?1:-1,n);
   if(H&&f.tagName==='SELECT'){const l=[...f.options].map((o,i)=>o.disabled?-1:i).filter(i=>i>=0),i=l.indexOf(f.selectedIndex)+(d==='r'?1:-1);if(l[i]!=null){f.selectedIndex=l[i];fire(f);tick()}return}
-  const S=scroller(f),M=main(),l=items().filter(e=>e!==f),same=l.filter(e=>scroller(e)===S),r=f.getBoundingClientRect(),step=()=>{const T=S||M;T.scrollTop+=(d==='d'?1:-1)*90};
+  const S=scroller(f),M=main(),l=items().filter(e=>e!==f),same=l.filter(e=>{const s=scroller(e);return s===S||s&&(!S||S.contains(s))&&inView(e,s)}), // a list inside this area counts too, as far as it shows
+   r=f.getBoundingClientRect(),step=()=>{const T=S||M;T.scrollTop+=(d==='d'?1:-1)*90};
   if(S&&!H&&!inView(f,S)){const v=same.filter(e=>inView(e,S));if(v.length)return focus(best(v,d==='d'?{...J(S),bottom:S.getBoundingClientRect().top}:{...J(S),top:S.getBoundingClientRect().bottom},d)||v[0]);if(canScroll(S,d))return step()} // scrolled away with the stick: go on from what you see
   let t=best(same,r,d);
   if(!H){ // long texts between two buttons are scrolled, not skipped
