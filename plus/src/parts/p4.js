@@ -39,7 +39,7 @@ const VFX=(()=>{
  const applyPal=()=>{const s=opt.palette==='cb'?CB:C0;for(let i=0;i<C.length;i++)C[i]=s[i%s.length]};applyPal();
  const REBUILD=['quality','palette','paddle','ball'];
  const yn=[[1,'On'],[0,'Off']];
- const FIELDS=[['quality','Quality',[['auto','Auto'],['low','Low'],['med','Medium'],['high','High']]],['cam','Camera mode · V',[['fixed','Fixed'],['first','First person'],['follow','Follow action'],['orbit','Cinematic']]],
+ const FIELDS=[['quality','Quality',[['auto','Auto'],['low','Low'],['med','Medium'],['high','High']]],['cam','Camera mode',[['fixed','Fixed'],['first','First person'],['follow','Follow action'],['orbit','Cinematic']]],
   ['paddle','Your ship',SKINS.paddle.map(s=>[s.id,s.name])],['ball','Ball skin',SKINS.ball.map(s=>[s.id,s.name])],['palette','Player colours',[['normal','Standard'],['cb','Colour-blind safe']]],
   ['motion','Reduced motion',[['auto','Follow system'],['on','On'],['off','Off']]],['shake','Screen shake',yn],['hitstop','Hit-stop on goals',yn],['cycle','Day / night cycle',yn],['weather','Weather',yn],['replay','Goal replays',yn]];
  let mounted=null,toastT=0;
@@ -49,7 +49,7 @@ const VFX=(()=>{
   .vfxRow select{font:600 12px Space,ui-monospace,monospace;letter-spacing:.06em;color:var(--ink,#ece7da);background:#0b0d15;border:1px solid var(--line2,#ffffff30);border-radius:2px;padding:6px 8px;min-height:36px;min-width:150px;cursor:pointer}
   .vfxRow select:focus-visible{outline:2px solid var(--acc,#f0b44c);outline-offset:2px}
   #vfxToast,#vfxTag,#vfxHint{position:fixed;z-index:20;pointer-events:none;font:600 12px Space,ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase;color:#ece7da;background:#07080ee6;border:1px solid #ffffff30;padding:8px 12px;border-radius:2px}
-  #vfxToast{left:50%;bottom:84px;transform:translateX(-50%);transition:opacity .25s}#vfxTag{left:22px;top:12%;color:#f0b44c}#vfxHint{left:50%;bottom:18px;transform:translateX(-50%);letter-spacing:.12em;text-transform:none;pointer-events:auto;cursor:pointer;min-height:44px}
+  #vfxToast{left:50%;bottom:84px;transform:translateX(-50%);transition:opacity .25s}#vfxTag{left:22px;top:12%;color:#f0b44c}#vfxHint{left:50%;bottom:18px;transform:translateX(-50%);letter-spacing:.12em;text-transform:none;pointer-events:auto;display:flex;gap:8px;align-items:center}#vfxHint button{display:flex;gap:6px;align-items:center;min-height:36px;padding:0 10px;border:1px solid #ffffff30}#vfxHint .gl svg{height:18px}
   body.vfxPhoto>*:not(#stage):not(#vfxHint):not(#vfxToast):not(script):not(style){visibility:hidden!important}body.vfxPhoto #stage{cursor:grab}`;
  document.head.appendChild(css);
  const el=(id)=>{let e=document.getElementById(id);if(!e){e=document.createElement('div');e.id=id;e.hidden=true;e.setAttribute('role','status');document.body.appendChild(e)}return e};
@@ -62,7 +62,7 @@ const VFX=(()=>{
    if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&playing)touchLayout();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want();FPV.tip()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
   photo(on=!api.photoOn){if(!view)return;api.photoOn=on;document.body.classList.toggle('vfxPhoto',on);api.photoCam={yaw:0,pitch:0,zoom:1};
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
-   const h=el('vfxHint');h.hidden=!on;h.textContent='PHOTO MODE · drag to orbit · wheel to zoom · F filter · S save PNG · O / Esc or tap here to exit';h.onclick=()=>api.photo(false);},
+   const h=el('vfxHint');h.hidden=!on;NAV.photoHint(h)},
   nextCam(){let n='first';if(opt.cam==='first')n=api.arenaCam||'fixed';else api.arenaCam=opt.cam;api.set('cam',n);toast('Camera: '+{fixed:'Fixed',first:'First person',follow:'Follow action',orbit:'Cinematic'}[n])},
   replay(){api.replayReq=true}};
  setTimeout(()=>{if(mounted)return;const host=$('avPane')||$('panel');if(!host)return;const d=document.createElement('div');d.id='vfxGroup';host.prepend(d);mount(d)},0);
@@ -353,6 +353,7 @@ function retroView(){
    if(y===1){if(ax>11)return '';if(z===6)return ax===3||ax===8?'e':ax<=10?'k':'';return ax===11||z===0?'d':'p'}
    if(y===2){if(ax<=1&&z>=1&&z<=3)return 'c';return ((ax>=3&&ax<=5)||(ax>=7&&ax<=10))&&z>=2&&z<=5?'w':''}
    if(y===3)return ax>=3&&ax<=4&&z>=3&&z<=4?'l':ax>=8&&ax<=9&&z>=2&&z<=3?'l':'';return ''}};
+ SHIP.vox=q=>q[0]==='#'?SHIP.fn(q):SHIPS[q]||shipF; // home page preview
  const seats=[];
  const GSEG=12,gateGeo=new THREE.BoxGeometry(1,3,3),fieldGeo=new THREE.PlaneGeometry(1,1);
  for(let s=0;s<N;s++){
@@ -1148,6 +1149,7 @@ function retroView(){
    // rolling: turn about the axis across the path; the spin eases off at speed so fast balls do not flicker
    const br=BR*(lk?lk[3]:1),mx=b.x-v.x,mz=b.y-v.z,ml=v.id===b.id?Math.hypot(mx,mz):0;v.id=b.id;v.x=b.x;v.z=b.y;
    if(ml>.01&&ml<150){const w=ml/br;v.roll.premultiply(rollQ.setFromAxisAngle(rollA.set(mz/ml,0,-mx/ml),w/(1+w/(rdt*22+1e-3)))).normalize()}
+   if(b.spn)v.roll.premultiply(rollQ.setFromAxisAngle(Yax,-b.spn*rdt*14)); // side spin from a slicing hit
    v.mesh.quaternion.copy(v.grp.quaternion).invert().multiply(v.roll);
    if(SMOOTH)v.mat.uniforms.uPat.value=b.t==='mr'?2:BPAT;
    if(b.t==='mr'&&!z&&b.cap<0)v.grp.position.y+=Math.abs(Math.sin(T*2.1+b.id))*24; // low gravity: moon rocks bound along

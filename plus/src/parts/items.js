@@ -6,7 +6,7 @@ const ITEMS=(()=>{
 #itemBar.mid{left:50%;transform:translateX(-50%);bottom:84px}#itemBar.touch{left:50%;transform:translateX(-50%);bottom:160px}
 #itemBar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;height:58px;padding:4px 6px;background:#0d0f18ee;border:1px solid var(--line2);border-radius:2px;font:600 9px Space,monospace;letter-spacing:.1em;color:var(--ink)}
 #itemBar button:hover,#itemBar button:focus-visible{border-color:var(--ink);outline:0}#itemBar button:disabled{opacity:.45}
-#itemBar img{width:24px;height:24px;image-rendering:pixelated}#itemBar kbd{position:absolute;left:-1px;top:-9px;min-width:0;padding:2px 4px;font-size:10px}#itemBar i{position:absolute;right:4px;top:3px;font-style:normal;color:var(--acc)}
+#itemBar img{width:24px;height:24px;image-rendering:pixelated}#itemBar .ik{position:absolute;left:-1px;top:-11px}#itemBar .ik kbd{min-width:0;padding:2px 4px;font-size:10px}#itemBar .ik svg{background:#0d0f18}#itemBar i{position:absolute;right:4px;top:3px;font-style:normal;color:var(--acc)}
 #itemBar button.new{border-color:var(--acc);animation:itNew .5s steps(2) 5}@keyframes itNew{50%{background:#3a2f18}}
 #itemTip{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:10px;padding:8px 14px;background:#0d0f18ee;border:1px solid var(--acc);border-radius:2px;font:600 13px Space,monospace;letter-spacing:.12em;color:var(--ink);pointer-events:none;white-space:nowrap}
 #itemTip img{width:24px;height:24px;image-rendering:pixelated}#itemTip.touch{bottom:228px}
@@ -15,10 +15,10 @@ const ITEMS=(()=>{
  const bar=document.createElement('div');bar.id='itemBar';bar.hidden=true;document.body.appendChild(bar);
  const tip=document.createElement('div');tip.id='itemTip';tip.hidden=true;tip.setAttribute('role','status');document.body.appendChild(tip);
  let sig='',had={},tipT=0,secs=-1;
- const keyOf=a=>{const b=(CTL.binds()[a]||[]).filter(Boolean),pad=CTL.pad();const c=b.find(x=>(x[0]==='g')===!!pad)||b[0];return c?CTL.label(c):''};
+ const keyOf=a=>CTL.binds()[a].some(Boolean)?CTL.glyph(a):'';
  const icon=k=>{try{return '<img alt="" src="'+ICONS[k].url(24)+'">'}catch{return ''}};
  function use(k){if(!playing||paused||room.P[0].lives<=0)return;if(k==='ult')useUlt();else if(k==='bomb')useBomb();else useItem(0,k)}
- function next(){const k=(room.P[0].inv||[]).find(k=>k!=='bomb');if(k)use(k)} // the "Use item" key
+ function next(){use((room.P[0].inv||[]).find(k=>k!=='bomb')||'bomb')} // the "Use item" button: freeze / wide first, else the bomb
  bar.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();use(b.dataset.k)});
  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)use(b.dataset.k)}); // keyboard activation
  function items(){const p=room.P[0],o=[],n={};if(!playing||paused||p.lives<=0||p.disabled||Net.spec||room.ph!=='play'||MEV.isGun(room,0))return o;
@@ -28,8 +28,8 @@ const ITEMS=(()=>{
  function tick(dt){
   const list=items(),touch=isTouch(),s=list.map(x=>x.k+x.n+(x.cd||'')).join()+touch;
   if(s!==sig){sig=s;const first=list.find(x=>x.k!=='bomb'&&x.k!=='ult')?.k;
-   bar.innerHTML=list.map(x=>{const [n,ic,a]=INFO[x.k],key=touch||a==='item'&&x.k!==first?'':keyOf(a);return '<button type="button" data-k="'+x.k+'"'+(x.cd?' disabled':'')+' class="'+(x.n>(had[x.k]||0)?'new':'')+'" aria-label="Use '+n+'">'+(key?'<kbd>'+esc(key)+'</kbd>':'')+icon(ic)+(x.cd?x.cd+' S':n)+(x.n>1?'<i>×'+x.n+'</i>':'')+'</button>'}).join('');
-   const fresh=list.find(x=>x.n>(had[x.k]||0)&&!x.cd);if(fresh&&room.ph==='play'){const [n,ic,a]=INFO[fresh.k],key=keyOf(a);tip.innerHTML=icon(ic)+'<span>'+n+' READY · '+(touch?'TAP IT':key?'PRESS '+esc(key):'CLICK IT')+'</span>';tip.className=touch?'touch':'';tip.hidden=false;tipT=2.6}
+   bar.innerHTML=list.map(x=>{const [n,ic,a]=INFO[x.k],key=touch||a==='item'&&x.k!==first?'':keyOf(a);return '<button type="button" data-k="'+x.k+'"'+(x.cd?' disabled':'')+' class="'+(x.n>(had[x.k]||0)?'new':'')+'" aria-label="Use '+n+'">'+(key?'<b class="ik">'+key+'</b>':'')+icon(ic)+(x.cd?x.cd+' S':n)+(x.n>1?'<i>×'+x.n+'</i>':'')+'</button>'}).join('');
+   const fresh=list.find(x=>x.n>(had[x.k]||0)&&!x.cd);if(fresh&&room.ph==='play'){const [n,ic,a]=INFO[fresh.k],key=keyOf(a);tip.innerHTML=icon(ic)+'<span>'+n+' READY · '+(touch?'TAP IT':key?'PRESS '+key:'CLICK IT')+'</span>';tip.className=touch?'touch':'';tip.hidden=false;tipT=2.6}
    if(room.ph==='play'){had={};for(const x of list)had[x.k]=x.n}}
   bar.hidden=!list.length;bar.className=touch?'touch':innerWidth<960?'mid':'';
   {const q=COCKPIT.on()?COCKPIT.panel:null,m=q?Math.round(q.h+q.lift):0,side=q&&!touch&&(innerWidth-q.w)/2>300; // first person: beside the dashboard, or above the hood when there is no room

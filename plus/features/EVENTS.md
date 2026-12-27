@@ -69,3 +69,24 @@
 - `cfg.waveMax`: latest start of the next wave, counted from the last wave start (`r.wT`); bombs carry `bd` (damage) and `by` (thrower), `blast()` applies them
 - Ships: `SHIP.of(i)` = skin id or '#…' design of view seat i; guests send `shp`, the host shares them as `lob.sh`
 - p4: `wl` is the black hole's gravity well; `fl(x,z)` and the floor shader both include it. `world` tilts on Ocean, `project()` follows.
+
+## CONTROLS + NAVIGATION (controls.js, nav.js)
+- `CTL.binds()[action]` = live buttons of the device in use, `CTL.all(action)` = PC scheme + controller together, `CTL.label(code)` = text, `CTL.dev` = 'mouse' | 'kb' | 'pad' | 'touch' (used last), `CTL.scheme` = 'kbm' | 'mouse' | 'kb' | 'pad'.
+- Codes: `k:KeyE`, `m:0`, `w:u` / `w:d` (wheel), `c:0+2` (two mouse buttons together), `g:7`. New actions: `tac` (calls `useTac()`), `lookU`, `lookD`.
+- `CTL.glyph(what)` = HTML picture that follows the device by itself. what = an action id, `move`, `look`, `ok`, `back`, `dirs`, `tabs`, `scroll`, or a fixed pair `'k:KeyR|g:2'`. `CTL.glyph(action,true)` shows every bound button.
+- `NAV` moves the focus in the top-most `<dialog open>` or `[aria-modal=true]`, else the menu. Plain buttons, inputs and selects need nothing extra. Optional markup: `data-start`, `data-back`, `data-tabs` (row for LB / RB, active child `.on`), `data-pad="2"` (controller shortcut), `data-confirm` (button shown during a match: A / Enter presses it), `role="application"` (own cursor, gets arrows, `Paint`, `Wipe`, PageUp, PageDown).
+- `NAV.modal()` = a dialog has the controls. `netMenu` = the menu is open over a running online match.
+
+## TUTORIAL (tutor.js)
+- `TUTOR.open()` start card · `TUTOR.on` a lesson is running · `TUTOR.level` 0-4, `TUTOR.step` step id · `TUTOR.skip()`, `TUTOR.stop()`. Home button: `#tutBtn` (made here only when the menu has none).
+- A lesson is a solo room without waves, map events or a match record (`UIP.M` stays null). Settings, seats, mutator, view and couch seat are borrowed and given back when the match ends, however it ends.
+- Seat `{tut:1}` is the practice rival: scripted, not a bot. Level 5 uses normal easy bots.
+- Reads events `h g bl pulse tr boom pg use` and `p.tc`, `p.ult`, `p.inv` to see what the player did. The tactical step exists when `useTac` and `LOADOUT` do.
+- Saved: `localStorage.swarmTutor` {done:[],seen,fp}. All five done calls `UIP.graduate()` (achievement).
+- Wrapped while a lesson runs: `mode change hopper mevHud youMeter events FPV.tip`.
+
+## PHYSICS + FIRST-PERSON VIEW HEIGHT
+- Ships are solid: hull = 2·width(p) wide, 35 deep around PY (`Engine.HD` = 17.5), front corners radius 14, flanks run straight to the goal line. Contact is swept (ball surface against hull, relative to the moving ship).
+- Per ball: `spn` side spin = turn rate in rad/s (max .5, wears off; synced as last value of a snapshot ball), `slot` place in the held formation (0 = middle), `hs`/`ht` seat and time of the last hull hit. Per player: `v0` ship speed with inertia (use it, or set to 0 when you move a ship yourself).
+- `Engine.clear(r,b,bounce)` pushes a ball out of every ship · `Engine.arrive(c,b)` → [x, seconds] where a ball reaches the front of seat 0's ship · `Engine.glide(p,to,max,dt,k)` way a ship makes in dt · `Engine.curve(b,dt)` spin. Ball weight = `BALL_TYPES[k].mass`, else (radius/10)².
+- `cfg.fpHigh` 0..100 (view height). `FPV.REST` resting pitch, `FPV.high` eye height now, `FPV.back` eye distance behind PY, `FPV.cab` how far the cabin tips along. `FPV.turn(dx,dy)`: dy > 0 looks down.

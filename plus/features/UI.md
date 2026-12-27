@@ -42,7 +42,7 @@ Status: TODO / DONE (works in build)
 34. DONE Match clock in the HUD (panel drops below the top buttons at large text sizes)
 35. DONE Reset profile with confirm
 36. DONE Keyboard focus rings, Esc closes, phone-portrait full-screen sheets for every screen
-37. DONE Match options disclosure: other agents' menu rows (run, couch, rules, extras) folded into one panel with a summary
+37. DONE Home page on one screen: map pictures, value cards and one Match options dialog for mode, bots, rounds, extras, couch and run
 38. DONE Pause menu: Replay last goal (VFX.replay) and Photo mode (VFX.photo); V / O / R listed in the controls help
 39. DONE Coins / bans / relics line above your meter (CARDS cardHud)
 40. DONE Settings: ACCESS tab; #audioOpts placeholder for AUDIO's settings; 44 px close button
