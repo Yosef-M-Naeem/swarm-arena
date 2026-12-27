@@ -371,7 +371,7 @@ const UIP=(()=>{
    hcap('COMBO',x,y-u*6,UI.mute,'right',10);ptext('×'+M.combo,x,y+4,u,M.combo>=10?UI.acc:UI.ink,'right');
    g.fillStyle=UI.dim;g.fillRect(Math.round(x-60),Math.round(y+u*5+4),60,3);g.fillStyle=UI.acc;g.fillRect(Math.round(x-60),Math.round(y+u*5+4),Math.round(60*Math.max(0,1-M.comboT/5)),3)}}
  // ---------- menu: extra match options (other agents' rows) folded into one disclosure ----------
- const mainEl=document.querySelector('main'),core=[$('netBar')?.closest('.field'),$('matchSetup')?.closest('.field')];
+ const mainEl=document.querySelector('main'),core=[$('netBar')?.closest('.field'),$('viewField'),$('matchSetup')?.closest('.field')];
  const more=document.createElement('details');more.id='moreOpts';more.innerHTML='<summary><span>Match options</span><small id="moSum"></small></summary><div class="moBody"></div>';
  more.open=localStorage.swarmPlusMoreOpen==='1';more.addEventListener('toggle',()=>{try{localStorage.swarmPlusMoreOpen=more.open?'1':'0'}catch{}});
  $('desc').before(more);const moBody=more.querySelector('.moBody');

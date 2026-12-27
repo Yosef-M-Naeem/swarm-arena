@@ -279,7 +279,7 @@ markup=('<canvas id="stage" hidden></canvas><div id="fade" hidden></div><canvas 
  '<dialog id="draft"><div id="reason"></div><h2>CHOOSE AN UPGRADE</h2><div id="cards"></div><div class="hint"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or tap a card</span><span>·</span><span>each card is offered once</span><span>·</span><span>rarer cards in later rounds</span></div></dialog>\n'
  +'\n'.join(L[33:39]).replace('<span>Tuning</span>','<span>Settings</span>').replace('<button id="tune">','<button id="tune" title="Settings" aria-label="Settings">').split('<nav>',1)[-1].join(['<nav>',''])+'\n'
  '<main><div id="mode">SOLO &nbsp;/&nbsp; 8 PLAYERS</div><h1 aria-label="Swarm Arena Plus">'+LOGO+PLUSLOGO+'</h1>'
- '<div class="field"><span class="lab">Mode</span><div id="netBar" class="seg"><button id="soloTab" class="on">SOLO</button><button id="onlineTab">ONLINE</button></div></div>'
+ '<div class="field"><span class="lab">Mode</span><div id="netBar" class="seg"><button id="soloTab" class="on">SOLO</button><button id="onlineTab">ONLINE</button></div></div><div class="field" id="viewField"><span class="lab">View</span><div id="viewSeg" class="seg"><button type="button" data-v="fixed">ARENA</button><button type="button" data-v="first">FIRST PERSON</button></div></div>'
  '<div class="field"><span class="lab">Players</span><div id="matchSetup"><div id="seats" class="seg"><button onclick="selectCount(2)" class="">2</button><button onclick="selectCount(4)" class="">4</button><button onclick="selectCount(6)" class="">6</button><button onclick="selectCount(8)" class="active">8</button></div><select id="realm" aria-label="Arena backdrop" title="Arena backdrop"><option value="Space">Space</option><option value="Jungle">Jungle</option><option value="Desert">Desert</option><option value="Glacier">Glacier</option></select></div></div>'
  '<p id="desc">Octagon · You vs 7 bots</p>'
  '<div id="netPanel" hidden><div id="netForm"><div class="row"><input id="nick" maxlength="8" placeholder="YOUR NAME" autocomplete="off"><button id="hostBtn">HOST</button></div><div class="row"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="joinBtn">JOIN</button></div></div><div id="lobby"></div><button id="netLeave" hidden>LEAVE LOBBY</button><div id="netStatus"></div></div>'
@@ -300,7 +300,7 @@ paint=ln(463,501).replace("line(-170,520,170,520,c,5);neon(-164,558,164,558,c,4)
 hud=ln(503,593)
 theme=ln(594,596).replace("cache=''});","cache='';ensureView()});")
 lic='\n'.join(L[1050:])
-js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('mapev.js'),g1,P('audio.js'),P('p3.js'),P('controls.js'),P('hud.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('p5.js')])
+js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('mapev.js'),g1,P('audio.js'),P('p3.js'),P('fpv.js'),P('controls.js'),P('hud.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('p5.js')])
 out=head+'\n'+three+'\n'+js+'\n'+lic
 open('Swarm_Arena.html','w',encoding='utf-8').write(out)
 open('check.js','w').write(js.replace('</script><script>','').replace('</script></html>',''))

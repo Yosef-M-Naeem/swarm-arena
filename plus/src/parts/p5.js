@@ -8,7 +8,7 @@ function paintField(){
   const sn=room.c.sn[i],cs=room.c.cs[i],x=p.u*cs-PY*sn,y=p.u*sn+PY*cs;
   const [a,b]=fieldPoint(x,y,17);g.fillStyle=C[i];g.globalAlpha=.55;
   for(let q of room.balls)if(q.cap===i){
-   const [u,v]=fieldPoint(q.x,q.y),n=Math.max(2,Math.floor(Math.hypot(u-a,v-b)/7));
+   const [u,v]=fieldPoint(q.x,q.y);if(FPV.was)continue;const n=Math.max(2,Math.floor(Math.hypot(u-a,v-b)/7));
    for(let k=1;k<n;k++){const f=k/n;g.fillRect(Math.round(a+(u-a)*f)-1,Math.round(b+(v-b)*f)-1,2,2)}
   }
  }
@@ -77,7 +77,7 @@ function frame(now){
   view.draw(run?rdt:rdt*.25,red);
   if(playing){
    worldOverlay();
-   for(let i=1;i<room.N;i++){const [x,y]=view.label(i);seatLabel(i,x,y)}
+   for(let i=1;i<room.N;i++){const [x,y]=view.label(i);if(x>-99)seatLabel(i,x,y)}
   }
  }else{
   plane();
@@ -120,6 +120,7 @@ function frame(now){
    if(sub)hcap(sub,W/2,y+s*7/2+18,clear?UI.acc:UI.mute,'center',11);g.globalAlpha=1}}
   let p=room.P[0];
   $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  F bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
+  if(FPV.was)FPV.hud();
   hopper();youMeter();mevHud();UIP.draw();
  }
  if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options

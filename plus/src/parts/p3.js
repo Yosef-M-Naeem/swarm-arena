@@ -23,7 +23,7 @@ function mode(on){
 // Couch 2P: the second human sits on the opposite side and plays on the arrow keys (or a second controller)
 let couchSeat=null,t2=0,prevAlt2=false;
 const P2KEYS=new Set(['k:ArrowLeft','k:ArrowRight','k:ArrowUp','k:ArrowDown','k:ShiftRight','k:Enter','k:NumpadEnter']);
-function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();
+function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;FPV.reset();LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();
  if(!Net.role&&INP.couch){couchSeat=room.N/2;room.seats[couchSeat]={couch:1};room.P[couchSeat].name='P2';names[couchSeat]='P2';t2=0;sceneKey='';ensureView();note='P2: ← → MOVE · ↑ MAGNET · ↓ FIRE';until=clock+4}}
 function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch()}
 $('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'){if(!Net.spec&&Net.seat!=null){netSet({rdy:Net.mine.rdy?0:1});sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);renderLobby()}return}if(onlineMode&&!Net.role)return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
@@ -92,6 +92,7 @@ const holding=()=>INP.toggle?magLatch:!!(keys.mag||CTL.act('mag'));
 // One cursor for both modes. VC = the real pointer, or (mouse locked) a hidden one moved by the same amount. The paddle sits under it.
 var VC={x:0,y:0},magA=null;
 function ptrMove(e){
+ if(FPV.on()){if(!paused){FPV.pointer(e);VC.x=lastPtr?.x??W/2;lastPtr??={x:W/2,y:H/2}}return}
  if(LOCK.on()){if(!playing||paused||!CTL.pointer())return;
   const mx=e.movementX||0;if(Math.abs(mx)>250)return; // drop warp spikes some browsers emit on lock/re-centre
   VC.x+=mx*INP.sens;const sp=Math.max(40,view?.span?.()||scale*230),mid=view?view.mouseX?.(0)??W/2:cx,k=holding()?1.9:1.03;
@@ -166,6 +167,7 @@ function input(dt){
  if(Math.abs(ax)>dz)ax=Math.sign(ax)*(Math.abs(ax)-dz)/(1-dz);else ax=0;
  // magnet toggle: each press of the magnet button flips it
  const magRaw=P1('mag');if(INP.toggle&&magRaw&&!magPrev)magLatch=!magLatch;magPrev=magRaw;
+ const fp=FPV.on();if(fp){FPV.look(dt,gp,Number(P1('aimR'))-Number(P1('aimL')));ptrT=null}
  const pull=INP.toggle?magLatch:(!!keys.mag||magRaw),stx=stick.on?(Math.abs(stick.x)>.12?stick.x:0):0;
  let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);if(move)ptrT=null; // keys take over until the mouse moves again
  dashT=Math.max(0,dashT-dt);
@@ -174,7 +176,7 @@ function input(dt){
  if(move)target=Math.min(1,Math.max(-1,target+move*dt*(p.fast?cfg.boost:cfg.move)*room.c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)/lim));
  if(!move&&ptrT!=null&&!stick.on)target=ptrT; // where the mouse is, the paddle goes: also while the magnet is held
  else if(p.mag&&!p.pulse&&!move)target=p.u/lim; // no drift after letting go while slowed
- p.tu=(stick.on||move||!CTL.pointer())?(sm.x=target,sm.v=0,target):smoothTarget(dt);
+ p.tu=(stick.on||move||!CTL.pointer()||fp&&!FPV.mouseSteers())?(sm.x=target,sm.v=0,target):smoothTarget(dt);
  const alt=!!(keys.pulse||P1('fire')),ptr=CTL.pointer();
  // Mouse aim: slide the mouse sideways from where you grabbed; the shot leans the same way (wheel fine-tunes)
  if(pull&&ptr&&lastDev==='mouse'&&lastPtr&&!stick.on){magA??={x:VC.x,w:0};p.aim=Math.max(-1,Math.min(1,(VC.x-magA.x)/(Math.max(60,view?.span?.()||scale*230)*.7)+magA.w))}else magA=null;
@@ -188,8 +190,9 @@ function input(dt){
  if(pull&&Math.abs(gp?.axes[2]||0)>Math.max(.16,dz))p.aim=gp.axes[2];
  if(pull&&stick.on&&Math.abs(stick.x)>.12)p.aim=Math.max(-1,Math.min(1,stick.x));
  if(pull)p.aim=Math.max(-1,Math.min(1,p.aim+dt*(p.fast?.52:1.55)*(Number(P1('aimR'))-Number(P1('aimL')))));
- if(pull&&p.mag&&!p.pulse)assistAim(0,dt,INP.assist);
- if(!pull&&!p.mag)p.aim=0;
+ if(fp){FPV.aim(p);if(p.mag&&!p.pulse&&INP.assist>1)assistAim(0,.04,INP.assist)}
+ else{if(pull&&p.mag&&!p.pulse)assistAim(0,dt,INP.assist);
+ if(!pull&&!p.mag)p.aim=0}
  if(couchSeat!=null)input2(dt);
  if(typeof SOC!=='undefined')SOC.tick(dt);
 }

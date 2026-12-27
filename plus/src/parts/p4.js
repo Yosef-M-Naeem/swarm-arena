@@ -39,7 +39,7 @@ const VFX=(()=>{
  const applyPal=()=>{const s=opt.palette==='cb'?CB:C0;for(let i=0;i<C.length;i++)C[i]=s[i%s.length]};applyPal();
  const REBUILD=['quality','palette','paddle','ball'];
  const yn=[[1,'On'],[0,'Off']];
- const FIELDS=[['quality','Quality',[['auto','Auto'],['low','Low'],['med','Medium'],['high','High']]],['cam','Camera mode · V',[['fixed','Fixed'],['follow','Follow action'],['orbit','Cinematic']]],
+ const FIELDS=[['quality','Quality',[['auto','Auto'],['low','Low'],['med','Medium'],['high','High']]],['cam','Camera mode · V',[['fixed','Fixed'],['first','First person'],['follow','Follow action'],['orbit','Cinematic']]],
   ['paddle','Your ship',SKINS.paddle.map(s=>[s.id,s.name])],['ball','Ball skin',SKINS.ball.map(s=>[s.id,s.name])],['palette','Player colours',[['normal','Standard'],['cb','Colour-blind safe']]],
   ['motion','Reduced motion',[['auto','Follow system'],['on','On'],['off','Off']]],['shake','Screen shake',yn],['hitstop','Hit-stop on goals',yn],['cycle','Day / night cycle',yn],['weather','Weather',yn],['replay','Goal replays',yn]];
  let mounted=null,toastT=0;
@@ -59,10 +59,11 @@ const VFX=(()=>{
   host.querySelectorAll('select').forEach(s=>s.onchange=()=>api.set(s.dataset.k,s.value));sync()}
  const api={opt,SKINS,reduced,quality,toast,mount,photoOn:false,photoCam:{yaw:0,pitch:0,zoom:1},filter:0,wantShot:false,replayReq:false,
   set(k,v){if(!(k in D))return;opt[k]=typeof D[k]==='number'?+v:v;try{localStorage.swarmVfx=JSON.stringify(opt)}catch{}
-   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();sync()},
+   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
   photo(on=!api.photoOn){if(!view)return;api.photoOn=on;document.body.classList.toggle('vfxPhoto',on);api.photoCam={yaw:0,pitch:0,zoom:1};
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
    const h=el('vfxHint');h.hidden=!on;h.textContent='PHOTO MODE · drag to orbit · wheel to zoom · F filter · S save PNG · O / Esc or tap here to exit';h.onclick=()=>api.photo(false);},
+  nextCam(){const m=['fixed','first','follow','orbit'],n=m[(m.indexOf(opt.cam)+1)%4];api.set('cam',n);toast('Camera: '+{fixed:'Fixed',first:'First person',follow:'Follow action',orbit:'Cinematic'}[n])},
   replay(){api.replayReq=true}};
  setTimeout(()=>{if(mounted)return;const host=$('avPane')||$('panel');if(!host)return;const d=document.createElement('div');d.id='vfxGroup';host.prepend(d);mount(d)},0);
  // new biomes in the arena picker (the realm select lives in the UI markup)
@@ -82,7 +83,7 @@ const VFX=(()=>{
    else if(e.code==='Equal'||e.code==='NumpadAdd')c.zoom=Math.max(.25,c.zoom*.9);else if(e.code==='Minus'||e.code==='NumpadSubtract')c.zoom=Math.min(2.5,c.zoom*1.1);return}
   if(e.repeat||panel.open||$('draft')?.open)return;
   if(typeof CTL!=='undefined'&&CTL.bound('k:'+e.code))return; // hook (INPUT+SOCIAL): a user binding wins over the fixed V/O/R keys
-  if(e.code==='KeyV'){const m=['fixed','follow','orbit'],n=m[(m.indexOf(opt.cam)+1)%3];api.set('cam',n);toast('Camera: '+{fixed:'Fixed',follow:'Follow action',orbit:'Cinematic'}[n])}
+  if(e.code==='KeyV'){api.nextCam()}
   else if(e.code==='KeyO'){api.photo(true)}
   else if(e.code==='KeyR'){api.replay()}
  },true);
@@ -754,7 +755,7 @@ function retroView(){
 
  // ---------- camera fit ----------
  const vec=new THREE.Vector3();
- function project(x,y,h){vec.set(x,h,y).applyMatrix4(world.matrixWorld).project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
+ function project(x,y,h){vec.set(x,h,y).applyMatrix4(world.matrixWorld);if(FPV.was){vec.applyMatrix4(camera.matrixWorldInverse);if(vec.z>-12)return [-9999,-9999];FPV.px=H/(2*Math.tan(camera.fov*Math.PI/360)*-vec.z);vec.applyMatrix4(camera.projectionMatrix)}else vec.project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
  let size='',camPos=new THREE.Vector3(),look=new THREE.Vector3();
  function fit(){
   world.quaternion.identity();world.position.set(0,0,0);world.updateMatrixWorld(true);
@@ -837,8 +838,8 @@ function retroView(){
   else if(k==='out'){shake=Math.max(shake,.35);if(seats[x])seats[x].hit=1;if(hs)hold=Math.max(hold,.15);
    const [gx,gz]=toW(x,0,A);if(!rp)pend={t:T,x:gx,y:gz,big:true};
    const alive=room.P.map((p,i)=>i).filter(i=>room.P[i].lives>0&&!room.P[i].disabled);
-   if(alive.length===1&&N>1&&(!podium||podium.t>2)){podiumStart(alive[0]);if(playing&&VFX.opt.replay&&!VFX.reduced())autoAt=T+.75}}
-  else if(k==='rend'){rendT=T;flash=.05;if(playing&&VFX.opt.replay&&!VFX.reduced()&&!autoAt)autoAt=T+.65}
+   if(alive.length===1&&N>1&&(!podium||podium.t>2)){podiumStart(alive[0]);if(playing&&VFX.opt.replay&&!VFX.reduced()&&!FPV.on())autoAt=T+.75}}
+  else if(k==='rend'){rendT=T;flash=.05;if(playing&&!FPV.on()&&VFX.opt.replay&&!VFX.reduced()&&!autoAt)autoAt=T+.65}
   else if(k==='ko'){shake=Math.max(shake,.4)}
   else if(k==='ult'){shake=Math.max(shake,.3)}
   else if(k==='pulse'&&s===0){shake=Math.max(shake,.06)}
@@ -1102,6 +1103,8 @@ function retroView(){
   if(photo){const c=VFX.photoCam;vec.copy(camera.position).sub(look2);sph.setFromVector3(vec);sph.theta+=c.yaw;sph.phi=clamp(sph.phi+c.pitch,.08,1.45);sph.radius*=c.zoom;camera.position.copy(look2).add(vec.setFromSpherical(sph));camera.up.set(0,1,0)}
   if(shake>0&&VFX.opt.shake&&!redM&&!photo)camera.position.add(vec.set((Math.random()-.5)*shake*8,(Math.random()-.5)*shake*8,(Math.random()-.5)*shake*8));
   camera.lookAt(look2);camera.updateMatrixWorld();
+  const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,VFX.opt.shake&&!redM?shake:0,redM);else if(FPV.was){camera.near=10;camera.rotation.order='XYZ';fit()}
+  FPV.was=fpNow;if(fpNow)seats[0].ship.visible=seats[0].field.visible=false;finalU.uNF.value.set(camera.near,camera.far);
   sky.position.copy(camera.position);for(const [pts] of starSets)pts.position.copy(camera.position);
 
   renderer.setRenderTarget(rtS);renderer.render(scene,camera);
@@ -1133,13 +1136,13 @@ function ensureView(){
 // 2D overlay drawn on top of the 3D view each frame: short pixel-snapped ball trails, bomb timers
 const COSMIC=['#b48ae8','#7f9cf0','#f2c48a','','#f4f0e6']; // black-hole trail; the gap is the owner's colour
 function worldOverlay(){
-   const P=pixSize;if(view?.frozen?.())return;
+   const P=pixSize,scale_=scale;if(view?.frozen?.())return;
    for(let b of room.balls){
     if(b.z||!b.trail)continue;
     if(MEV.hidden(room,b.x,b.y))continue;
     let col=C[b.last]||'#d8d2c4',life=MEV.life(b);
     for(let i=0;i<b.trail.length;i++){const [x,y,t]=b.trail[i];let k=1-(clock-t)/life;if(k<=0)continue;
-     let [px,py]=view.project(x,y,view.height(x,y)+10),s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}
+     let [px,py]=view.project(x,y,view.height(x,y)+10);if(px<-99)continue;const scale=FPV.was?FPV.px*.8:scale_;let s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}
      g.globalAlpha=k*(b.t==='co'||b.cz>0?.6:.28);g.fillStyle=b.cz>0?COSMIC[i%5]||col:col;g.fillRect(Math.round((px-s/2)/P)*P,Math.round((py-s/2)/P)*P,s,s)}
     g.globalAlpha=1
    }
@@ -1147,13 +1150,13 @@ function worldOverlay(){
    // floor pick-ups: replace RULES' letter with the picture of what it does (same plate, drawn on top)
    const S=v=>Math.max(P,Math.round(v/P)*P);
    if(typeof PICKUPS!=='undefined')for(const q of room.pu||[]){if(!PICKUPS[q.k]||!ICONS[q.k])continue;if(q.t<3&&(clock*6|0)%2)continue;
-    const [x,y]=view.project(q.x,q.y,view.height(q.x,q.y)+14+Math.sin(clock*3+q.id)*4),w=S(scale*26),iw=w-2*P;
+    const [x,y]=view.project(q.x,q.y,view.height(q.x,q.y)+14+Math.sin(clock*3+q.id)*4),w=S((FPV.was?FPV.px:scale)*26),iw=w-2*P;
     g.globalAlpha=1;g.fillStyle='#0b0d15';g.fillRect(Math.round(x-w/2)+P,Math.round(y-w/2)+P,iw,iw);ICONS[q.k].draw(g,x,y,Math.max(1,Math.floor(iw/8.5)))}
    // inventory: small icons under each paddle (p.inv, max 3)
-   if(view.ship&&room.ph!=='lobby')for(let i=0;i<room.N;i++){const p=room.P[i],inv=p?.inv;if(!inv||!inv.length||p.lives<=0||p.disabled)continue;
+   if(view.ship&&room.ph!=='lobby')for(let i=FPV.was?room.N:0;i<room.N;i++){const p=room.P[i],inv=p?.inv;if(!inv||!inv.length||p.lives<=0||p.disabled)continue;
     const [sx,sy]=view.ship(i),s=Math.max(2,Math.round(scale*2.2)),cw=s*10;
     for(let j=0;j<inv.length;j++){const cx=sx+(j-(inv.length-1)/2)*cw,cy=sy+Math.max(26,scale*34);
      g.globalAlpha=.8;g.fillStyle='#0b0d15';g.fillRect(Math.round(cx-cw/2+1),Math.round(cy-cw/2+1),cw-2,cw-2);iconDraw(inv[j],g,cx,cy,s)}}
    g.globalAlpha=1;
-   for(let b of room.balls)if(b.bomb){let [x,y]=view.project(b.x,b.y,42);text(Math.ceil(b.bomb),x,y,18,'#f0a0a0','Turbo')}
+   for(let b of room.balls)if(b.bomb){let [x,y]=view.project(b.x,b.y,view.height(b.x,b.y)+42);text(Math.ceil(b.bomb),x,y,18,'#f0a0a0','Turbo')}
 }

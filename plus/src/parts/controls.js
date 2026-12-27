@@ -37,7 +37,7 @@ const CTL=(()=>{
  function musicToggle(){if(typeof musicVolume==='function'){const v=musicVolume();musicVolume(v>0?0:(typeof AUD!=='undefined'&&AUD.musicVol)||1)}}
  function edge(a){
   if(a==='cam')return $('cam').click();if(a==='sound')return $('audio').click();if(a==='music')return musicToggle();if(a==='pause'){if(typeof LOCK!=='undefined'&&LOCK.byEsc&&performance.now()-LOCK.lost<350){LOCK.byEsc=false;return}return pause()}
-  if(typeof VFX!=='undefined'){if(a==='camMode'){const m=['fixed','follow','orbit'],n=m[(m.indexOf(VFX.opt.cam)+1)%3];VFX.set('cam',n);VFX.toast?.('Camera: '+{fixed:'Fixed',follow:'Follow action',orbit:'Cinematic'}[n]);return}
+  if(typeof VFX!=='undefined'){if(a==='camMode'){VFX.nextCam();return}
    if(a==='photo')return VFX.photo(true);if(a==='replay')return VFX.replay()}
   if(!playing||paused)return;if(a==='fire')keys.fireTap=true;if(a==='bomb')useBomb();if(a==='ult')useUlt();if(a==='item')ITEMS.next();if(a==='emote'&&typeof SOC!=='undefined')SOC.toggleBar()}
  function press(c,e){
