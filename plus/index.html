@@ -2607,9 +2607,9 @@ const FPV=(()=>{
   look(dt,gp,keysX){const dz=Math.max(.16,INP.dz),cv=v=>Math.abs(v)<dz?0:Math.sign(v)*((Math.abs(v)-dz)/(1-dz))**1.6,s=cfg.fpSens||1;
    const x=cv(gp?.axes[2]||0)*2.9+keysX*1.7,y=cv(gp?.axes[3]||0)*1.7;if(x||y)F.turn(x*dt*s,y*dt*s)},
   // the shot leaves the ship but must land where the crosshair points: aim at the wall point the eye sees
-  aim(p){const c=room.c,ex=p.u,ez=c.PY+BACK,ya=Math.max(-1.5,Math.min(1.5,F.yaw)),dx=Math.sin(ya),dy=-Math.cos(ya);
-   const [tx,ty]=Engine.rayHit(c,ex,c.PY-1,dx,dy),far=Math.hypot(tx-ex,ty-ez)||1,hx=ex+dx*far,hy=ez+dy*far;
-   p.aim=Math.max(-1,Math.min(1,Math.atan2(hx-p.u,-(hy-c.PY))/1.48))},
+  aim(p){const c=room.c,ya=Math.max(-1.45,Math.min(1.45,F.yaw)),dx=Math.sin(ya),dy=-Math.cos(ya),g=c.G-2;
+   const x0=Math.max(-g,Math.min(g,p.u+dx*BACK/-dy)),[tx,ty]=Engine.rayHit(c,x0,c.PY-1,dx,dy);
+   p.aim=Math.max(-1,Math.min(1,Math.atan2(tx-p.u,-(ty-c.PY))/1.48))},
   // nearest ball that will cross your line: {u, t, x, y, col}
   threat(){const c=room.c;let best=null;for(const b of room.balls){if(b.z>40||b.cap>=0||b.vy<=30||b.y>=c.PY)continue;const t=(c.PY-b.y)/b.vy;if(t>1.5||best&&t>=best.t)continue;const u=b.x+b.vx*t;if(Math.abs(u)<c.G+10)best={u,t,b}}return best},
   // 2D layer on top of the 3D picture: crosshair, landing marker, arrows to balls you cannot see
