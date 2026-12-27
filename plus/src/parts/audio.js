@@ -19,7 +19,7 @@ const AUD={master:.8,   // overall level (into a gentle compressor)
  musicOn:localStorage.getItem('swarmMusic')!=='0',musicVol:+(localStorage.getItem('swarmMusicVol')??1),
  // player volumes per bus (0..1) and options; persisted in localStorage.swarmAudio
  vol:Object.assign({master:1,music:1,sfx:1,ui:.8,voice:.8,amb:.6},AU_SAVE.vol||{}),
- opt:Object.assign({voice:true,amb:true,mono:false,thump:false,uiSfx:true,stems:true},AU_SAVE.opt||{}),
+ opt:Object.assign({voice:true,amb:true,mono:false,thump:false,uiSfx:true,stems:true,cabin:true,cue:true},AU_SAVE.opt||{}),
  off:0,gain:1};         // off: time offset (offline renders only); gain: per-call density scale (internal)
 AUD.vol.music=AUD.musicOn?AUD.musicVol:0;
 let mix,crackle,sfxBus,uiBus,voxBus,ambBus,musBus,musDuck,musLP,rvIn,ecIn,ecL,ecR,musRvL,musEcL,musRvD,musEcD,auConv,auComp,auMono,WV={};
@@ -117,10 +117,103 @@ function auVoice(o){
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(pv,t+a);
  if(o.hold)g.gain.setValueAtTime(pv,t+a+o.hold);
  g.gain.exponentialRampToValueAtTime(.0005,end);
- head.connect(g).connect(o.out&&!o.pan?o.out:spatial(o.pan||0,o.out?0:(o.dep??auDep),o.out));
- if(o.rv){const s=ac.createGain();s.gain.value=o.rv;g.connect(s).connect(mus?musRvL:rvIn)}
- if(o.ec){const s=ac.createGain();s.gain.value=o.ec;g.connect(s).connect(mus?musEcL:ecIn)}
+ const sp=!o.out&&auSpot&&!(o.pan==null&&o.dep===0)?auSpot:null; // first person: every voice of one event shares one head-relative spot
+ head.connect(g).connect(sp?auSpotIn(sp,end):o.out&&!o.pan?o.out:spatial(o.pan||0,o.out?0:(o.dep??auDep),o.out));
+ if(o.rv){const s=ac.createGain();s.gain.value=o.rv*(sp?sp.w:1);g.connect(s).connect(mus?musRvL:rvIn)}
+ if(o.ec){const s=ac.createGain();s.gain.value=o.ec*(sp?sp.w:1);g.connect(s).connect(mus?musEcL:ecIn)}
  for(const s of srcs){s.start(t,o.w==='noise'?Math.random()*.3:0);s.stop(end+.02)}
+}
+// ---- first person: you hear from inside the ship ----
+// A "spot" is one place in the arena: low-pass -> gain -> panner, shared by all voices of an event and re-aimed every frame while it
+// sounds, so turning your head moves it. Outside spots also pass the cabin filter. In every other camera auSpot stays null.
+const AUF={pan:.82,near:45,fall:700,dark:620,back:.3, // pan width, pan softening near the ear, distance to half level, darkening distance, loss behind you (levels include make-up for the panner's -3 dB)
+ air:.15,cue:.03,eng:1};                              // levels: ball air, miss tone, engine hum
+let auSpot=null,auCab=null,auCk=null;const auSpots=new Set();
+const auFp=()=>typeof FPV!=='undefined'&&FPV.on();
+function auEar(x,y,own,k=1){ // world point -> what the ears get for the current head angle
+ const dx=x-FPV.eye[0],dy=y-FPV.eye[2],h=Math.hypot(dx,dy),rel=Math.atan2(dx,-dy)-FPV.yaw,n=h/(h+AUF.near),beh=own?0:(1-Math.cos(rel))/2*n,d=Math.hypot(h,44);
+ return {d,pan:Math.sin(rel)*n*AUF.pan*k,g:(own?1.4:1.2)*(1-k*(1-(1-AUF.back*beh)/(own?1:1+d/AUF.fall))),lp:own?15000:Math.max(900,15000*Math.exp(-d*k/AUF.dark)*(1-.5*beh*k))}
+}
+function auCabin(){ // the hull between you and the arena: a little less top, a little body
+ if(auCab)return auCab;mixer();const a=ac.createBiquadFilter(),b=ac.createBiquadFilter();
+ a.type='highshelf';a.frequency.value=2600;a.gain.value=-4.5;b.type='peaking';b.frequency.value=280;b.Q.value=.8;b.gain.value=2.5;a.connect(b).connect(sfxBus);return auCab=a
+}
+function auAt(x,y,own=false,k=1){ // null outside first person. own = on your ship (no hull filter); k < 1 = less strictly placed
+ if(!auFp()||!Number.isFinite(x)||!Number.isFinite(y))return null;
+ const e=auEar(x,y,own,k);return {x,y,own,k,end:0,w:Math.min(1,Math.sqrt(e.g))*AUD.vol.sfx}
+}
+function auSpotIn(s,end){
+ s.end=Math.max(s.end,end);
+ if(!s.lp){const e=auEar(s.x,s.y,s.own,s.k);s.lp=ac.createBiquadFilter();s.lp.type='lowpass';s.lp.Q.value=.5;s.lp.frequency.value=e.lp;s.g=ac.createGain();s.g.gain.value=e.g;
+  s.pn=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();if(s.pn.pan)s.pn.pan.value=e.pan;s.lp.connect(s.g).connect(s.pn).connect(s.own?sfxBus:auCabin());auSpots.add(s)}
+ return s.lp
+}
+function auEvSpot(k,x,s,e){ // where an engine event sounds from in first person (null = in your head: rewards, announcements)
+ if(!auFp()||!e)return null;
+ if(k==='wave')return auTilt(e[3]??room.aim?.ang);
+ if(k==='use'){const i=e[1];if(!i)return null;const q=Engine.toW(room.c,i,room.P[i]?.u||0,room.c.PY);return auAt(q[0],q[1])}
+ if(AU_HEAD.has(k)||s===0&&AU_MINE.has(k))return null;
+ return auAt(e[1],e[2],s===0&&AU_OWN.has(k),k==='g'&&s!==0&&e[5]===0?.5:1)
+}
+const auTilt=a=>auAt(Math.cos(a??1.57)*230,Math.sin(a??1.57)*230); // the bowl over the middle, leaning toward its targets
+const AU_HEAD=new Set(['lv','rend','out','sw','mend','mevp','mevw','mevs','meve','mevt']),AU_MINE=new Set(['tr','cb','coin','cfx','ko','ls','crown','rsp']),
+ AU_OWN=new Set(['h','bl','mp','pulse','ult','g','shb','pg','phoenix','mevf','mevg']);
+function auHull(v){ // something struck your own ship: a short soft knock you feel through the seat
+ auVoice({w:'sine',f:122,f2:60,gl:.08,a:.003,d:.2,v:.085*v,must:1});auVoice({w:'noise',a:.003,d:.075,v:.05*v,lp:420,must:1});auVoice({w:'tri',f:176,f2:158,a:.004,d:.12,v:.022*v,lp:700,rv:.12,must:1})
+}
+// Continuous cockpit layer: three air voices for passing balls, one soft tone for a ball you are about to miss, engine hum.
+// Built when first person starts, silent while paused, removed when it ends.
+function auCkMake(){
+ mixer();const t=auNow(),L=auCk={src:[],air:[],duty:0,v:0,t,live:false};auCabin();
+ const F=(type,f,q)=>{const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b},G=()=>{const g=ac.createGain();g.gain.value=0;return g},
+  P=()=>ac.createStereoPanner?ac.createStereoPanner():ac.createGain(),O=(w,f)=>{const o=ac.createOscillator();if(WV[w])o.setPeriodicWave(WV[w]);else o.type=w;o.frequency.value=f;L.src.push([o,0]);return o};
+ for(let i=0;i<3;i++){const n=ac.createBufferSource(),bp=F('bandpass',600,1.1),lp=F('lowpass',2500,.5),g=G(),pn=P();n.buffer=WV.long||crackle;n.loop=true;L.src.push([n,i*1.3%n.buffer.duration]);
+  n.connect(bp).connect(lp).connect(g).connect(pn).connect(auCab);L.air.push({n,bp,lp,g,pn,id:null,l:0,free:0})}
+ {const o=O('triangle',220),lp=F('lowpass',400,.6),g=G(),pn=P();o.connect(lp).connect(g).connect(pn).connect(sfxBus);L.cue={o,lp,g,pn,id:null}}
+ {const a=O('saw',52),b=O('triangle',104),lp=F('lowpass',180,.7),g=G();a.connect(lp);b.connect(lp);lp.connect(g).connect(sfxBus);L.eng={a,b,lp,g}}
+ L.src.forEach(([n,o])=>n.buffer?n.start(t,o):n.start(t));return L
+}
+function auCkHush(L,t){L.live=false;for(const v of L.air){v.id=null;v.l=0;v.free=t+.2;v.g.gain.setTargetAtTime(0,t,.03)}L.cue.id=null;L.cue.g.gain.setTargetAtTime(0,t,.03);L.eng.g.gain.setTargetAtTime(0,t,.05)}
+function auCockpit(awake){
+ const t=auNow(),fp=auFp();
+ for(const s of auSpots){if(s.end+.25<t){s.pn.disconnect();s.g.disconnect();s.lp.disconnect();auSpots.delete(s);continue}
+  if(fp){const e=auEar(s.x,s.y,s.own,s.k);s.lp.frequency.setTargetAtTime(e.lp,t,.03);s.g.gain.setTargetAtTime(e.g,t,.03);s.pn.pan?.setTargetAtTime(e.pan,t,.03)}}
+ let L=auCk;const live=awake&&fp&&room.ph!=='over'&&AUD.opt.cabin;
+ if(!live){if(L){if(L.live)auCkHush(L,t);if(!fp||!AUD.opt.cabin){L.src.forEach(([n])=>n.stop(t+.5));auCk=null}}return}
+ if(!L)L=auCkMake();L.live=true;
+ const dt=Math.min(.1,t-L.t);L.t=t;const c=room.c,p=room.P[0],base=c.base?.(room.lv)||500,wide=width(p)*.5+(c.BR||10),cand=[];let miss=null;
+ if(room.ph==='play')for(const b of room.balls){
+  if(b.cap>=0||b.z>40)continue;const sp=Math.hypot(b.vx,b.vy);if(sp<60)continue;
+  const e=auEar(b.x,b.y);
+  if(e.d<420){ // air: louder when fast, close and coming at you; your own shots leaving stay faint
+   const vc=-(b.vx*(b.x-FPV.eye[0])+b.vy*(b.y-FPV.eye[2]))/e.d,q=auClamp((sp/base-.5)/1.6,0,1),px=(1-e.d/420)**2,w=auClamp((vc/sp+.3)/.9,0,1);
+   cand.push({b,e,vc,q,px,l:(.35+.65*q)*px*(.35+.65*w*w*(3-2*w))*(b.last===0&&vc<0?.25:1)})}
+  if(b.vy>30&&b.y<c.PY){const tt=(c.PY-b.y)/b.vy,u=b.x+b.vx*tt,m=L.cue.id===b.id?-3:6;
+   if(tt<.85&&Math.abs(u)<c.G+10&&Math.abs(u-p.u)>wide+m&&(L.cue.id===b.id||tt>.12)&&(!miss||tt<miss.tt))miss={b,u,tt}}
+ }
+ // --- air voices: a voice keeps its ball; it only moves to another one after fading out
+ cand.sort((a,b)=>b.l-a.l);const by=new Map(cand.map(k=>[k.b.id,k]));let sum=0;
+ const drop=v=>{v.id=null;v.l=0;v.free=t+.18;v.g.gain.setTargetAtTime(0,t,.035)};
+ for(const v of L.air)if(v.id!=null){const k=by.get(v.id);if(!k||k.l<.008)drop(v);else v.l=k.l}
+ for(const k of cand.slice(0,3)){if(k.l<.03||L.air.some(v=>v.id===k.b.id))continue;
+  const v=L.air.find(v=>v.id==null&&v.free<=t);if(v){v.id=k.b.id;v.l=k.l;v.fresh=1;continue}
+  if(L.air.every(v=>v.id!=null)){const w=L.air.reduce((a,b)=>a.l<b.l?a:b);if(k.l>w.l*1.4)drop(w)}}
+ for(const v of L.air)if(v.id!=null)sum+=v.l;
+ const sc=AUF.air/Math.max(1,Math.sqrt(sum*1.6));
+ for(const v of L.air){if(v.id==null)continue;const k=by.get(v.id),dp=auClamp(1/(1-k.vc/4200),.82,1.28),tc=v.fresh?.001:.035;v.fresh=0; // slight doppler
+  v.n.playbackRate.setTargetAtTime(dp,t,tc);v.bp.frequency.setTargetAtTime((420+900*k.q)*(.7+.6*k.px)*dp*(1-.25*(1-k.e.lp/15000)),t,tc);
+  v.lp.frequency.setTargetAtTime(1900+3000*k.px,t,tc);v.pn.pan?.setTargetAtTime(k.e.pan,t,tc);v.g.gain.setTargetAtTime(k.l*sc*k.e.g,t,.045)}
+ // --- miss tone: chord root, swells over the last .85 s, placed where the ball will cross; backs off when it would sound often
+ const cu=L.cue;L.duty+=((miss?1:0)-L.duty)*dt/8;
+ if(miss&&AUD.opt.cue){const k=1-miss.tt/.85,e=auEar(miss.u,c.PY),f=auMtof(auChordNow()[0]);
+  if(cu.id==null)cu.o.frequency.setTargetAtTime(f,t,.004);cu.id=miss.b.id;
+  cu.pn.pan?.setTargetAtTime(e.pan,t,.04);cu.lp.frequency.setTargetAtTime(320+500*k,t,.05);
+  cu.g.gain.setTargetAtTime(AUF.cue*k*(p.mag&&!p.pulse?.4:1)/(1+2.5*L.duty),t,.05)}
+ else if(cu.id!=null){cu.id=null;cu.g.gain.setTargetAtTime(0,t,.07)}
+ // --- engine: follows how fast the ship slides, a little more on boost
+ const vv=auClamp(Math.abs(p.vu||0)/Math.max(1,(cfg.move||460)*(c.SP||1)),0,1.6),bo=p.fast&&vv>.2?1:0;L.v+=(vv-L.v)*(1-Math.exp(-dt*7));
+ const E=L.eng,f=52*(1+.32*L.v+.12*bo);E.a.frequency.setTargetAtTime(f,t,.08);E.b.frequency.setTargetAtTime(f*2.008,t,.08);
+ E.lp.frequency.setTargetAtTime(170+150*L.v+70*bo,t,.08);E.g.gain.setTargetAtTime((.006+.007*L.v+.003*bo)*AUF.eng,t,.1)
 }
 const auClick=(pan,v=.02,hp=4500,at=0)=>auVoice({w:'metal',at,d:.014,v,hp,pan});
 // ---- shared musical material: SFX use the score's key so the whole game sounds "in tune" ----
@@ -180,11 +273,11 @@ const SFX={
   auVoice({w:'tri',f:auMtof(c[Math.random()*3|0]+24),d:.07,v:.014*k,pan,rv:.08})
  },
  bowlCharge(dur,n,ang){ // the floating bowl tilts toward its targets: metal creak, filtered swell, rising sub, quickening ticks
-  const q=auClamp(n/12,0,1),c=auChordNow(),pan=auPanAng(ang);dur=Math.max(.3,dur);auDep=auDepAng(ang);
+  const q=auClamp(n/12,0,1),c=auChordNow(),pan=auPanAng(ang);dur=Math.max(.3,dur);auDep=auDepAng(ang);auSpot=auTilt(ang);
   auVoice({w:'metal',a:dur*.5,d:dur*.5,v:.01,bp:700,bp2:1100,gl:dur,q:5,rate:.18,pan,must:1});   // tilt creak
   auVoice({w:'noise',a:dur,d:.06,v:.016+.02*q,bp:220,bp2:1500,gl:dur,q:1.6,pan,must:1,rv:.2});
   auVoice({w:'tri',f:55,f2:110,gl:dur,a:dur*.9,d:.08,v:.05+.03*q,must:1});
-  [.35,.62,.82].forEach((k,j)=>auVoice({w:'p12',f:auMtof(c[j]+12),at:dur*k,d:.06,v:.016+.01*j,lp:3000,pan,must:1}));auDep=0
+  [.35,.62,.82].forEach((k,j)=>auVoice({w:'p12',f:auMtof(c[j]+12),at:dur*k,d:.06,v:.016+.01*j,lp:3000,pan,must:1}));auDep=0;auSpot=null
  },
  wave(n,ang){ // bowl pours: sub push + noise whoosh + a cascade of release ticks (one per ball, up to 12) toward the tilt side
   const c=auChordNow(),q=auClamp(n/12,0,1),pan=auPanAng(ang),span=.08+.22*q;auDep=auDepAng(ang)*.8;if(n>=6)SFX.thump(.5+.5*q);
@@ -402,6 +495,8 @@ function arcadeImpact(k,x,s,e){
  auDep=k==='wave'||k==='lv'?0:typeof e?.[2]==='number'&&typeof x==='number'&&Math.abs(e[2])<2000?auDepY(e[2]):0;
  if(k==='h'&&s===0){auDep=0;auMus.streak++;auMus.best=Math.max(auMus.best,auMus.streak);const n=auMus.streak;
   if(n%5===0){SFX.streak(n);if(typeof PU_KEYS==='undefined'){const w={5:'NICE',10:'GREAT',15:'SUPERB'}[n]||(n%10===0?'COMBO':'');if(w)auSay(w,{at:.12,up:1})}}}
+ auSpot=auEvSpot(k,x,s,e);if(!auSpot&&auFp())auDep=0;
+ if(auSpot?.own&&(k==='h'||k==='g'||k==='shb'||k==='mevf'))auHull(k==='h'?.7:k==='g'?.7:.5);
  if(k==='h')SFX.hit(x,s);
  else if(k==='wall'&&e?.[4]===2){const pan=auPanX(x);auVoice({w:'noise',d:.02,v:.04,bp:4200,pan});[[1,.04],[2.76,.02],[5.4,.01]].forEach(([r,v])=>auVoice({w:'sine',f:820*r,d:.35,v,pan,rv:.35}))} // ice pillar
  else if(k==='wall'){SFX.wall(x,post,e?auSpeedAt(e[1],e[2]):1);if(post&&s===0&&room.P?.[0]?.lives>0&&auRate('phew',1.5))SFX.nearMiss(x)}
@@ -417,7 +512,7 @@ function arcadeImpact(k,x,s,e){
  else if(k==='mp')SFX.pulse(x,s);
  else if(EV_SFX[k])EV_SFX[k](x,s,e);
  else if(!AU_SKIP.has(k))SFX.generic(k,x);
- AUD.gain=1;auDep=0
+ AUD.gain=1;auDep=0;auSpot=null
 }
 // ---- continuous voices: magnet hum (all seats, quiet for others) + your charge riser; bowl wind-up ----
 // hazard loops (RULES room.hz): dust devils swirl (wind), gravity wells throb (sub hum); panned and depth-scaled to their position
@@ -432,6 +527,7 @@ function auHazards(awake){
    else{[41,43.5].forEach(f=>{const o=ac.createOscillator();o.frequency.value=f;o.connect(g);nodes.push(o)})}
    nodes.forEach(n=>n.start(t));v={g,pn,nodes,k:h.k};auHz.set(key,v)}
   let hx=h.x,hy=h.y;try{[hx,hy]=Engine.hzPos(room,h)}catch(e){}
+  if(auFp()){const e=auEar(hx,hy);v.pn.pan?.setTargetAtTime(e.pan,t,.04);v.g.gain.setTargetAtTime((h.k==='dd'?.035:.03)*e.g,t,.1);return}
   const dep=auDepY(hy);if(v.pn.pan)v.pn.pan.setTargetAtTime(auPanX(hx)*1.2,t,.1);
   v.g.gain.setTargetAtTime((h.k==='dd'?.035:.03)*(1-.6*dep),t,.2)});
  for(const [key,v] of auHz)if(!want.has(key)){v.g.gain.setTargetAtTime(0,t,.15);v.nodes.forEach(n=>{try{n.stop(t+.6)}catch(e){}});auHz.delete(key)}
@@ -443,16 +539,17 @@ function syncFields(){
  room.P.forEach((p,i)=>{if(p.lives>0)outSeen.delete(i)});
  const on=(p,i)=>awake&&p?.mag&&p.lives>0&&(i===0||!p.pulse);
  for(const [i,v] of fields){
-  if(on(room.P[i],i)&&v.pulse===!!room.P[i].pulse)continue;
+  if(on(room.P[i],i)&&v.pulse===!!room.P[i].pulse&&(i===0||!!v.sp===auFp()))continue;
+  if(v.sp)v.sp.end=t+.2;
   for(const g of v.gains){g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.03)}v.nodes.forEach(o=>o.stop(t+.2));fields.delete(i)
  }
- auHazards(awake);
+ auHazards(awake);auCockpit(awake);
  if(!awake){auLastHeld=0;auStepK=0;return}
  mixer();
  // bowl wind-up: the last ~1.2 s before a wave, while it tilts toward its targets
  if(room.ph==='play'&&room.wi<room.waves.length&&room.spT>0&&room.spT<1.2&&auBowlWi!==room.wi+room.lv*100){auBowlWi=room.wi+room.lv*100;SFX.bowlCharge(room.spT,room.waves[room.wi],room.aim?.ang)}
- // speed whoosh: a very fast ball rushing at your goal (once per ball per approach)
- if(room.ph==='play'&&room.P[0]?.lives>0){const A=room.c.A,base=room.c.base?.(room.lv)||500;
+ // speed whoosh: a very fast ball rushing at your goal (once per ball per approach); the cockpit's air voices replace it in first person
+ if(room.ph==='play'&&room.P[0]?.lives>0&&!(auCk&&auCk.live)){const A=room.c.A,base=room.c.base?.(room.lv)||500;
   for(const b of room.balls){if(b.z>0||b.cap>=0||b.last===0||b.vy<=0)continue;const sp=Math.hypot(b.vx,b.vy)/base;
    if(sp>1.45&&b.y>A-300&&b.y<A-80&&Math.abs(b.x)<A&&!auWhooshed.has(b.id)&&auRate('whoosh',.25)){auWhooshed.add(b.id);SFX.whoosh(b.x,sp)}}
   if(auWhooshed.size>64)auWhooshed.clear();
@@ -465,9 +562,9 @@ function syncFields(){
    const amp=ac.createGain(),a=ac.createOscillator(),b=ac.createOscillator(),lfo=ac.createOscillator(),depth=ac.createGain(),lp=ac.createBiquadFilter(),
     pan=me?0:-.6*Math.sin(i*2*Math.PI/room.P.length);
    a.setPeriodicWave(WV.p25);b.type='triangle';lp.type='lowpass';lp.Q.value=2;lp.frequency.value=300;
-   amp.gain.value=0;a.connect(lp);b.connect(lp);lp.connect(amp).connect(spatial(pan));
+   amp.gain.value=0;a.connect(lp);b.connect(lp);const q=me||!auFp()?null:Engine.toW(room.c,i,p.u,room.c.PY),sp=q&&auAt(q[0],q[1]);lp.connect(amp).connect(sp?auSpotIn(sp,1e9):spatial(pan));
    depth.gain.value=0;lfo.frequency.value=5;lfo.connect(depth).connect(amp.gain);
-   v={amp,lp,depth,lfo,nodes:[a,b,lfo],osc:[a,b],gains:[amp],pulse:!!p.pulse};
+   v={sp,amp,lp,depth,lfo,nodes:[a,b,lfo],osc:[a,b],gains:[amp],pulse:!!p.pulse};
    if(me){ // charge riser: detuned 12.5% pulse pair sweeping up an octave across the charge, low-passed, sent to the room
     const r1=ac.createOscillator(),r2=ac.createOscillator(),rlp=ac.createBiquadFilter(),rg=ac.createGain(),rs=ac.createGain();
     r1.setPeriodicWave(WV.p12);r2.setPeriodicWave(WV.p12);r2.detune.value=9;rlp.type='lowpass';rlp.Q.value=4;rlp.frequency.value=500;rg.gain.value=0;rs.gain.value=.25;
@@ -479,6 +576,7 @@ function syncFields(){
   }
   const held=room.balls.filter(b=>b.cap===i).length,q=auClamp(p.ch/charge(p),0,1),full=q>=1,
    base=auMtof((p.pulse?33:45)+[0,3,5,7,10,12][Math.min(5,held)])*(1+q*.12),lvl=(me?.03:.009)*(.7+.3*q);
+  if(v.sp)[v.sp.x,v.sp.y]=Engine.toW(room.c,i,p.u,room.c.PY);
   v.osc[0].frequency.setTargetAtTime(base,t,.03);v.osc[1].frequency.setTargetAtTime(base*1.5,t,.03);
   v.lp.frequency.setTargetAtTime(350+q*1200+held*120,t,.05);
   v.lfo.frequency.setTargetAtTime(full?9:4+held*1.4+q*3,t,.1);v.depth.gain.setTargetAtTime(lvl*(full?.5:.3),t,.05);
@@ -509,6 +607,7 @@ const AUDIO_BUSES=[['master','Master'],['music','Music'],['sfx','Effects'],['ui'
 const AUDIO_SETTINGS=AUDIO_BUSES.map(([key,label])=>({key,label,type:'range'})).concat([
  {key:'voice',label:'Announcer voice',type:'toggle',opt:1},{key:'amb',label:'Biome ambience',type:'toggle',opt:1},
  {key:'stems',label:'Adaptive music layers',type:'toggle',opt:1},{key:'uiSfx',label:'Menu sounds',type:'toggle',opt:1},
+ {key:'cabin',label:'Cockpit air and engine (first person)',type:'toggle',opt:1},{key:'cue',label:'Soft miss tone (first person)',type:'toggle',opt:1},
  {key:'thump',label:'Low thump (haptic feel)',type:'toggle',opt:1},{key:'mono',label:'Mono audio',type:'toggle',opt:1}]);
 function audioVolume(bus,v){ // bus: master|music|sfx|ui|voice|amb ; v 0..1 ; returns the current value
  if(bus==='music')return musicVolume(v);
@@ -516,7 +615,7 @@ function audioVolume(bus,v){ // bus: master|music|sfx|ui|voice|amb ; v 0..1 ; re
  if(v!=null){AUD.vol[bus]=auClamp(+v,0,1);auSave();auSetBuses()}
  return AUD.vol[bus]
 }
-function audioOption(key,v){ // key: voice|amb|stems|uiSfx|thump|mono ; returns the current value
+function audioOption(key,v){ // key: voice|amb|stems|uiSfx|cabin|cue|thump|mono ; returns the current value
  if(!(key in AUD.opt))return false;
  if(v!=null){AUD.opt[key]=!!v;auSave();if(key==='mono')auRoute();if(key==='amb')auAmbLevel();if(key==='thump'&&v&&ac)SFX.thump(1)}
  return AUD.opt[key]
@@ -891,7 +990,8 @@ function musicPump(){
  const lv0=musicLevel();if(lv0===3&&auMus.lastWant!==3&&playing)auSay('SUDDEN DEATH',{force:1});auMus.lastWant=lv0;
  if(muted||!AUD.musicOn){auMus.next=0;return}
  const t=auNow(),horizon=t+.2;
- const dip=(paused||panel.open)&&!auMus.force?.35:1; // jukebox plays clear even inside Settingsif(dip!==auMus.dip){auMus.dip=dip;auSetMusic(.2)}
+ const dip=(paused||panel.open)&&!auMus.force?.35:1; // jukebox plays clear even inside Settings
+ if(dip!==auMus.dip){auMus.dip=dip;auSetMusic(.2)}
  if(!auMus.next||auMus.next<t-.25){auMus.next=t+.06;auMus.step=0}
  while(auMus.next<horizon){
   const want=musicLevel();
