@@ -26,19 +26,32 @@ const COCKPIT=(()=>{
   o.beam=(p,r,tw,th,col,k)=>{const M=m.clone();a.set(...p);b2.set(...r);const len=a.distanceTo(b2),mid=a.clone().lerp(b2,.5);v.copy(b2).sub(a).normalize();q.setFromUnitVectors(new THREE.Vector3(0,1,0),v);m.multiply(new THREE.Matrix4().compose(mid,q,new THREE.Vector3(1,1,1)));o.b(0,0,0,tw,len,th,col,k,.1);m.copy(M);return o};
   o.geo=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));return g};
   return o}
+ // Sunlight through the canopy: every cabin surface looks along the sun ray and asks whether it leaves through glass or hits a post, a rib or the roof frame.
+ // sun = direction in ship space (it shifts a little as you slide and lean, so the patches of light wander over the dash), gl = roof half width, height, front, rear.
+ function sunlit(m,o){m.extensions={derivatives:true};m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,o);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vC;').replace('#include <begin_vertex>','#include <begin_vertex>\nvC=position;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+   varying vec3 vC;uniform vec3 uSun,uSunC;uniform vec4 uGlass;
+   float win(float v,float a,float b,float s){return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v));}`).replace('#include <color_fragment>',`#include <color_fragment>
+   {vec3 n=normalize(cross(dFdx(vC),dFdy(vC)));if(dot(n,vC)>0.)n=-n;vec3 L=uSun;float s=.7,sx=L.x<0.?-1.:1.;
+    vec2 a=(vC+L*((uGlass.y-vC.y)/L.y)).xz;float mid=(uGlass.z+uGlass.w)*.5; // where the ray meets the roof
+    float roof=win(a.x,-uGlass.x+.6,uGlass.x-.6,s)*win(a.y,uGlass.z+4.8,uGlass.w-.8,s)*(1.-win(a.x,-.45,.45,.3))*(1.-win(a.y,mid-.9,mid+.1,.3));
+    vec3 b=vC+L*((sx*${CW}.-vC.x)/L.x);float side=win(b.y,${SILL}.+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
+    float up=max(roof,side),k=up*max(dot(n,L),0.);
+    diffuseColor.rgb*=.8+uSunC*(1.5*k);diffuseColor.rgb+=uSunC*k*.045;}`)};return m}
  function grain(){const n=32,t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d');let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const v=Math.round((.93+.07*r()-(j%16===0||i%32===0?.07:0))*255);x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(i,j,1,1)}
   const T=new THREE.CanvasTexture(t);T.wrapS=T.wrapT=THREE.RepeatWrapping;T.magFilter=T.minFilter=THREE.NearestFilter;T.generateMipmaps=false;return T}
 
- // make(env): one cockpit per arena view. env: world (arena group), renderer, PC (seat colours), PAL (arena palette), shipFn (voxel design of your ship), fl (floor height)
- function make({world,renderer,PC,PAL,shipFn,fl}){
+ // make(env): one cockpit per arena view. env: sun (the key light), low (low quality: no light patches), world (arena group), renderer, PC (seat colours), PAL (arena palette), shipFn (voxel design of your ship), fl (floor height)
+ function make({world,renderer,PC,PAL,shipFn,fl,sun,low}){
   const gl=renderer.getContext(),me=PC[0].clone(),hex=k=>'#'+k.getHexString(),mix=(a,b,t)=>new THREE.Color(a).lerp(new THREE.Color(b),t);
   const D0='#141722',D1='#232736',D2='#30354a',D3='#434960',IV='#c9c4b4',LEA='#503a2e',LE2='#6a4d3a',BR='#a8864c',T1=hex(me),T2=hex(me.clone().multiplyScalar(.6)),T3=hex(me.clone().multiplyScalar(.36));
   const ship=new THREE.Group();ship.visible=false;world.add(ship);
   const cab=new THREE.Group();ship.add(cab); // sways a little; the hood does not
-  const tex=grain(),cabM=new THREE.MeshBasicMaterial({vertexColors:true,map:tex}),hoodM=new THREE.MeshBasicMaterial({vertexColors:true,map:tex});
+  const tex=grain(),sunU={uSun:{value:new THREE.Vector3(-.5,.8,.2)},uSunC:{value:new THREE.Color(1,1,1)},uGlass:{value:new THREE.Vector4(14.5,17,-16,6)}},cabM=(low?m=>m:sunlit)(new THREE.MeshBasicMaterial({vertexColors:true,map:tex}),sunU),hoodM=new THREE.MeshBasicMaterial({vertexColors:true,map:tex});
   // The cockpit always wins against the world outside (it is closer than anything), without clearing the depth picture the outline pass needs.
-  const near=o=>{o.frustumCulled=false;o.onBeforeRender=()=>gl.depthRange(0,.01);o.onAfterRender=()=>gl.depthRange(0,1);return o};
+  const near=o=>{o.frustumCulled=false;o.renderOrder=-5; /* first: what the cabin covers is never shaded */o.onBeforeRender=()=>gl.depthRange(0,.01);o.onAfterRender=()=>gl.depthRange(0,1);return o};
   let cabin=null,panel=null,key='',L=null,geo=null;
 
   // ---------- hood: the top view of your own ship design, stretched to the exact catching width ----------
@@ -111,7 +124,7 @@ const COCKPIT=(()=>{
    const pg=new THREE.PlaneGeometry(pw,ph);pg.applyMatrix4(new THREE.Matrix4().makeTranslation(0,cy,-ZD+.02));pg.applyMatrix4(rest);panel=new THREE.Mesh(pg,pM);panel.frustumCulled=false;ovG.add(panel);
    cvs.width=L.w*L.u;cvs.height=L.h*L.u;ptex.dispose();ptex.needsUpdate=true;A.panel={w:L.w*L.css,h:L.h*L.css,lift:L.lift,btn:L.btn};
    const t=py=>-wy(py)/-wz(py);
-   geo={hw,yw,zw,ww,sTop:wy(sTop),zTop:wz(sTop),qs:t(sTop+bw+.24),qr:t(top+bw*.8),qw:-(yw+.35)/-(zw-2.3),pr:hw/ZD,rr:rw/2/ZD*.8,zs,zt,TX,TY};
+   geo={hw,yw,zw,ww,sTop:wy(sTop),zTop:wz(sTop),qs:t(sTop+bw+.24),zr,qr:t(top+bw*.8),qw:-(yw+.35)/-(zw-2.3),pr:hw/ZD,rr:rw/2/ZD*.8,zs,zt,TX,TY};
    last=-1}
 
   // ---------- screens ----------
@@ -167,6 +180,8 @@ const COCKPIT=(()=>{
    hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-(F.back+PT));hood.scale.set(wd/55,1,F.back+PT+ZR);
    if(p.lives<lives)hit=1;lives=p.lives;hit=Math.max(0,hit-dt*.85);
    const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
+   {const L=sunU.uSun.value.copy(sun.position);L.x-=F.eye[0]*2.2;L.applyAxisAngle(ZA,-F.roll*4-cab.rotation.z);L.applyQuaternion(TQ.copy(world.quaternion).invert()).normalize();sunU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.4*hit))}
+   sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
    tint.copy(amb).multiplyScalar(dv).lerp(me,mg*.1).lerp(KICE,ice*.4).lerp(KRED,hs*.5);cabM.color.copy(tint);
    tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);hoodM.color.copy(tintH);
@@ -192,6 +207,7 @@ const COCKPIT=(()=>{
    dyn.instanceMatrix.needsUpdate=true;dyn.instanceColor.needsUpdate=true;
    if(last<0||clk-last>1/15){last=clk;screens(p)}
    lanes(p,c,wd);lane.visible=ship.visible=true;Object.assign(H0,{q:g,wd,hz:F.back+PT,hy:F.high-HOOD,hx:p.u-F.eye[0]});A.hides=hides}
+  const ZA=new THREE.Vector3(0,0,1),TQ=new THREE.Quaternion();
   const H0={q:null,wd:55,hz:58,hy:38,hx:0};
   // is this floor point (world x, z, height) behind the lower part of the cockpit? used by the 2D layer
   function hides(X,Y,hh){const e=FPV.eye,dx=X-e[0],dz=e[2]-Y,dy=e[1]-hh,ax=Math.abs(dx),g=H0.q;if(dy<=0)return false;
