@@ -40,7 +40,7 @@ const COCKPIT=(()=>{
    {vec3 n=normalize(cross(dFdx(vC),dFdy(vC)));if(dot(n,vC)>0.)n=-n;vec3 L=uSun;float s=.7,sx=L.x<0.?-1.:1.;
     vec2 a=(vC+L*((uGlass.y-vC.y)/L.y)).xz;float mid=(uGlass.z+uGlass.w)*.5; // where the ray meets the roof
     float roof=win(a.x,-uGlass.x+.6,uGlass.x-.6,s)*win(a.y,uGlass.z+4.8,uGlass.w-.8,s)*(1.-win(a.x,-.45,.45,.3))*(1.-win(a.y,mid-.9,mid+.1,.3));
-    vec3 b=vC+L*((sx*${CW}.-vC.x)/L.x);float side=win(b.y,${SILL.toFixed(3)}+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
+    vec3 b=vC+L*((sx*${CW.toFixed(3)}-vC.x)/L.x);float side=win(b.y,${SILL.toFixed(3)}+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
     float up=max(roof,side),k=up*max(dot(n,L),0.);
     float nv=max(dot(n,-normalize(vC)),0.);diffuseColor.rgb*=.74+uSunC*(1.35*k);diffuseColor.rgb+=uSunC*up*(.02*k+.3*pow(max(dot(reflect(normalize(vC),n),L),0.),22.))+(.35*diffuseColor.rgb+.02)*pow(1.-nv,4.);}`)};return m}
  function grain(){const n=128,t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d'),I=x.createImageData(n,n);let s=7;const r=()=>(s=s*16807%2147483647)/2147483647,a=new Float32Array(n*n);
@@ -197,7 +197,7 @@ const COCKPIT=(()=>{
    sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
    tint.copy(amb).multiplyScalar(dv).lerp(me,mg*.1).lerp(KICE,ice*.4).lerp(KRED,hs*.5);cabM.color.copy(tint);
-   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(1,1,1).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
+   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(.8,.8,.8).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
    // lamps, lever, needle
    const one=p.lives===1,warn=hs>.02?hs:one?(calm?.7:.55+.3*Math.sin(clk*2.2)):p.lives===2?.3:.08;
    const hw=g.hw,ww=g.ww,yw=g.yw,zw=g.zw,cx=hw+ww/2;let i=0;

@@ -168,37 +168,36 @@ const LOADOUT=(()=>{
 })();
 
 // ---------- Part 2, 3D looks. p4 makes one per arena view; everything lives under `world`, so the view's own dispose() cleans it up ----------
-LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock})=>{
+LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
  const {MR}=LOADOUT.T,box=new THREE.BoxGeometry(1,1,1),dm=new THREE.Object3D(),c=new THREE.Color(),K=h=>new THREE.Color(h);
  const mesh=(mat,n,sh)=>{const m=new THREE.InstancedMesh(box,mat,n);m.frustumCulled=false;m.castShadow=!!sh;m.receiveShadow=!!sh;m.setColorAt(0,c.set(0xffffff));m.count=0;m.n=0;m.max=n;world.add(m);return m};
- const solid=mesh(new THREE.MeshLambertMaterial(),760,true),glow=mesh(new THREE.MeshBasicMaterial(),260),faint=mesh(new THREE.MeshBasicMaterial({transparent:true,opacity:.2,depthWrite:false}),320),fog=mesh(new THREE.MeshLambertMaterial({emissive:0x23262f,transparent:true,opacity:.42,depthWrite:false}),900),all=[solid,glow,faint,fog];
+ const solid=mesh(new THREE.MeshLambertMaterial(),760,true),glow=mesh(new THREE.MeshBasicMaterial(),260),all=[solid,glow];
  const put=(m,x,y,z,w,h,d,col,ry=0,rx=0)=>{if(m.n>=m.max)return;dm.position.set(x,y,z);dm.rotation.set(rx,ry,0);dm.scale.set(w,h,d);dm.updateMatrix();m.setMatrixAt(m.n,dm.matrix);m.setColorAt(m.n++,col)};
  const ICE=K(0xbfe6f6),ICE2=K(0xf2fbff),STEEL=K(0x3c4152),INK=K(0xf4f0e6),SM=[K(0xb9bcc6),K(0xa4a8b4),K(0xced0d6),K(0x9094a2)],COL={smoke:SM[0],freeze:ICE,mine:STEEL};
- const twins=[],mem=new Map(),ice=[],streak=[];let T=0;
+ const twins=[],mem=new Map(),streak=[];let T=0;
  const twin=i=>twins[i]??=(()=>{const g=seats[i].ship.clone();g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.castShadow=false}});g.visible=false;seats[i].g.add(g);return {g,k:0,x:0}})();
  const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
  return {
-  fx(e){const [k,x,y,s]=e,h=fl(x,y),pc=PC[s]||INK;
-   if(k==='tac'){const id=LOADOUT.TACS[e[4]]?.id;debris(x,h+10,y,5,[pc,INK],90,120,2.6,.5,.5);
+  fx(e){const [k,x,y,s]=e,pc=PC[s]||INK;
+   if(k==='tac'){const id=LOADOUT.TACS[e[4]]?.id;fx.burst('spark',x,y,10,{n:12,col:pc,col2:INK,speed:190,up:110,size:.75});fx.burst('glow',x,y,10,{n:1,col:pc,size:.7,alpha:.35});
     if(id==='dash'){const p=room.P[s];streak.push({s,t:0,a:p.u,b:p.dtx||p.u})}
-    else if(id==='wall')debris(x,h+4,y,10,[pc,STEEL],70,160,3.4,.7)}
+    else if(id==='wall'){fx.burst('dust',x,y,4,{n:14,col:0xb9b2a6});fx.burst('shard',x,y,6,{n:8,col:STEEL,size:.7,up:140})}}
    else if(k==='tbx'){const id=LOADOUT.TACS[e[4]]?.id;
-    if(id==='freeze'){ripple(x,y,'#cfeefa',420);debris(x,h+8,y,18,[ICE,ICE2],150,170,4,1);ice.push({x,y,t:0})}
-    else if(id==='smoke'){ripple(x,y,'#b9bcc6',360);debris(x,h+10,y,14,SM,130,110,6,.9,.1,.8)}
-    else if(id==='mine'){ripple(x,y,'#'+pc.getHexString(),300)}
-    else{ripple(x,y,'#'+pc.getHexString(),620);shock(x,y,90,pc,.4,false);debris(x,h+8,y,16,[pc,INK],240,140,3.4,.8)}}
-   else if(k==='tfz'){debris(x,h+16,y,12,[ICE,ICE2],90,190,4,.9)}
-   else if(k==='twl'){debris(x,h+12,y,e[4]?5:14,[pc,INK,STEEL],110,130,e[4]?3:4.5,.8)}
-   else if(k==='ulx'){shock(x,y,170,pc,.6,false);ripple(x,y,'#'+pc.getHexString(),e[4]===2?760:420);debris(x,h+10,y,14,[pc,INK],180,180,4,1.2,.4)}},
+    if(id==='freeze'){fx.ring(x,y,150,{col:ICE,life:.6,alpha:.75,width:1.4});fx.shell(x,y,125,{col:ICE,life:.5});fx.burst('ice',x,y,10,{n:34,col:ICE,col2:ICE2,speed:260,up:220});fx.burst('snow',x,y,12,{n:40,col:0xffffff,r:70});fx.frost(x,y,125,2.6)}
+    else if(id==='smoke')fx.ring(x,y,130,{col:SM[0],life:.5,alpha:.45});
+    else if(id==='mine')fx.ring(x,y,110,{col:pc,life:.45});
+    else{fx.ring(x,y,190,{col:pc,life:.55});fx.shell(x,y,90,{col:pc,life:.4});fx.burst('spark',x,y,10,{n:36,col:pc,col2:INK,speed:360,up:180});fx.burst('glow',x,y,10,{n:1,col:pc,size:1.6,alpha:.5})}}
+   else if(k==='tfz'){fx.burst('ice',x,y,14,{n:16,col:ICE,col2:ICE2,up:190});fx.burst('snow',x,y,14,{n:14,col:0xffffff})}
+   else if(k==='twl'){fx.burst('shard',x,y,12,{n:e[4]?6:16,col:pc,col2:STEEL,up:140});fx.burst('dust',x,y,6,{n:e[4]?4:12,col:0xb9b2a6})}
+   else if(k==='ulx'){const R=e[4]===2?300:200;fx.shell(x,y,170,{col:pc,life:.6});fx.ring(x,y,R,{col:pc,life:.7,width:1.3});fx.burst('spark',x,y,10,{n:40,col:pc,col2:INK,speed:380,up:200});fx.burst('glint',x,y,14,{n:12,col:pc,col2:INK,up:170,life:1.3})}},
   draw(dt,off){T+=dt;for(const m of all)m.n=0;const r=room,seen=new Set();
    if(!off)for(const q of r.tb||[]){seen.add(q.id);let o=mem.get(q.id);if(!o)mem.set(q.id,o={x:q.x,y:q.y,a:0,k:0,hp:3});
     const j=1-Math.exp(-dt*24);o.x+=(q.x-o.x)*j;o.y+=(q.y-o.y)*j;o.a+=dt;const x=o.x,z=o.y,h=fl(x,z),pc=PC[q.s]||INK;
     if(q.k==='shell'){const cc=COL[q.tk]||INK,b=Math.sin(o.a*9)*3;put(solid,x,h+20+b,z,13,13,13,cc,o.a*5,o.a*4);put(glow,x,h+20+b,z,17,4,4,pc,o.a*5);put(glow,x,h+20+b,z,4,4,17,pc,o.a*5);
-     if(dt>0&&(o.k-=dt)<=0){o.k=.03;debris(x,h+18,z,1,[cc,pc],14,14,3.4,.4,.05)}}
+     if(dt>0&&(o.k-=dt)<=0){o.k=.03;fx.burst('fine',x,z,18,{n:2,col:cc,col2:pc,speed:26,up:18,grav:20})}}
     else if(q.k==='smoke'){ // low and wide: it covers the balls, but from your seat you still look over the top
-     const mine=q.s===0||r.mode==='team'&&r.P[q.s].team===r.P[0].team,k=ease(o.a/.35)*ease(q.t/.8),m=mine?faint:fog,n=mine?60:210,R=q.r||125;
-     for(let i=0;i<n;i++){const a=i*2.39996+T*.05*(i%2?1:-1),d=Math.sqrt((i+.5)/n)*(R-12)*(.55+.45*k),w=((mine?20:18)+i*7%13)*k,X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d;
-      put(m,X,fl(X,Z)+(6+(i*5%7)*3.6*Math.sqrt(1-d/R))*k+Math.sin(T*1.3+i)*2,Z,w,w*.8,w,c.copy(SM[i%4]).lerp(pc,mine?.45:.05),i*1.3+T*(i%2?.25:-.2))}
+     const mine=q.s===0||r.mode==='team'&&r.P[q.s].team===r.P[0].team,k=ease(o.a/.35)*ease(q.t/.8),R=q.r||125;
+     if(dt>0&&q.t>.5&&(o.k-=dt)<=0){const first=!o.on;o.on=1;o.k=.11;fx.burst('smoke',x,z,first?10:12,{n:first?26:7,r:R-26,col:mine?0xb4b9c4:0x8e929e,col2:mine?pc:0xc6c9d0,speed:first?60:12,up:first?30:12,size:mine?1.3:1.9,alpha:mine?.2:.62,life:1})}
      if(mine)for(let i=0;i<24;i++){const a=i/24*tau+T*.2,X=x+Math.cos(a)*R,Z=z+Math.sin(a)*R;put(glow,X,fl(X,Z)+2,Z,5*k,2,5*k,pc,-a)}}
     else if(q.k==='wall'){o.hp+=(q.hp-o.hp)*Math.min(1,dt*10);const up=ease(o.a/.25)*ease(q.t/.35),w=(q.w||62)*2/6,S=q.s;
      for(let row=0;row<3;row++)for(let i=0;i<6+row%2;i++){const f=Math.max(0,Math.min(1,o.hp-row));if(f<.05)continue;const half=row%2&&(i===0||i===6),u=(q.u||0)+(row%2?half?(i?3*w-w*.25:-3*w+w*.25):(i-3)*w:(i-2.5)*w),[X,Z]=toW(S,u,PY-32);
@@ -211,7 +210,6 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock})=>{
     else if(q.k==='curve'){const k=ease(q.t/.3)*ease(o.a/.12);for(let i=0;i<4;i++){const a=i*tau/4+tau/8,R=22+8*(1-k)+Math.sin(T*8)*2;put(glow,x+Math.cos(a)*R,h+20,z+Math.sin(a)*R,9*k,4,4,pc,-a)}
      for(const b of r.balls)if(b.last===q.s&&!b.z&&b.cap<0){const v=Math.hypot(b.vx,b.vy)||1;for(let i=1;i<4;i++){const X=b.x-b.vx/v*i*15,Z=b.y-b.vy/v*i*15;put(glow,X,fl(X,Z)+BR,Z,(8-i*1.8)*k,3,3,pc,-Math.atan2(b.vy,b.vx)+Math.PI/2)}}}}
    for(const id of mem.keys())if(!seen.has(id))mem.delete(id);
-   for(let i=ice.length-1;i>=0;i--){const o=ice[i];o.t+=dt;if(o.t>1.5||off){ice.splice(i,1);continue}const k=ease(o.t/.12)*ease((1.5-o.t)/.4);for(let j=0;j<14;j++){const a=j*2.39996,d=16+Math.sqrt(j/14)*88,X=o.x+Math.cos(a)*d,Z=o.y+Math.sin(a)*d;put(solid,X,fl(X,Z)+(8+j%4*3)*k*.5,Z,7,(12+j%4*7)*k,7,j%3?ICE:ICE2,a,.25*Math.cos(j))}}
    for(let i=streak.length-1;i>=0;i--){const o=streak[i];o.t+=dt;const p=r.P[o.s];if(o.t>.45||off||!p){streak.splice(i,1);continue}const f=1-o.t/.45,n=9,S=o.s,b=p.u;for(let j=0;j<n;j++)for(const v of [-12,0,12]){const u=o.a+(b-o.a)*(j+.5)/n,[X,Z]=toW(S,u,PY+v);put(glow,X,fl(X,Z)+12,Z,Math.abs(b-o.a)/n*.7,2.5*f*(j+2)/n+.4,2.5,c.copy(PC[S]).lerp(INK,v?0:.6),-S*tau/N)}}
    for(let i=0;i<N;i++){const p=r.P[i],on=!off&&p.lives>0&&!p.disabled;
     const w=twins[i],want=on&&p.twn>0?1:0;if(want||w){const t=w||twin(i);if(want&&t.k<.02)t.x=p.twu;t.k+=(want-t.k)*Math.min(1,dt*9);t.x+=((p.twu||0)-t.x)*(1-Math.exp(-dt*26));t.g.visible=t.k>.02;

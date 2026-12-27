@@ -1395,22 +1395,12 @@ function rulesStatus(){
 function rulesOverlay(){
  if(!view||!view.project)return;const P=Math.max(1,typeof pixSize==='number'?pixSize:2),S=v=>Math.max(P,Math.round(v/P)*P);
  const px=(x,y,h=2)=>view.project(x,y,view.height(x,y)+h),dot=(x,y,s,col,a)=>{if(FPV.was){if(x<-99)return;s=Math.max(P,s*.7*FPV.px/scale);a*=.6}g.globalAlpha=a;g.fillStyle=col;g.fillRect(Math.round((x-s/2)/P)*P,Math.round((y-s/2)/P)*P,s,s)};
- const gt=room.gt||0,hzA=room.mode==='practice'||room.mode==='daily'&&(room.tw||[]).includes('storm')?1:Math.max(0,Math.min(1,(gt-50)/15));
+ 
  g.save();
- // hazards: dotted floor rings and textures, fade in with the hazard strength
- if(room.ph!=='lobby')for(const h of room.hz||[]){
-  const [hx,hy]=Engine.hzPos(room,h),col=HAZARDS[h.k]?.col||'#fff',a=.25+.5*hzA,s=S(scale*7);
-  if(h.k==='ip'){const [bx,by]=px(hx,hy,0),[,ty]=px(hx,hy,46),w=S((FPV.was?FPV.px:scale)*h.r*1.6);if(bx<-99)continue;g.globalAlpha=.9;g.fillStyle='#9fc4d4';g.fillRect(Math.round(bx-w/2),Math.round(ty),w,Math.round(by-ty));g.fillStyle=col;g.fillRect(Math.round(bx-w/2),Math.round(ty),Math.round(w/2),Math.round(by-ty));g.fillRect(Math.round(bx-w/2),Math.round(ty)-P,w,P*2);continue}
-  const n=Math.max(12,Math.floor(h.r/5));
-  if(h.k==='gw'){for(let ring=1;ring<=3;ring++){const rr=h.r*ring/3*(1-((gt*.5)%1)/3),m=Math.floor(n*ring/3);for(let i=0;i<m;i++){const an=i/m*tau+gt*(.6/ring),[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,s,col,a*(.35+.2*ring))}}const [cx0,cy0]=px(hx,hy);dot(cx0,cy0,s*2,'#1a1430',.9*a);continue}
-  if(h.k==='dd'){for(let i=0;i<28;i++){const f=i/28,an=f*tau*2.2+gt*5,rr=h.r*f,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr,4+f*26);dot(x,y,s,col,a*(1-f*.5))}continue}
-  for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(hx+Math.cos(an)*h.r,hy+Math.sin(an)*h.r);dot(x,y,s,col,a)}
-  for(let i=0;i<14;i++){const an=i*2.399,rr=h.r*Math.sqrt((i+.5)/14)*.9,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,h.k==='ic'?s*2:s,col,a*(h.k==='ic'?.45+.3*Math.sin(gt*2+i):.6))}
- }
- // pick-ups: a small floating tile with a picture of what it does, blinking before it expires
- for(const q of room.pu||[]){const d=PICKUPS[q.k];if(!d)continue;if(q.t<3&&(clock*6|0)%2)continue;
-  const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),[sx,sy]=px(q.x,q.y,1),w=(FPV.was?FPV.px:scale)*28;if(x<-99)continue;
-  g.globalAlpha=.3;g.fillStyle='#000';g.beginPath();g.ellipse(sx,sy,w*.5,w*.26,0,0,tau);g.fill();g.globalAlpha=1;g.fillStyle='#0b0e18';rrect(x-w/2,y-w/2,w,w,w*.24);g.fill();g.strokeStyle=d.col;g.lineWidth=Math.max(1.2,w*.07);g.stroke();iconDraw(q.k,g,x,y,w*.68/8.4)}
+  // hazards and the glass balls of the pick-ups: fx.js draws them in 3D. Here: the picture of what a pick-up does, blinking before it expires
+  for(const q of room.pu||[]){if(!PICKUPS[q.k]||q.t<3&&(clock*6|0)%2)continue;
+   const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),w=(FPV.was?FPV.px:scale)*20;if(x<-99)continue;
+   g.globalAlpha=.62;g.fillStyle='#0b0d15';g.beginPath();g.arc(x,y,w*.72,0,tau);g.fill();g.globalAlpha=1;iconDraw(q.k,g,x,y,w/8.4)}
  // hidden ghost balls keep a faint outline so nothing is unfair
  for(const b of room.balls)if(b.t==='gh'&&!b.z&&!Engine.ghostVis(room,b)){const n=10;for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(b.x+Math.cos(an)*11,b.y+Math.sin(an)*11,10);dot(x,y,P,'#c4cbe6',.5)}}
  // team / personality tags under each seat label
@@ -1903,37 +1893,36 @@ const LOADOUT=(()=>{
 })();
 
 // ---------- Part 2, 3D looks. p4 makes one per arena view; everything lives under `world`, so the view's own dispose() cleans it up ----------
-LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock})=>{
+LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
  const {MR}=LOADOUT.T,box=new THREE.BoxGeometry(1,1,1),dm=new THREE.Object3D(),c=new THREE.Color(),K=h=>new THREE.Color(h);
  const mesh=(mat,n,sh)=>{const m=new THREE.InstancedMesh(box,mat,n);m.frustumCulled=false;m.castShadow=!!sh;m.receiveShadow=!!sh;m.setColorAt(0,c.set(0xffffff));m.count=0;m.n=0;m.max=n;world.add(m);return m};
- const solid=mesh(new THREE.MeshLambertMaterial(),760,true),glow=mesh(new THREE.MeshBasicMaterial(),260),faint=mesh(new THREE.MeshBasicMaterial({transparent:true,opacity:.2,depthWrite:false}),320),fog=mesh(new THREE.MeshLambertMaterial({emissive:0x23262f,transparent:true,opacity:.42,depthWrite:false}),900),all=[solid,glow,faint,fog];
+ const solid=mesh(new THREE.MeshLambertMaterial(),760,true),glow=mesh(new THREE.MeshBasicMaterial(),260),all=[solid,glow];
  const put=(m,x,y,z,w,h,d,col,ry=0,rx=0)=>{if(m.n>=m.max)return;dm.position.set(x,y,z);dm.rotation.set(rx,ry,0);dm.scale.set(w,h,d);dm.updateMatrix();m.setMatrixAt(m.n,dm.matrix);m.setColorAt(m.n++,col)};
  const ICE=K(0xbfe6f6),ICE2=K(0xf2fbff),STEEL=K(0x3c4152),INK=K(0xf4f0e6),SM=[K(0xb9bcc6),K(0xa4a8b4),K(0xced0d6),K(0x9094a2)],COL={smoke:SM[0],freeze:ICE,mine:STEEL};
- const twins=[],mem=new Map(),ice=[],streak=[];let T=0;
+ const twins=[],mem=new Map(),streak=[];let T=0;
  const twin=i=>twins[i]??=(()=>{const g=seats[i].ship.clone();g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.castShadow=false}});g.visible=false;seats[i].g.add(g);return {g,k:0,x:0}})();
  const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
  return {
-  fx(e){const [k,x,y,s]=e,h=fl(x,y),pc=PC[s]||INK;
-   if(k==='tac'){const id=LOADOUT.TACS[e[4]]?.id;debris(x,h+10,y,5,[pc,INK],90,120,2.6,.5,.5);
+  fx(e){const [k,x,y,s]=e,pc=PC[s]||INK;
+   if(k==='tac'){const id=LOADOUT.TACS[e[4]]?.id;fx.burst('spark',x,y,10,{n:12,col:pc,col2:INK,speed:190,up:110,size:.75});fx.burst('glow',x,y,10,{n:1,col:pc,size:.7,alpha:.35});
     if(id==='dash'){const p=room.P[s];streak.push({s,t:0,a:p.u,b:p.dtx||p.u})}
-    else if(id==='wall')debris(x,h+4,y,10,[pc,STEEL],70,160,3.4,.7)}
+    else if(id==='wall'){fx.burst('dust',x,y,4,{n:14,col:0xb9b2a6});fx.burst('shard',x,y,6,{n:8,col:STEEL,size:.7,up:140})}}
    else if(k==='tbx'){const id=LOADOUT.TACS[e[4]]?.id;
-    if(id==='freeze'){ripple(x,y,'#cfeefa',420);debris(x,h+8,y,18,[ICE,ICE2],150,170,4,1);ice.push({x,y,t:0})}
-    else if(id==='smoke'){ripple(x,y,'#b9bcc6',360);debris(x,h+10,y,14,SM,130,110,6,.9,.1,.8)}
-    else if(id==='mine'){ripple(x,y,'#'+pc.getHexString(),300)}
-    else{ripple(x,y,'#'+pc.getHexString(),620);shock(x,y,90,pc,.4,false);debris(x,h+8,y,16,[pc,INK],240,140,3.4,.8)}}
-   else if(k==='tfz'){debris(x,h+16,y,12,[ICE,ICE2],90,190,4,.9)}
-   else if(k==='twl'){debris(x,h+12,y,e[4]?5:14,[pc,INK,STEEL],110,130,e[4]?3:4.5,.8)}
-   else if(k==='ulx'){shock(x,y,170,pc,.6,false);ripple(x,y,'#'+pc.getHexString(),e[4]===2?760:420);debris(x,h+10,y,14,[pc,INK],180,180,4,1.2,.4)}},
+    if(id==='freeze'){fx.ring(x,y,150,{col:ICE,life:.6,alpha:.75,width:1.4});fx.shell(x,y,125,{col:ICE,life:.5});fx.burst('ice',x,y,10,{n:34,col:ICE,col2:ICE2,speed:260,up:220});fx.burst('snow',x,y,12,{n:40,col:0xffffff,r:70});fx.frost(x,y,125,2.6)}
+    else if(id==='smoke')fx.ring(x,y,130,{col:SM[0],life:.5,alpha:.45});
+    else if(id==='mine')fx.ring(x,y,110,{col:pc,life:.45});
+    else{fx.ring(x,y,190,{col:pc,life:.55});fx.shell(x,y,90,{col:pc,life:.4});fx.burst('spark',x,y,10,{n:36,col:pc,col2:INK,speed:360,up:180});fx.burst('glow',x,y,10,{n:1,col:pc,size:1.6,alpha:.5})}}
+   else if(k==='tfz'){fx.burst('ice',x,y,14,{n:16,col:ICE,col2:ICE2,up:190});fx.burst('snow',x,y,14,{n:14,col:0xffffff})}
+   else if(k==='twl'){fx.burst('shard',x,y,12,{n:e[4]?6:16,col:pc,col2:STEEL,up:140});fx.burst('dust',x,y,6,{n:e[4]?4:12,col:0xb9b2a6})}
+   else if(k==='ulx'){const R=e[4]===2?300:200;fx.shell(x,y,170,{col:pc,life:.6});fx.ring(x,y,R,{col:pc,life:.7,width:1.3});fx.burst('spark',x,y,10,{n:40,col:pc,col2:INK,speed:380,up:200});fx.burst('glint',x,y,14,{n:12,col:pc,col2:INK,up:170,life:1.3})}},
   draw(dt,off){T+=dt;for(const m of all)m.n=0;const r=room,seen=new Set();
    if(!off)for(const q of r.tb||[]){seen.add(q.id);let o=mem.get(q.id);if(!o)mem.set(q.id,o={x:q.x,y:q.y,a:0,k:0,hp:3});
     const j=1-Math.exp(-dt*24);o.x+=(q.x-o.x)*j;o.y+=(q.y-o.y)*j;o.a+=dt;const x=o.x,z=o.y,h=fl(x,z),pc=PC[q.s]||INK;
     if(q.k==='shell'){const cc=COL[q.tk]||INK,b=Math.sin(o.a*9)*3;put(solid,x,h+20+b,z,13,13,13,cc,o.a*5,o.a*4);put(glow,x,h+20+b,z,17,4,4,pc,o.a*5);put(glow,x,h+20+b,z,4,4,17,pc,o.a*5);
-     if(dt>0&&(o.k-=dt)<=0){o.k=.03;debris(x,h+18,z,1,[cc,pc],14,14,3.4,.4,.05)}}
+     if(dt>0&&(o.k-=dt)<=0){o.k=.03;fx.burst('fine',x,z,18,{n:2,col:cc,col2:pc,speed:26,up:18,grav:20})}}
     else if(q.k==='smoke'){ // low and wide: it covers the balls, but from your seat you still look over the top
-     const mine=q.s===0||r.mode==='team'&&r.P[q.s].team===r.P[0].team,k=ease(o.a/.35)*ease(q.t/.8),m=mine?faint:fog,n=mine?60:210,R=q.r||125;
-     for(let i=0;i<n;i++){const a=i*2.39996+T*.05*(i%2?1:-1),d=Math.sqrt((i+.5)/n)*(R-12)*(.55+.45*k),w=((mine?20:18)+i*7%13)*k,X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d;
-      put(m,X,fl(X,Z)+(6+(i*5%7)*3.6*Math.sqrt(1-d/R))*k+Math.sin(T*1.3+i)*2,Z,w,w*.8,w,c.copy(SM[i%4]).lerp(pc,mine?.45:.05),i*1.3+T*(i%2?.25:-.2))}
+     const mine=q.s===0||r.mode==='team'&&r.P[q.s].team===r.P[0].team,k=ease(o.a/.35)*ease(q.t/.8),R=q.r||125;
+     if(dt>0&&q.t>.5&&(o.k-=dt)<=0){const first=!o.on;o.on=1;o.k=.11;fx.burst('smoke',x,z,first?10:12,{n:first?26:7,r:R-26,col:mine?0xb4b9c4:0x8e929e,col2:mine?pc:0xc6c9d0,speed:first?60:12,up:first?30:12,size:mine?1.3:1.9,alpha:mine?.2:.62,life:1})}
      if(mine)for(let i=0;i<24;i++){const a=i/24*tau+T*.2,X=x+Math.cos(a)*R,Z=z+Math.sin(a)*R;put(glow,X,fl(X,Z)+2,Z,5*k,2,5*k,pc,-a)}}
     else if(q.k==='wall'){o.hp+=(q.hp-o.hp)*Math.min(1,dt*10);const up=ease(o.a/.25)*ease(q.t/.35),w=(q.w||62)*2/6,S=q.s;
      for(let row=0;row<3;row++)for(let i=0;i<6+row%2;i++){const f=Math.max(0,Math.min(1,o.hp-row));if(f<.05)continue;const half=row%2&&(i===0||i===6),u=(q.u||0)+(row%2?half?(i?3*w-w*.25:-3*w+w*.25):(i-3)*w:(i-2.5)*w),[X,Z]=toW(S,u,PY-32);
@@ -1946,7 +1935,6 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock})=>{
     else if(q.k==='curve'){const k=ease(q.t/.3)*ease(o.a/.12);for(let i=0;i<4;i++){const a=i*tau/4+tau/8,R=22+8*(1-k)+Math.sin(T*8)*2;put(glow,x+Math.cos(a)*R,h+20,z+Math.sin(a)*R,9*k,4,4,pc,-a)}
      for(const b of r.balls)if(b.last===q.s&&!b.z&&b.cap<0){const v=Math.hypot(b.vx,b.vy)||1;for(let i=1;i<4;i++){const X=b.x-b.vx/v*i*15,Z=b.y-b.vy/v*i*15;put(glow,X,fl(X,Z)+BR,Z,(8-i*1.8)*k,3,3,pc,-Math.atan2(b.vy,b.vx)+Math.PI/2)}}}}
    for(const id of mem.keys())if(!seen.has(id))mem.delete(id);
-   for(let i=ice.length-1;i>=0;i--){const o=ice[i];o.t+=dt;if(o.t>1.5||off){ice.splice(i,1);continue}const k=ease(o.t/.12)*ease((1.5-o.t)/.4);for(let j=0;j<14;j++){const a=j*2.39996,d=16+Math.sqrt(j/14)*88,X=o.x+Math.cos(a)*d,Z=o.y+Math.sin(a)*d;put(solid,X,fl(X,Z)+(8+j%4*3)*k*.5,Z,7,(12+j%4*7)*k,7,j%3?ICE:ICE2,a,.25*Math.cos(j))}}
    for(let i=streak.length-1;i>=0;i--){const o=streak[i];o.t+=dt;const p=r.P[o.s];if(o.t>.45||off||!p){streak.splice(i,1);continue}const f=1-o.t/.45,n=9,S=o.s,b=p.u;for(let j=0;j<n;j++)for(const v of [-12,0,12]){const u=o.a+(b-o.a)*(j+.5)/n,[X,Z]=toW(S,u,PY+v);put(glow,X,fl(X,Z)+12,Z,Math.abs(b-o.a)/n*.7,2.5*f*(j+2)/n+.4,2.5,c.copy(PC[S]).lerp(INK,v?0:.6),-S*tau/N)}}
    for(let i=0;i<N;i++){const p=r.P[i],on=!off&&p.lives>0&&!p.disabled;
     const w=twins[i],want=on&&p.twn>0?1:0;if(want||w){const t=w||twin(i);if(want&&t.k<.02)t.x=p.twu;t.k+=(want-t.k)*Math.min(1,dt*9);t.x+=((p.twu||0)-t.x)*(1-Math.exp(-dt*26));t.g.visible=t.k>.02;
@@ -3578,7 +3566,7 @@ const COCKPIT=(()=>{
    {vec3 n=normalize(cross(dFdx(vC),dFdy(vC)));if(dot(n,vC)>0.)n=-n;vec3 L=uSun;float s=.7,sx=L.x<0.?-1.:1.;
     vec2 a=(vC+L*((uGlass.y-vC.y)/L.y)).xz;float mid=(uGlass.z+uGlass.w)*.5; // where the ray meets the roof
     float roof=win(a.x,-uGlass.x+.6,uGlass.x-.6,s)*win(a.y,uGlass.z+4.8,uGlass.w-.8,s)*(1.-win(a.x,-.45,.45,.3))*(1.-win(a.y,mid-.9,mid+.1,.3));
-    vec3 b=vC+L*((sx*${CW}.-vC.x)/L.x);float side=win(b.y,${SILL.toFixed(3)}+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
+    vec3 b=vC+L*((sx*${CW.toFixed(3)}-vC.x)/L.x);float side=win(b.y,${SILL.toFixed(3)}+.4,uGlass.y-.6,s)*win(b.z,uGlass.z*1.3+.8,9.,s)*step(abs(a.x),900.); // or the side window
     float up=max(roof,side),k=up*max(dot(n,L),0.);
     float nv=max(dot(n,-normalize(vC)),0.);diffuseColor.rgb*=.74+uSunC*(1.35*k);diffuseColor.rgb+=uSunC*up*(.02*k+.3*pow(max(dot(reflect(normalize(vC),n),L),0.),22.))+(.35*diffuseColor.rgb+.02)*pow(1.-nv,4.);}`)};return m}
  function grain(){const n=128,t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d'),I=x.createImageData(n,n);let s=7;const r=()=>(s=s*16807%2147483647)/2147483647,a=new Float32Array(n*n);
@@ -3735,7 +3723,7 @@ const COCKPIT=(()=>{
    sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
    tint.copy(amb).multiplyScalar(dv).lerp(me,mg*.1).lerp(KICE,ice*.4).lerp(KRED,hs*.5);cabM.color.copy(tint);
-   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(1,1,1).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
+   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(.8,.8,.8).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
    // lamps, lever, needle
    const one=p.lives===1,warn=hs>.02?hs:one?(calm?.7:.55+.3*Math.sin(clk*2.2)):p.lives===2?.3:.08;
    const hw=g.hw,ww=g.ww,yw=g.yw,zw=g.zw,cx=hw+ww/2;let i=0;
@@ -5071,6 +5059,473 @@ const WORLD=(()=>{
    float wx=f3(cq*vec3(2.2,4.5,2.2)+f3(cq*4.)*1.4),cl=smoothstep(.46,.66,wx);c=mix(c,vec3(.97,.98,1.),cl*.92);spec*=1.-cl;at_=vec3(.36,.62,1.);nightc=vec3(1.,.68,.34)*h*(1.-cl)*step(.62,n3(q*46.))*smoothstep(.45,.7,f3(q*7.))*.75;`;
 })();
 
+// ===== FX: every particle, trail, ring, dome and weather streak in the arena. Fine, soft and calm; the balls are always drawn on top. =====
+// GPU side: particles are stateless. A burst writes spawn data once into a ring buffer, the vertex shader works out drag, gravity, bounces
+// on the curved floor, swirl, size and fade from the clock. Ribbons, floor decals and domes are small buffers rebuilt each frame without garbage.
+// Coordinates of the public calls are engine coordinates: x, y = place on the floor, z = height above the floor. See plus/features/EVENTS.md.
+const FX=(()=>{
+const NZ=`float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+ float n1(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+ float fb(vec2 p){return .5*n1(p)+.25*n1(p*2.03+7.1)+.125*n1(p*4.01+3.3)+.0625*n1(p*8.1+1.7);}`;
+// ---------- sprite atlas, painted once by the GPU: 4 x 4 pictures of 256 px. R = density, G B = surface direction, A = hot core ----------
+const SP={dot:0,spark:1,smoke:2,shard:6,flake:8,leaf:9,glint:10,bubble:11,ember:12,drop:13,paper:14,plus:15};
+let ATL=null;
+function atlas(R){
+ if(ATL&&ATL.R===R)return ATL.t;
+ const rt=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:true,depthBuffer:false});
+ const m=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`varying vec2 v;${NZ}
+  float puff(vec2 p,float s){vec2 w=p*1.7+s*11.;w+=.55*vec2(fb(w*1.3+3.),fb(w*1.3+8.));float r=length(p),n=fb(w*1.6)*1.08;return clamp((n*1.5+.42)*(1.-smoothstep(.12,.93,r+.22*(n1(w*1.4)-.5)))-.06,0.,1.);}
+  void main(){vec2 g=v*4.,c=floor(g),p=(fract(g)*2.-1.)*1.04;float id=c.x+c.y*4.,r=length(p),a=atan(p.y,p.x),d=0.,k=0.;vec2 n=vec2(0.);
+   if(id<.5){d=.5*exp(-r*r*4.)+smoothstep(.56,.34,r);k=smoothstep(.5,.1,r);}
+   else if(id<1.5){float x=p.x*.5+.5,w=.14+.36*x*x;d=exp(-p.y*p.y/(w*w))*smoothstep(0.,.75,x)*smoothstep(1.,.86,x);k=exp(-p.y*p.y/(w*w*.16))*smoothstep(.25,.9,x)*smoothstep(1.,.88,x);}
+   else if(id<5.5){float s=id-1.,e=.035;d=puff(p,s);n=vec2(puff(p-vec2(e,0.),s)-puff(p+vec2(e,0.),s),puff(p-vec2(0.,e),s)-puff(p+vec2(0.,e),s))*3.2+p*.55;}
+   else if(id<7.5){float s=id*3.7,m=-9.;for(int i=0;i<6;i++){float f=float(i),q=f*1.047+.7*(h1(vec2(s,f))-.5);m=max(m,dot(p,vec2(cos(q),sin(q)))-(.4+.42*h1(vec2(f,s))));}
+    d=smoothstep(.015,-.015,m);float q=floor((a+s)/2.1);n=(vec2(h1(vec2(q,s)),h1(vec2(s,q+3.)))-.5)*1.5;k=.5*smoothstep(-.07,-.01,m);}
+   else if(id<8.5){float t=mod(a+.5236,1.0472)-.5236;vec2 q=r*vec2(cos(t),abs(sin(t)));float l=q.y;l=min(l,min(abs(q.y-(q.x-.42)*1.2),abs(q.y-(q.x-.62)*1.2))*.64+step(q.x,.42)*9.+step(.24,q.y)*9.);
+    d=smoothstep(.055,.02,l)*(1.-smoothstep(.82,.88,r))+.2*exp(-r*r*7.);k=smoothstep(.03,.0,l)*.7*(1.-smoothstep(.6,.88,r));}
+   else if(id<9.5){float y=p.y/(.42*sqrt(max(0.,1.-p.x*p.x))*(1.-.35*p.x)+1e-3);d=smoothstep(1.,.86,abs(y))*step(abs(p.x),.9);n=vec2(.1,y*.8);k=0.;d*=1.-.35*smoothstep(.09,.0,abs(p.y))-.12*smoothstep(.2,.0,abs(fract((p.x+abs(p.y))*5.)-.5));}
+   else if(id<10.5){float s=sqrt(abs(p.x))+sqrt(abs(p.y));d=smoothstep(1.,.42,s)+.3*exp(-r*r*14.);k=smoothstep(.62,.2,s);}
+   else if(id<11.5){float w=abs(r-.78);d=smoothstep(.1,.0,w)*.75+.12*smoothstep(.8,.4,r)+smoothstep(.16,.05,length(p-vec2(-.34,.4)))*.8;k=smoothstep(.12,.0,length(p-vec2(-.34,.4)));}
+   else if(id<12.5){float q=r+.16*(fb(p*3.+4.)-.5);d=.45*exp(-r*r*4.)+smoothstep(.5,.34,q);k=smoothstep(.36,.1,q);}
+   else if(id<13.5){d=smoothstep(.6,.54,r);n=p*1.5;k=smoothstep(.16,.02,length(p-vec2(-.2,.24)))+.4*smoothstep(.46,.56,r);}
+   else if(id<14.5){vec2 q=abs(p)-vec2(.62,.36);d=smoothstep(.09,.05,length(max(q,0.)));n=vec2(p.x*.5,p.y);}
+   else{vec2 q=abs(p);if(q.y>q.x)q=q.yx;q-=vec2(.6,.18);float e=length(max(q,0.))+min(max(q.x,q.y),0.);d=smoothstep(.1,.04,e)+.25*exp(-r*r*5.);k=smoothstep(.0,-.1,e);}
+   d*=1.-smoothstep(.93,1.,max(abs(p.x),abs(p.y)));gl_FragColor=vec4(clamp(d,0.,1.),clamp(n,-1.,1.)*.5+.5,clamp(k,0.,1.));}`});
+ const s=new THREE.Scene(),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),m),c=new THREE.OrthographicCamera(-1,1,1,-1,0,1);q.frustumCulled=false;s.add(q);
+ const was=R.getRenderTarget();R.setRenderTarget(rt);R.render(s,c);R.setRenderTarget(was);m.dispose();q.geometry.dispose();rt.texture.anisotropy=2;ATL={R,t:rt.texture,rt};return ATL.t}
+// premultiplied colour: one draw call can mix glowing and solid things. The alpha of the picture (the lamp mark) is left alone.
+const MIX={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor};
+const tau=Math.PI*2,cl=(v,a,b)=>v<a?a:v>b?b:v,rnd=Math.random;
+
+// ---------- burst recipes: n, speed, up, size at start, size at end, life, picture, alpha, glow, drag, gravity, stretch (s), swirl ----------
+const KINDS={
+ spark:[22,270,150,1.7,.6,.5,1,1,1,1.15,430,.03,0],   // hot metal, bounces
+ fine:[18,150,100,1.5,.5,.75,0,.95,1,1.3,220,0,4],       // tiny glowing specks
+ glow:[1,0,0,16,26,.22,0,.5,1,1,0,0,0],                 // one soft flash
+ glint:[6,60,70,5,.8,.8,10,.9,1,1.5,60,0,2],            // slow little stars
+ ember:[14,80,110,2,.7,1.5,12,1,1,1.1,-26,0,16],      // rising, drifting
+ fire:[12,90,46,12,30,.75,3,.85,.8,3.4,-60,0,5],         // rolling flame that turns to smoke
+ smoke:[9,42,30,10,34,1.7,2,.34,0,2.2,-14,0,9],
+ dust:[10,80,18,4,17,.8,4,.3,0,3.4,-4,0,3],
+ shard:[9,210,190,2.8,2.2,1.15,6,1,0,.8,520,0,0],        // solid chips, bounce and roll
+ ice:[12,190,180,2.8,1.6,1,7,.95,.25,.9,480,0,0],
+ snow:[14,80,60,2.2,1.2,1.4,8,.9,.4,2.4,50,0,10],
+ drop:[14,130,170,1.5,.9,.7,13,.85,.2,1.2,520,.012,0],
+ leaf:[7,60,90,4,3.6,1.8,9,1,0,1.9,60,0,14],
+ paper:[26,170,330,2.6,2.4,2.6,14,1,0,1.5,150,0,18],
+ heal:[8,34,90,3,1.4,1,15,.9,.6,1.4,-20,0,5],
+ bubble:[8,40,60,2.6,3.4,1,11,.7,.4,2,-30,0,7]};
+const FIRE=new Set(['fire']);
+let I=null;const own=f=>(...a)=>I?I[f](...a):undefined;
+
+function make(o){
+ const {world,renderer:R,PC,PAL,KIND,N,A,RIM,PY,BOWL,fl,toW,wl,QL,RED,sun}=o,Q=QL==='low'?.35:QL==='med'?.65:1;
+ const day=[1,0,1,.45,0,1,.2,0][KIND]; // bright places: glow is drawn a little more solid so it still shows
+ const U={uT:{value:0},uAtl:{value:atlas(R)},uPx:{value:700},uSz:{value:1},uEye:{value:new THREE.Vector3()},uWell:{value:new THREE.Vector4()},uSun:{value:new THREE.Vector3(0,1,0)},uLit:{value:new THREE.Color(1,1,1)},uAmb:{value:new THREE.Color(.5,.5,.5)},uAd:{value:1-.42*day},uFp:{value:0}};
+ const FLG=`uniform vec4 uWell;float side(vec2 p){float th=${(tau/N).toFixed(6)},s=floor(atan(-p.x,p.y)/th+.5)*th;return -p.x*sin(s)+p.y*cos(s);}
+  float fl(vec2 p){float c=clamp((side(p)-${(A-RIM).toFixed(1)})/${RIM.toFixed(1)},0.,1.);vec2 q=p-uWell.xy;return 34.*c*c-uWell.z*exp(-dot(q,q)/uWell.w);}`;
+ // size on screen: never thinner than a pixel (it fades instead of flickering), never a big blob in your face
+ const PXG=`uniform float uPx,uSz,uFp;float fit(inout float s,float z){float px=s*uPx/z,a=1.;if(px<.8){a=px/.8;a*=a;s*=.8/px;}a*=1.-smoothstep(.1,.3,s/z);return a*smoothstep(mix(6.,24.,uFp),mix(20.,95.,uFp),z);}`;
+ const mesh=(g,m,ord,parent=world)=>{const x=new THREE.Mesh(g,m);x.frustumCulled=false;x.renderOrder=ord;parent.add(x);return x};
+ const mat=(vs,fs,u,x)=>new THREE.ShaderMaterial(Object.assign({uniforms:u?Object.assign({},U,u):U,vertexShader:vs,fragmentShader:fs,extensions:{derivatives:true}},MIX,x));
+ const quadG=()=>{const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3]);return g};
+ // ---- picture of one sprite: used by the particles, the magnet dust and the weather
+ const SPF=`uniform sampler2D uAtl;uniform vec3 uSun,uLit,uAmb;uniform float uAd;varying vec2 vQ,vR;varying vec4 vC,vM;varying float vH;
+  void main(){float sp=vM.z,k=vM.y;vec2 q=vQ;vec4 s=texture2D(uAtl,(vec2(mod(sp,4.),floor(sp/4.))+clamp(q*.5+.5,.01,.99))*.25);float a=s.r,ad=vM.x;vec3 c=vC.rgb;
+   if(sp>1.5&&sp<5.5)a=smoothstep(k*.62,k*.62+.5,s.r*(.7+.5*s.r))*smoothstep(-1.5,vM.w,vH);
+   if(sp>1.5&&sp<7.5||sp>8.5&&sp<9.5||sp>12.5&&sp<14.5){vec2 n=s.gb*2.-1.;n=vec2(vR.x*n.x-vR.y*n.y,vR.y*n.x+vR.x*n.y);vec3 nn=vec3(n,sqrt(max(.08,1.-dot(n,n))));float l=dot(nn,uSun);
+    vec3 L=uAmb+uLit*(sp<5.5?.5+.5*l:max(l,0.)*.95+.12);c=mix(c*L,c,ad*.8);if(sp>5.5)c+=(uLit*.5+.2)*s.a*.6;}
+   else c=mix(c,vec3(1.),s.a*.82*(1.-k*.7));
+   a*=vC.a;if(a<.003)discard;gl_FragColor=vec4(c*a,a*(1.-ad*uAd));}`;
+ // ---------- 1. particles ----------
+ const PN=QL==='high'?4096:QL==='med'?2048:1024,ST=20,pd=new Float32Array(PN*ST),pb=new THREE.InstancedInterleavedBuffer(pd,ST,1).setUsage(THREE.DynamicDrawUsage),pg=quadG();
+ for(let i=0;i<5;i++)pg.setAttribute('a'+i,new THREE.InterleavedBufferAttribute(pb,4,i*4));for(let i=0;i<PN;i++)pd[i*ST+3]=-99;
+ const partM=mesh(pg,mat(`attribute vec4 a0,a1,a2,a3,a4;uniform float uT;varying vec2 vQ,vR;varying vec4 vC,vM;varying float vH;${FLG}${PXG}
+  void main(){float t=uT-a0.w,life=a1.w;gl_Position=vec4(2.,2.,2.,1.);vQ=position.xy;if(t<0.||t>=life)return;
+   float k=t/life,dr=a4.x,g=a4.y,e=(1.-exp(-dr*t))/max(dr,.01),sd=fract(a0.w*7.31+dot(a1.xyz,vec3(.137,.291,.173))+a0.x*.317),sp=a3.z,s=mix(a3.x,a3.y,sp>1.5&&sp<5.5?sqrt(k):k*k)*uSz;
+   vec3 p=a0.xyz,v=vec3(a1.xz*exp(-dr*t),0.).xzy;p.xz+=a1.xz*e;
+   if(g>0.){float h=max(0.,a0.y-fl(a0.xz)),vy=a1.y,q=t,y=0.;for(int i=0;i<3;i++){if(q<0.)break;float th=(vy+sqrt(max(0.,vy*vy+2.*g*h)))/g;if(q<th){y=h+vy*q-.5*g*q*q;v.y=vy-g*q;q=-1.;}else{q-=th;vy=abs(vy-g*th)*.4;h=0.;}}p.y=fl(p.xz)+y+s*.35;}
+   else{p.y+=a1.y*e-.5*g*t*t;v.y=a1.y*exp(-dr*t)-g*t;}
+   float w=a4.w*min(1.,k*2.);p+=w*vec3(sin(t*2.3+sd*40.),.6*sin(t*1.9+sd*71.),cos(t*2.1+sd*57.));
+   float al=a3.w*(sp>1.5&&sp<5.5?smoothstep(0.,.08,k)*(1.-smoothstep(.45,1.,k)):1.-k*k*k);al*=1.-smoothstep(${(A+48).toFixed(1)},${(A+90).toFixed(1)},side(p.xz)); // nothing hangs in the air beyond the wall
+   vec4 c=viewMatrix*modelMatrix*vec4(p,1.);float z=-c.z;if(z<4.)return;al*=fit(s,z);if(al<.004)return;
+   vec2 q=position.xy,ax=vec2(1.,0.);float sx=s,sy=s;
+   if(a4.z>0.){vec3 d=mat3(viewMatrix)*mat3(modelMatrix)*v*a4.z;vec2 m=d.xy+c.xy*d.z/z;float l=length(m);ax=l>.001?m/l:ax;sx=s*1.6+l;sy=s*1.5;}
+   else{float r=sd*6.2832+t*(sd-.5)*(sp>5.5&&sp<7.5||sp>13.5&&sp<14.5||sp>8.5&&sp<9.5?17.:sp>7.5&&sp<8.5?3.:1.4)*step(1.5,sp)*(sp>9.5&&sp<10.5||sp>14.5?0.:1.);if(sp>9.5&&sp<10.5||sp>14.5)r=0.;ax=vec2(cos(r),sin(r));if(sp>13.5&&sp<14.5||sp>8.5&&sp<9.5)sy*=.18+.82*abs(cos(t*(5.+6.*sd)+sd*9.));}
+   c.xy+=ax*q.x*sx+vec2(-ax.y,ax.x)*q.y*sy;gl_Position=projectionMatrix*c;vR=ax;
+   vec3 col=a2.rgb;float ad=a2.w;if(ad>1.5){float h=k+.12*(sd-.5);col=mix(mix(vec3(1.,.93,.7),vec3(1.,.52,.16),smoothstep(0.,.22,h)),mix(vec3(.5,.16,.06),a2.rgb,smoothstep(.34,.6,h)),smoothstep(.2,.45,h));ad=.6*(1.-smoothstep(.12,.45,h));} // fire: white hot, orange, then smoke
+   else if(sp>5.5&&sp<7.5)col*=.8+.4*sd;
+   vC=vec4(col,al);vM=vec4(ad,k,sp,s*.55);vH=p.y+ax.y*q.x*sx+ax.x*q.y*sy-fl(p.xz);}`,SPF),-.5);partM.visible=false;
+ let pi=0,lo=PN,hi=-1,pEnd=-1,pTop=0,wrap=false,T=0,amt=1,pMax=0;
+ // the only thing a particle ever costs the CPU: 20 numbers, written once
+ function emit(x,y,z,vx,vy,vz,life,r,g,b,add,s0,s1,spr,al,drag,grav,str,tur){
+  const i=pi,k=i*ST;pd[k]=x;pd[k+1]=y;pd[k+2]=z;pd[k+3]=T;pd[k+4]=vx;pd[k+5]=vy;pd[k+6]=vz;pd[k+7]=life;pd[k+8]=r;pd[k+9]=g;pd[k+10]=b;pd[k+11]=add;pd[k+12]=s0;pd[k+13]=s1;pd[k+14]=spr;pd[k+15]=al;pd[k+16]=drag;pd[k+17]=grav;pd[k+18]=str;pd[k+19]=RED?tur*.3:tur;
+  if(i<lo)lo=i;if(i>hi)hi=i;if(T+life>pEnd)pEnd=T+life;if(++pi>=PN){pi=0;wrap=true}if(pi>pTop)pTop=pi}
+ const tc=new THREE.Color(),cA=[1,1,1],cB=[1,1,1],setC=(q,c)=>{if(c==null)return;if(c.isColor)tc.copy(c);else tc.set(c);q[0]=tc.r;q[1]=tc.g;q[2]=tc.b};
+ // how many of n to spawn now: scaled by the settings, the left-over fraction decided by chance
+ const cnt=n=>{n*=amt;const k=Math.floor(n);return k+(rnd()<n-k?1:0)};
+ const NO={};
+ function burst(kind,x,y,z=8,o=NO){
+  const K=KINDS[kind]||KINDS.spark,n=Math.min(400,o.n===1?(amt>.05?1:0):Math.max(amt>.05?1:0,cnt(o.n??K[0]))),sp=o.speed??K[1],up=o.up??K[2],sz=o.size??1,lf=(o.life??1)*K[5],add=FIRE.has(kind)?2:o.glow??K[8],pic=o.pic!=null?SP[o.pic]??o.pic:K[6],al=o.alpha??K[7],sw=(o.swirl??1)*K[12],drag=o.drag??K[9],gr=o.grav??K[10];
+  setC(cA,o.col??0xffffff);if(o.col2!=null)setC(cB,o.col2);else{cB[0]=cA[0];cB[1]=cA[1];cB[2]=cA[2]}
+  const h0=fl(x,y)+z,da=o.dir,wd=o.spread??tau,rr=o.r||0,ring=o.ring,vx0=o.vx||0,vy0=o.vy||0;
+  for(let j=0;j<n;j++){
+   const a=da==null?rnd()*tau:da+(rnd()+rnd()-1)*wd*.5,q=.3+.7*rnd(),v=sp*(ring?.9+.2*rnd():q*q+.12),m=rnd(),c1=Math.cos(a),s1=Math.sin(a),ro=ring?rr:rr*Math.sqrt(rnd()),oa=ring?a:rnd()*tau,s=sz*(.65+.7*rnd());
+   emit(x+Math.cos(oa)*ro,h0+(o.h?rnd()*o.h:0),y+Math.sin(oa)*ro,c1*v+vx0,up*(.35+.9*rnd()),s1*v+vy0,lf*(.6+.75*rnd()),cA[0]+(cB[0]-cA[0])*m,cA[1]+(cB[1]-cA[1])*m,cA[2]+(cB[2]-cA[2])*m,add,K[3]*s,K[4]*s,pic===2||pic===3||pic===4?2+(rnd()*4|0):pic===6||pic===7?6+(rnd()*2|0):pic,al,drag,gr,o.stretch??K[11],sw)}}
+ // ---------- 2. floor decals: shock rings, scorch, frost, webs, magnet field, hazards ... draped over the curved floor ----------
+ const DN=80,DS=16,dd=new Float32Array(DN*DS),db=new THREE.InstancedInterleavedBuffer(dd,DS,1).setUsage(THREE.DynamicDrawUsage),dg=new THREE.InstancedBufferGeometry();
+ {const sg=QL==='low'?40:72,rn=6,P=[],X=[];for(let j=0;j<=rn;j++)for(let i=0;i<=sg;i++)P.push(i/sg,j/rn,0);for(let j=0;j<rn;j++)for(let i=0;i<sg;i++){const a=j*(sg+1)+i,b=a+1,c=a+sg+1;X.push(a,b,c,b,c+1,c)}
+  dg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));dg.setIndex(X);for(let i=0;i<4;i++)dg.setAttribute('d'+i,new THREE.InterleavedBufferAttribute(db,4,i*4))}
+ const DK={ring:1,soft:2,scorch:3,web:4,field:5,arc:6,frost:7,hazard:8,pick:9,mark:10,pool:11};
+ const decM=mesh(dg,mat(`attribute vec4 d0,d1,d2,d3;varying vec2 vL;varying vec4 vD,vC,vA;varying vec2 vRr;varying float vZ,vS_;${FLG}
+  void main(){float a=position.x*6.283185,r=mix(d0.z,d0.w,position.y);vL=vec2(cos(a),sin(a))*r;vec2 p=d0.xy+vL;vD=d1;vC=d2;vA=d3;vRr=d0.zw;vS_=d3.x>=0.?side(p):0.;vec4 w=modelMatrix*vec4(p.x,(d3.x>=0.?fl(p)+d3.x:-d3.x),p.y,1.);vec4 c=viewMatrix*w;vZ=-c.z;c.xyz*=1.-min(.004,2./max(20.,vZ));gl_Position=projectionMatrix*c;}`,
+  `uniform float uT,uAd,uFp;varying vec2 vL;varying vec4 vD,vC,vA;varying vec2 vRr;varying float vZ,vS_;${NZ}
+  float ln(float d,float w,float f){return (1.-smoothstep(w,w+f*1.4,abs(d)))*min(1.,(w*2.+f)/(f*2.));}
+  void main(){float kd=vD.x,k=vD.y,p=vD.z,al=vD.w,r=length(vL),a=atan(vL.y,vL.x),R=vRr.y,x=(r-vRr.x)/max(.01,R-vRr.x),fr=max(fwidth(r),.05),q=r/R,o=0.,ad=vC.w,e=1.-smoothstep(.97,1.,q);vec3 c=vC.rgb;
+   if(kd<1.5){float ca=cos(a),sa=sin(a),s=n1(vec2(ca,sa)*13.+p)*.6+n1(vec2(ca,sa)*37.+p*3.)*.4,f=R-3.5-p*1.2;
+    o=ln(r-f,.8+p*.6,fr)*.95+pow(max(0.,x),4.)*step(r,f+1.)*(.2+.5*s)+.3*exp(-abs(r-f)*.16);c=mix(c,vec3(1.),ln(r-f,.5,fr)*.55);o*=pow(1.-k,1.4);o*=smoothstep(0.,.1,x);}
+   else if(kd<2.5){o=exp(-pow((x-.5)*3.6,2.));c=mix(c,vec3(1.),.35*pow(o,6.));}
+   else if(kd<3.5){vec2 v=vL/R;float n=fb(v*3.4+p*9.),ry=n1(vec2(a*5.+p*7.,q*1.4)),m=1.-smoothstep(.2,.98,q+.5*(n-.42)-.24*(ry-.5));float hot=pow(max(0.,1.-abs(2.*fb(v*5.+p*4.)-.94)*3.6),3.)*exp(-k*7.)*smoothstep(.95,.1,q);
+    c=mix(vec3(.05,.038,.03),vec3(1.,.42,.12),hot);o=m*(.75+.25*n);ad=hot*.7;o=max(o,hot);}
+   else if(kd<4.5){float ns=11.,sf=a/6.2831853*ns+.18*sin(a*3.+p*5.),s=fract(sf)-.5,id=floor(sf),br=1.+.05*sin(id*7.+p);float w=.42+.25*vA.z,sag=r/(1.-.2*(1.-4.*s*s))*br,g=sag/(R*.125)+.12*sin(id*3.7+p);
+    float sp=ln((abs(s)-.5)*r*6.2831853/ns,w,fr),t=abs(fract(g)-.5)*R*.125,th=ln(R*.0625-t,w*.72,fr)*step(1.,g)*step(sag,R*.98);float dew=step(.9,h1(vec2(id,floor(g+.5))))*smoothstep(3.2,.0,length(vec2(s*r*.57,R*.0625-t)));
+    o=max(max(sp,th)*.86,dew)*e;o*=.75+.35*n1(vL*.12+p);c=mix(c,vec3(1.),dew*.8);o*=1.+.25*sin(uT*3.+r*.1)*vA.z;c+=vec3(.5,.2,.1)*vA.z*.4;}
+   else if(kd<5.5){float c1=vA.z,pu=p,th=a-vA.y,st=abs(sin(th)),C=r/max(st*st,.0004),L=log2(C)*2.6;float f=fwidth(L),ld=abs(fract(L)-.5)/max(f,.001);
+    float fld=pu>.5?0.:(1.-smoothstep(.5,1.5,ld))*min(1.,.9/max(f*2.,.001))*(.35+.65*smoothstep(.2,1.,sin(th*5.-uT*3.+floor(L)*2.1)))*smoothstep(.98,.55,q)*smoothstep(.12,.3,q);
+    float wv=pu>.5?0.:pow(.5+.5*sin(r*.2+uT*7.),14.)*.12*q;
+    float rm=ln(r-R+2.5,.55,fr),ar=step(fract((a-vA.y)/6.2831853+.5),c1);
+    float gl=exp(-(R-r)*.09)*.2;if(pu>.5){float sp=fract((a*3./6.2831853)+q*1.3-uT*.35);gl=exp(-(R-r)*.05)*.16*c1+pow(sp,7.)*.22*c1*smoothstep(1.,.4,q)*smoothstep(.1,.4,q);}
+    o=rm*(.4+.5*ar)+ln(r-R+6.5,1.,fr)*ar*.9+gl+fld*.46+wv;o*=e;c=mix(c,vec3(1.),rm*.25+ar*ln(r-R+6.5,1.,fr)*.35);}
+   else if(kd<6.5){float u=fract((a-vA.y)/6.2831853+1.),m=.5*(vRr.x+R),w=.5*(R-vRr.x)-1.6,b=1.-smoothstep(w,w+fr*1.4,abs(r-m)),on=1.-smoothstep(p-.002,p+.002,u),tk=smoothstep(.0,.05,abs(fract(u*40.)-.5)-.03);
+    float hd=exp(-abs(u-p)*260.)*step(.004,p)*step(p,.996);vec3 bg=vec3(.03,.035,.05);c=mix(bg,c*(.62+.38*vA.z)+hd*.5,max(on,hd));o=b*mix(.42,.95,max(on,hd))*(.55+.45*tk);o+=exp(-max(0.,abs(r-m)-w)*.55)*on*.2*(1.-b);ad*=on;}
+   else if(kd<7.5){vec2 v=vL/R;float n=fb(v*4.+p*9.),m=1.-smoothstep(.3,1.,q+.55*(n-.45));vec2 g=vL*.06+p*3.;float vr=pow(max(0.,1.-abs(2.*fb(g+.5*fb(g*2.))-.95)*3.2),2.);float sp=pow(h1(floor(vL*.9)),40.);o=m*(.34+.6*vr+.6*sp);c=mix(c,vec3(1.),vr*.6+sp);}
+   else if(kd<8.5){float b=ln(r-R+1.5,.7,fr),t=vA.y;vec2 v=vL*.03+t;
+    if(p<.5){float g=0.;for(int i=0;i<2;i++){float f=float(i),w=a*(3.+f*2.)+sin(r*.07+f*2.+t)*1.3+f*1.7,s=abs(fract(w/6.2831853)-.5)*r*6.2831853/(3.+f*2.);g=max(g,ln(s,1.5-.5*f,fr)*smoothstep(1.02,.7,q));}float lf=step(.62,h1(floor(vL/7.)+t))*smoothstep(.42,.3,length((fract(vL/7.)-.5)*vec2(1.,1.5)));o=max(g,lf*.85*smoothstep(1.,.8,q))*.95+.14*e;c*=.75+.5*n1(vL*.3);b*=.7;}
+    else if(p<1.5){float s=sin(r*.42+uT*2.2+2.6*n1(v*3.)+a);c=mix(c*.6,c*1.18,smoothstep(-.8,.9,s));c*=mix(.42,1.,smoothstep(0.,.5,q));o=.8*smoothstep(1.,.82,q);}
+    else if(p<2.5){float s=fract(a/6.2831853*3.+log(q+.05)*.9-uT*1.1);o=(pow(s,3.)*.6+.12)*smoothstep(1.,.6,q)*(.6+.6*n1(v*5.));}
+    else if(p<3.5){float s=pow(max(0.,1.-abs(2.*fb(vL*.045+t)-.95)*4.),2.);o=(.36+.5*s+.25*smoothstep(.55,.75,n1(vec2(vL.x+vL.y,vL.x-vL.y)*vec2(.02,.16))))*smoothstep(1.,.86,q);c=mix(c,vec3(1.),s*.6);}
+    else{float s=fract(a/6.2831853*2.+log(q+.04)*1.3-uT*.45),d=smoothstep(.34,.08,q);o=pow(s,4.)*.75*smoothstep(1.,.5,q)+d*.85;c=mix(c,vec3(.03,.02,.06),d);ad*=1.-d;}
+    o=max(o,b*.75);}
+   else if(kd<9.5){float g=ln(r-R*.86,.8,fr)*smoothstep(.12,.16,abs(fract(a/6.2831853*3.+uT*.18)-.5)),h=exp(-q*q*4.5)*.5;o=(g*.85+h)*e;c=mix(c,vec3(1.),g*.3);}
+   else if(kd<10.5){float g=ln(r-R*.8,.9,fr),t=ln(min(abs(vL.x),abs(vL.y)),.8,fr)*step(.6,q);o=max(g,t)*e*.9+exp(-q*q*6.)*.25;}
+   else o=exp(-q*q*4.)*e;
+   o*=al*(1.-smoothstep(${(A-6).toFixed(1)},${(A+8).toFixed(1)},vS_));if(uFp>.5)o*=smoothstep(26.,70.,vZ);if(o<.004)discard;o=min(o,1.);gl_FragColor=vec4(c*o,o*(1.-ad*uAd));}`,null,{side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}),-3);
+ let dn=0;
+ function dec(kd,x,z,r0,r1,k,p,al,c,add,yo=1.4,ang=0,q1=0,q2=0){if(dn>=DN||al<.004||r1<.5)return;const i=dn++*DS;dd[i]=x;dd[i+1]=z;dd[i+2]=r0;dd[i+3]=r1;dd[i+4]=kd;dd[i+5]=k;dd[i+6]=p;dd[i+7]=al;dd[i+8]=c.r;dd[i+9]=c.g;dd[i+10]=c.b;dd[i+11]=add;dd[i+12]=yo;dd[i+13]=ang;dd[i+14]=q1;dd[i+15]=q2}
+ const slot=n=>Array.from({length:n},()=>({k:0,x:0,y:0,r:0,t:9,d:0,al:1,w:1,p:0,z:1.4,c:new THREE.Color()}));
+ const rings=slot(20),marks=slot(12);let ri=0,mi=0;
+ const put=(L,i,k,x,y,r,d,al,c,w,z)=>{const s=L[i];s.k=k;s.x=x;s.y=y;s.r=r;s.t=0;s.d=d;s.al=al;s.w=w;s.z=z;s.p=rnd();if(c&&c.isColor)s.c.copy(c);else s.c.set(c??0xffffff)};
+ // a wave running over the floor. o: col, life (s), alpha, width, z (height above the floor)
+ function ring(x,y,r,o=NO){put(rings,ri=(ri+1)%20,1,x,y,r,o.life??.5,(o.alpha??.7)*(RED?.6:1),o.col,o.width??1,o.z??1.6)}
+ const mark=(k,x,y,r,d,al,c)=>put(marks,mi=(mi+1)%12,k,x,y,r,d,al,c,1,1.1);
+ // ---------- 3. domes: shields, the pulse shell, ultimates, pick-up bubbles. Glass: clear in the middle, bright and slightly dark-lined at the rim ----------
+ const GN=32,GS=16,gd=new Float32Array(GN*GS),gb=new THREE.InstancedInterleavedBuffer(gd,GS,1).setUsage(THREE.DynamicDrawUsage),gg=new THREE.InstancedBufferGeometry();
+ {const s=new THREE.SphereGeometry(1,QL==='low'?20:36,QL==='low'?12:22);gg.setAttribute('position',s.attributes.position);gg.setIndex(s.index);for(let i=0;i<4;i++)gg.setAttribute('g'+i,new THREE.InterleavedBufferAttribute(gb,4,i*4))}
+ const domM=mesh(gg,mat(`attribute vec4 g0,g1,g2,g3;varying vec3 vO,vN,vW;varying vec4 vC,vD,vH;varying float vY,vZ,vS_;${FLG}void main(){vO=position;vC=g2;vD=vec4(g1.yzw,g0.w);vH=g3;vec3 p=vec3(g0.x,g0.y,g0.z)+position*vec3(g0.w,g0.w*g1.x,g0.w);vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=normalize(position/vec3(1.,g1.x,1.));vS_=side(p.xz);vY=p.y-fl(p.xz);vec4 c=viewMatrix*w;vZ=-c.z;gl_Position=projectionMatrix*c;}`,
+  `uniform float uT,uAd,uFp;uniform vec3 uSun;varying vec3 vO,vN,vW;varying vec4 vC,vD,vH;varying float vY,vZ,vS_;${NZ}
+  vec2 hex(vec2 p){vec2 s=vec2(1.,1.7320508);vec4 h=vec4(floor(p/s),floor((p-vec2(.5,.8660254))/s))+.5;vec4 q=vec4(p-h.xy*s,p-(h.zw+.5)*s);vec2 d=dot(q.xy,q.xy)<dot(q.zw,q.zw)?q.xy:q.zw;vec2 a=abs(d);return vec2(.5-max(dot(a,s*.5),a.x),h1(dot(q.xy,q.xy)<dot(q.zw,q.zw)?h.xy:h.zw+9.));}
+  void main(){vec3 n=normalize(vN),V=normalize(cameraPosition-vW);if(vY<-1.)discard;float nv=abs(dot(n,V)),f=1.-nv,k=vD.y,al=vD.z,kd=vD.x,o=0.,ad=vC.w;vec3 c=vC.rgb;
+   float rim=pow(f,4.),dk=smoothstep(.35,.62,f)*(1.-smoothstep(.62,.86,f)),foot=exp(-max(vY,0.)*.22);
+   if(kd<.5){vec2 hp=vO.xz/(1.+max(vO.y,0.))*7.5;vec2 h=hex(hp);float fw=fwidth(hp.x)+fwidth(hp.y),l=(1.-smoothstep(.02,.02+fw,h.x))*min(1.,.05/max(fw*.6,.001)+.25),sw=.5+.5*sin(vO.y*5.-uT*1.6+h.y*3.);
+    float hd=distance(vO,normalize(vec3(cos(vH.y),.35,sin(vH.y)))),hw=exp(-pow((hd-vH.x*2.2)*7.,2.))*max(0.,1.-vH.x*1.6)+exp(-hd*hd*9.)*max(0.,1.-vH.x*3.);
+    o=rim*.75+l*(.1+.2*f+.12*sw+.8*hw)+foot*.4+.045+hw*.3+h.y*sw*.05*(.4+f);c=mix(c,vec3(1.),rim*.35+hw*.5+foot*.2);
+    if(uFp>.5&&vH.z>.5)o*=.42;}
+   else if(kd<1.5){float e=pow(1.-k,1.5);o=(rim*.9+foot*.35+pow(f,1.5)*.1)*e;c=mix(c,vec3(1.),rim*.6);c+=vec3(.12,-.02,-.1)*smoothstep(.7,.95,f)-vec3(.1,0.,-.12)*smoothstep(.5,.75,f)*(1.-smoothstep(.75,.95,f));float dd=dk*.2*e;o=max(o,dd);c=mix(c,c*.25,step(rim*.9*e+foot*.35*e,dd)*.8);ad*=1.-.8*step(rim*.9*e,dd);}
+   else{float g=pow(max(0.,dot(reflect(-V,n),uSun)),40.);o=.08+rim*.7+dk*.05+g*.8;c=mix(c,vec3(1.),rim*.4+g);}
+   o*=al*(1.-smoothstep(${(A+2).toFixed(1)},${(A+30).toFixed(1)},vS_));if(uFp>.5)o*=smoothstep(8.,60.,vZ);if(o<.004)discard;o=min(o,1.);gl_FragColor=vec4(c*o,o*(1.-ad*uAd));}`,null,{side:THREE.DoubleSide}),-1.5);
+ let gn=0;
+ function dome(kd,x,y,z,r,sq,k,al,c,add=.6,h0=9,h1_=0,h2=0){if(gn>=GN||al<.004||r<.5)return;const i=gn++*GS;gd[i]=x;gd[i+1]=y;gd[i+2]=z;gd[i+3]=r;gd[i+4]=sq;gd[i+5]=kd;gd[i+6]=k;gd[i+7]=al;gd[i+8]=c.r;gd[i+9]=c.g;gd[i+10]=c.b;gd[i+11]=add;gd[i+12]=h0;gd[i+13]=h1_;gd[i+14]=h2;gd[i+15]=0}
+ const shells=slot(8);let si=0;
+ // a glassy shell that opens from a point (pulse, ultimate). o: col, life, alpha, flat (height / radius)
+ function shell(x,y,r,o=NO){put(shells,si=(si+1)%8,1,x,y,r,o.life??.35,(o.alpha??.9)*(RED?.6:1),o.col,o.flat??.55,0)}
+ // ---------- 4. ribbons: ball trails, tethers, aim line, charge arcs ----------
+ const RN=QL==='low'?1500:3600,RS=16,rd=new Float32Array(RN*RS),rb=new THREE.InterleavedBuffer(rd,RS).setUsage(THREE.DynamicDrawUsage),rg=new THREE.BufferGeometry();
+ {const X=new Uint16Array((RN/2-1)*6);for(let i=0;i<RN/2-1;i++){const a=i*2;X.set([a,a+1,a+2,a+1,a+3,a+2],i*6)}rg.setIndex(new THREE.BufferAttribute(X,1));[['position',3,0],['tn',3,3],['wd',2,6],['cl',4,8],['st',4,12]].forEach(([n,s,o])=>rg.setAttribute(n,new THREE.InterleavedBufferAttribute(rb,s,o)))}
+ const ribM=mesh(rg,mat(`attribute vec3 tn;attribute vec2 wd;attribute vec4 cl,st;uniform vec3 uEye;varying vec4 vC,vS;varying float vV;${PXG}
+  void main(){vec3 s=cross(tn,uEye-position);float l=length(s);s=l>1e-4?s/l:vec3(1.,0.,0.);vec4 c=viewMatrix*modelMatrix*vec4(position,1.);float z=max(-c.z,1.),w=wd.y,a=1.,px=w*uPx/z;if(w>0.&&px<.9){a=px/.9;w*=.9/px;}
+   a*=smoothstep(mix(6.,26.,uFp),mix(20.,110.,uFp),z)*(1.-.7*smoothstep(.03,.1,w/z));vC=cl;vC.a*=a;vS=st;vV=wd.x;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position+s*wd.x*w,1.);}`,
+  `uniform float uT,uAd;varying vec4 vC,vS;varying float vV;${NZ}
+  void main(){float v=abs(vV),u=vS.x,sty=vS.y,ad=vS.w,s=1.-v*v,o=s*s;vec3 c=vC.rgb;
+   if(sty<.5){c=mix(c,vec3(1.),pow(s,9.)*.6*(1.-u));}
+   else if(sty<1.5){float n=n1(vec2(vS.z*.05-uT*2.,vV*3.2+4.))*.6+n1(vec2(vS.z*.11-uT*3.,vV*7.))*.4;o=s*smoothstep(u*.85-.12,u*.85+.35,n*s+.18)+pow(s,8.)*(1.-u)*.6;c=mix(c,vec3(1.,.97,.9),pow(s,6.)*(1.-u)*.75);}
+   else if(sty<2.5){float p=pow(.5+.5*sin(vS.z*.16-uT*9.),4.);o=pow(s,3.)*(.4+.6*p);c=mix(c,vec3(1.),pow(s,10.)*.5);}
+   else{float d=fract(vS.z/20.-uT*1.4),f=fwidth(vS.z/20.)*1.2;o=smoothstep(1.,.55,v)*smoothstep(.0,f+.04,d)*(1.-smoothstep(.5,.54+f,d));c=mix(c,vec3(1.),.25);}
+   o*=vC.a;if(o<.004)discard;gl_FragColor=vec4(c*o,o*(1.-ad*uAd));}`,null,{side:THREE.DoubleSide}),-2);
+ let rn=0,rx=0,ry=0,rz=0,rDst=0;
+ const pair=(x,y,z,tx,ty,tz,w,r,g,b,a,u,st,ds,add)=>{for(let s=-1;s<2;s+=2){const i=rn++*RS;rd[i]=x;rd[i+1]=y;rd[i+2]=z;rd[i+3]=tx;rd[i+4]=ty;rd[i+5]=tz;rd[i+6]=s;rd[i+7]=w;rd[i+8]=r;rd[i+9]=g;rd[i+10]=b;rd[i+11]=a;rd[i+12]=u;rd[i+13]=st;rd[i+14]=ds;rd[i+15]=add}};
+ // a straight or waving line between two points (world height). st 2 = flowing energy, 3 = dashes
+ function line(x0,y0,z0,x1,y1,z1,w,c,al,st=2,wob=0,add=.7,n=8,floor=-1){if(rn+n*2+6>RN)return;const dx=(x1-x0)/n,dy=(y1-y0)/n,dz=(z1-z0)/n,L=Math.hypot(dx,dy,dz)*n,nx=-dz/(L/n||1),nz=dx/(L/n||1);if(L<1)return;
+  for(let i=-1;i<=n+1;i++){const j=cl(i,0,n),f=j/n,s=wob*Math.sin(f*Math.PI)*Math.sin(f*9+T*6),X=x0+dx*j+nx*s,Z=z0+dz*j+nz*s,Y=floor>=0?fl(X,Z)+floor:y0+dy*j+Math.sin(f*Math.PI)*wob*.7;pair(X,Y,Z,dx,dy,dz,i<0||i>n?0:w,c.r,c.g,c.b,al,f*.6,st,f*L,add)}}
+ // trail memory: a ring of places per ball id (or per key of FX.trail)
+ const HN=48,SLN=48,HS=Array.from({length:SLN},()=>({id:null,q:new Float32Array(HN*4),n:0,h:0,seen:-1,cap:-1,x:0,y:0,ck:0,ext:false,c:new THREE.Color(),w:6,lf:.2,st:0,al:.5,add:.6,em:0}));
+ function slotOf(id){let f=null;for(let i=0;i<SLN;i++){const s=HS[i];if(s.id===id)return s;if(s.id===null)f??=s}if(!f){f=HS[0];for(const s of HS)if(s.seen<f.seen)f=s}f.id=id;f.n=f.h=0;f.cap=-1;f.ext=false;f.em=0;f.ck=-1;return f}
+ function push(s,x,y,z,t){const i=s.h*4;s.q[i]=x;s.q[i+1]=y;s.q[i+2]=z;s.q[i+3]=t;s.h=(s.h+1)%HN;if(s.n<HN)s.n++}
+ function ribbon(s,x,y,z,life,w,r,g,b,al,st,add,r2,g2,b2){ // from the head back to the oldest place still alive
+  if(rn+s.n*2+6>RN)return;let px=x,py=y,pz=z,u=0,ds=0,ok=false,tx=0,ty=0,tz=0;const q=s.q,n0=rn;
+  for(let j=1;j<=s.n;j++){const i=((s.h-j+HN)%HN)*4,k=(T-q[i+3])/life,X=q[i],Y=q[i+1],Z=q[i+2],dx=px-X,dy=py-Y,dz=pz-Z,L=Math.hypot(dx,dy,dz);if(L<2.5&&k<1)continue;if(L>170)break;tx=dx;ty=dy;tz=dz;
+   if(!ok){ok=true;pair(px,py,pz,tx,ty,tz,0,r,g,b,0,0,st,0,add);pair(px,py,pz,tx,ty,tz,w,r,g,b,al,0,st,0,add)}
+   const e=cl(k,0,1),m=r2==null?0:e,sw=w*(st===1?1-.5*e:Math.pow(1-e,.7));ds+=L;pair(X,Y,Z,tx,ty,tz,sw,r2==null?r:r+(r2-r)*m,r2==null?g:g+(g2-g)*m,r2==null?b:b+(b2-b)*m,al*(1-e)*(1-.4*e),e,st,-ds,add);px=X;py=Y;pz=Z;if(k>=1)break}
+  if(rn>n0)pair(px,py,pz,tx,ty,tz,0,r,g,b,0,1,st,-ds,add)}
+ // a trail for your own thing: call it every frame with the same key. o: col, width, life, alpha, style 'smooth' | 'plasma' | 'energy'
+ function trail(key,x,y,z=10,o=NO){const s=slotOf(key);s.ext=true;s.seen=T;const c=o.col??0xffffff;if(c.isColor)s.c.copy(c);else s.c.set(c);s.w=o.width??6;s.lf=o.life??.3;s.al=o.alpha??.5;s.add=o.glow??.7;s.st=o.style==='plasma'?1:o.style==='energy'?2:0;push(s,x,fl(x,y)+z,y,T)}
+ function smoke(x,y,z=8,o=NO){burst('smoke',x,y,z,Object.assign({col:0xb8bcc4,r:10},o))}
+ // ---------- 5. dust that streams into magnets (seats 0-7) and the black hole (8) ----------
+ const MN=Math.round(150*Q),ms=new Float32Array((N+1)*MN*4),mg=quadG(),MU={uM:{value:Array.from({length:9},()=>new THREE.Vector4(0,0,1,0))},uC:{value:Array.from({length:9},()=>new THREE.Vector4(1,1,1,0))}};
+ for(let i=0;i<(N+1)*MN;i++){ms[i*4]=i<N*MN?i%N:8;ms[i*4+1]=rnd();ms[i*4+2]=rnd();ms[i*4+3]=rnd()}mg.setAttribute('sd',new THREE.InstancedBufferAttribute(ms,4));
+ const magM=mesh(mg,mat(`attribute vec4 sd;uniform float uT;uniform vec4 uM[9],uC[9];varying vec2 vQ,vR;varying vec4 vC,vM;varying float vH;${FLG}${PXG}
+  vec3 at(float f,vec4 m,float md){float a=sd.w*6.2832,r=m.z*pow(1.-f,md>1.5?1.25:.8)*(.75+.25*sd.y)+(md>1.5?46.:9.);a+=md>1.5?md*0.+uC[8].w*0.+3.4*pow(f,1.6)*sign(m.w):md>.5?2.6*f:.5*f*sin(sd.y*9.);vec2 p=m.xy+vec2(cos(a),sin(a))*r;return vec3(p.x,fl(p)+2.+(md>1.5?6.*sd.z:26.*sd.z*(1.-f)+8.*f),p.y);}
+  void main(){int s=int(sd.x+.5);vec4 m=vec4(0.),col=vec4(0.);for(int i=0;i<9;i++)if(i==s){m=uM[i];col=uC[i];}gl_Position=vec4(2.,2.,2.,1.);vQ=position.xy;float md=col.w,st=abs(m.w);if(st<.02)return;
+   float f=fract(uT*(md>1.5?.22+.14*sd.y:.75+.5*sd.y)+sd.z*7.+sd.y*3.);vec3 p0=at(f,m,md),p1=at(min(1.,f+(md>1.5?.012:.035)),m,md);vec4 c=viewMatrix*modelMatrix*vec4(p0,1.),c1=viewMatrix*modelMatrix*vec4(p1,1.);float z=-c.z,w=(md>1.5?1.5:1.05)*(.6+.8*sd.y)*uSz;if(z<5.)return;
+   float al=smoothstep(0.,.2,f)*smoothstep(1.,.86,f)*st*fit(w,z)*(md>1.5?.95:.8);vec2 d=c1.xy/-c1.z-c.xy/z;d*=z;float l=length(d);vec2 ax=l>.001?d/l:vec2(1.,0.);c.xy+=ax*(position.x*(l*.6+w*1.5))+vec2(-ax.y,ax.x)*position.y*w*1.5;gl_Position=projectionMatrix*c;
+   vR=ax;vC=vec4(mix(col.rgb,vec3(1.),.25*sd.y),al);vM=vec4(1.,.3,1.,0.);vH=9.;}`,SPF,MU),-.6);magM.visible=false;
+ const pull=new Float32Array(9);
+ // ---------- 6. air: a few hundred motes that wrap around in a box, and the weather with the same shader ----------
+ const airs=[];
+ // c: n, box (half width), y0, y1, size, picture, col, col2, alpha, glow, sway, stretch, vel [x,y,z]
+ function air(c,ord=-.7){const n=Math.max(6,Math.round(c.n*Q)),s=new Float32Array(n*4),g_=quadG();for(let i=0;i<n*4;i++)s[i]=rnd();g_.setAttribute('sd',new THREE.InstancedBufferAttribute(s,4));
+  const u={uOff:{value:new THREE.Vector3()},uVel:{value:new THREE.Vector3(...c.vel)},uK:{value:0},uSec:{value:new THREE.Vector3(0,0,0)},uBx:{value:new THREE.Vector4(c.box,c.y0,c.y1,c.size)},uP:{value:new THREE.Vector4(c.pic,c.glow,c.sway,c.stretch||0)},c1:{value:new THREE.Color(c.col)},c2:{value:new THREE.Color(c.col2??c.col)},uA:{value:c.alpha}};
+  const m=mesh(g_,mat(`attribute vec4 sd;uniform float uT,uK,uA;uniform vec3 uOff,uVel,uSec,c1,c2;uniform vec4 uBx,uP;varying vec2 vQ,vR;varying vec4 vC,vM;varying float vH;${FLG}${PXG}
+   void main(){gl_Position=vec4(2.,2.,2.,1.);vQ=position.xy;if(uK<.01||fract(sd.w*7.7)>uK)return;float b=uBx.x,h=uBx.z-uBx.y;vec3 p=vec3(mod(sd.x*2.*b+uOff.x*(.75+.5*sd.w),2.*b)-b,uBx.y+mod(sd.y*h+uOff.y*(.7+.6*sd.w),h),mod(sd.z*2.*b+uOff.z*(.75+.5*sd.w),2.*b)-b);
+    p+=uP.z*vec3(sin(uT*.7+sd.x*50.),.5*sin(uT*.9+sd.y*60.),cos(uT*.6+sd.z*40.));float al=uA*(.45+.55*sd.w)*min(1.,uK*2.);
+    al*=smoothstep(1.,.86,abs(p.x)/b)*smoothstep(1.,.86,abs(p.z)/b)*smoothstep(uBx.y,uBx.y+h*.12,p.y)*smoothstep(uBx.z,uBx.z-h*.2,p.y);
+    float si=side(p.xz),fy=fl(p.xz);if(si<${(A+50).toFixed(1)}&&p.y<fy+2.)return;
+    if(uSec.z>0.){float r=length(p.xz),q=cos(atan(p.z,p.x)-uSec.x);al*=smoothstep(uSec.y,uSec.y+.1,q)*smoothstep(${(A+80).toFixed(1)},${(A+30).toFixed(1)},r)*smoothstep(34.,70.,r);}
+    vec4 c=viewMatrix*modelMatrix*vec4(p,1.);float z=-c.z,s=uBx.w*(.6+.8*sd.w)*uSz;if(z<5.||al<.004)return;if(uP.x>.5&&uP.x<1.5&&uFp>.5)al*=smoothstep(60.,200.,z);
+    float big=step(20.,uBx.w);al*=big>.5?smoothstep(60.,240.,z):fit(s,z);if(al<.004)return;float r=sd.w*6.283+uT*(sd.x-.5)*(uP.x>8.5&&uP.x<9.5?3.:.5);vec2 ax=vec2(cos(r),sin(r));float sx=s,sy=s;
+    if(uP.w>0.){vec3 d=mat3(viewMatrix)*mat3(modelMatrix)*uVel*uP.w;vec2 m=d.xy+c.xy*d.z/z;float l=length(m);ax=l>.001?m/l:ax;sx=s*1.5+l;}else if(uP.x>8.5&&uP.x<9.5)sy*=.2+.8*abs(cos(uT*(1.5+2.*sd.x)+sd.y*9.));
+    c.xy+=ax*position.x*sx+vec2(-ax.y,ax.x)*position.y*sy;gl_Position=projectionMatrix*c;vR=ax;float tw=uP.x>11.5&&uP.x<12.5?.55+.45*sin(uT*(2.+3.*sd.x)+sd.y*30.):1.;vC=vec4(mix(c1,c2,fract(sd.w*3.3)),al*tw);vM=vec4(uP.y,big>.5?.12:.25,uP.x+(big>.5?floor(sd.x*3.99):0.),big>.5?s*.4:0.);vH=si<${(A+20).toFixed(1)}?p.y+ax.y*position.x*sx+ax.x*position.y*sy-fy:99.;}`,SPF,u),ord);
+  const a={m,u,c,k:0,w:1,set(k){this.k=k;u.uK.value=k;m.visible=k>.01},step(dt){const v=u.uVel.value,f=u.uOff.value;f.x+=v.x*dt*a.w;f.y+=v.y*dt*a.w;f.z+=v.z*dt*a.w}};airs.push(a);m.visible=false;return a}
+ // what floats in the air of every arena, all the time: small and quiet
+ const MOTE=[ // jungle pollen + leaves, space dust, desert dust, glacier snow, volcano embers, reef spray, city dust, moon dust
+  [{n:150,size:1,pic:0,col:0xf0f0b0,col2:0xc8e08a,alpha:.5,glow:.8,sway:26,vel:[7,-3,4]},{n:26,size:5,pic:9,col:0x7aa83e,col2:0xc8a040,alpha:.95,glow:0,sway:34,vel:[20,-22,10]}],
+  [{n:170,size:.8,pic:0,col:0xc8d4ff,col2:0xf2d8a8,alpha:.42,glow:1,sway:12,vel:[3,2,-2]}],
+  [{n:210,size:.95,pic:0,col:0xf4dcb0,col2:0xe0b880,alpha:.5,glow:.3,sway:10,vel:[70,-3,22]}],
+  [{n:230,size:1.5,pic:0,col:0xffffff,col2:0xd8ecff,alpha:.75,glow:.4,sway:18,vel:[14,-34,6]},{n:36,size:3,pic:8,col:0xf4faff,alpha:.7,glow:.4,sway:22,vel:[12,-28,6]}],
+  [{n:130,size:1.5,pic:12,col:0xff9040,col2:0xffc060,alpha:.8,glow:1,sway:26,vel:[8,30,5]},{n:80,size:1.4,pic:0,col:0x8a807c,alpha:.5,glow:0,sway:20,vel:[10,-14,4]}],
+  [{n:170,size:1.05,pic:0,col:0xffffff,col2:0xc0ecf4,alpha:.55,glow:.5,sway:18,vel:[26,-6,-9]}],
+  [{n:150,size:.9,pic:0,col:0xffd8a0,col2:0xe8c0b8,alpha:.4,glow:.8,sway:20,vel:[6,4,3]}],
+  [{n:150,size:.85,pic:0,col:0xe8ecf4,col2:0xb8c8e8,alpha:.42,glow:.6,sway:8,vel:[2,3,1]}]][KIND].map(c=>air(Object.assign({box:760,y0:-40,y1:330},c)));
+ // weather fronts: 'weather(k, dt)' is driven by the arena; 'wind' is the hurricane's own rain
+ const WX=[['rain',{n:760,box:1000,y0:-200,y1:620,size:.7,pic:1,col:0xc4dce4,alpha:.34,glow:.5,sway:0,stretch:.021,vel:[120,-1500,40]}],null,
+  ['sand',{n:620,box:1000,y0:-120,y1:360,size:1.1,pic:1,col:0xf4dcb4,col2:0xd8a868,alpha:.5,glow:.1,sway:12,stretch:.02,vel:[1050,-16,150]}],
+  ['snow',{n:820,box:950,y0:-120,y1:480,size:1.7,pic:0,col:0xffffff,col2:0xd4e8fa,alpha:.8,glow:.3,sway:14,stretch:.012,vel:[330,-170,30]}],
+  ['ash',{n:420,box:900,y0:-120,y1:480,size:1.9,pic:4,col:0x8a8078,col2:0x5a504c,alpha:.75,glow:0,sway:26,vel:[50,-95,14]}],
+  ['rain',{n:760,box:1000,y0:-200,y1:620,size:.7,pic:1,col:0xdcf0f6,alpha:.36,glow:.5,sway:0,stretch:.021,vel:[160,-1480,40]}],
+  ['rain',{n:760,box:1000,y0:-200,y1:620,size:.7,pic:1,col:0xc8c8dc,alpha:.34,glow:.5,sway:0,stretch:.021,vel:[120,-1500,40]}],null][KIND],wx=WX&&air(WX[1]);let shoot=0;
+ function weather(k,dt){k*=RED?.5:1;if(wx)wx.set(k*Math.min(1.3,amt/Q));
+  else if(k>.2&&dt>0&&(shoot-=dt)<=0){shoot=.25+rnd()*1.1;const a=rnd()*tau,r=3600+rnd()*3000,s=rnd()<.5?1:-1;far(Math.cos(a)*r,900+rnd()*2400,Math.sin(a)*r,-Math.sin(a)*s*2600,-900-rnd()*700,Math.cos(a)*s*2600)}}
+ // distant shooting star (its own little ribbon: particles end at the arena wall)
+ const stars=Array.from({length:6},()=>({t:9,x:0,y:0,z:0,a:0,b:0,c:0}));let sti=0;const starC=new THREE.Color(0xfff4e0);
+ function far(x,y,z,a,b,c){Object.assign(stars[sti=(sti+1)%6],{t:0,x,y,z,a,b,c})}
+ // ---------- 7. sandstorm: sheets of dust sliding over each other, billows and grit inside the same wedge as before ----------
+ const LIM=.34; // cos of half the wedge: the same number MEV.hidden uses
+ let storm=null;
+ if(KIND===2){const g=new THREE.InstancedBufferGeometry(),s=new THREE.CircleGeometry(A+58,40,-1.26,2.52);const P=[];{const nr=5,na=36;for(let j=0;j<=nr;j++)for(let i=0;i<=na;i++)P.push(j/nr,(i/na*2-1)*1.27,0);const X=[];for(let j=0;j<nr;j++)for(let i=0;i<na;i++){const a=j*(na+1)+i;X.push(a,a+1,a+na+1,a+1,a+na+2,a+na+1)}g.setIndex(X)}s.dispose();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));const LY=QL==='low'?3:6,la=new Float32Array(LY);for(let i=0;i<LY;i++)la[i]=(i+.5)/LY;g.setAttribute('ly',new THREE.InstancedBufferAttribute(la,1));
+  const u={uK:{value:0},uAng:{value:0},uDir:{value:1},uFlow:{value:0},uC1:{value:new THREE.Color(0xe6bf86)},uC2:{value:new THREE.Color(0xa8733f)}};
+  const m=mesh(g,mat(`attribute float ly;uniform float uAng,uK;varying vec2 vP;varying float vL,vA_,vR;varying vec3 vW;${FLG}void main(){float r=mix(36.,${(A+58).toFixed(1)},position.x),a=uAng+position.y;vec2 p=vec2(cos(a),sin(a))*r;vP=p;vL=ly;vA_=position.y;vR=r;vec4 w=modelMatrix*vec4(p.x,min(fl(p),20.)+10.+ly*100.,p.y,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+   `uniform float uT,uK,uDir,uFlow,uFp;uniform vec3 uC1,uC2,uLit,uAmb;varying vec2 vP;varying float vL,vA_,vR;varying vec3 vW;${NZ}void main(){float w=uFlow*(.8+vL*.7)*uDir;vec2 q=mat2(cos(w),sin(w),-sin(w),cos(w))*vP;float a=atan(q.y,q.x),lr=log(vR);vec2 s=vec2(cos(a+lr*.5),sin(a+lr*.5));
+     float n=fb(q*.011+vL*7.+.6*fb(q*.02+vL*3.)),st=n1(vec2(vR*.075+vL*9.,dot(s,vec2(3.,5.))*2.6))*.6+n1(vec2(vR*.17+vL*4.,s.x*9.+s.y*6.))*.4,e=smoothstep(1.26,1.1,abs(vA_)+.16*(n-.45))*smoothstep(36.,80.,vR)*smoothstep(${(A+58).toFixed(1)},${(A+18).toFixed(1)},vR+n*20.);
+     float o=e*uK*(.1+.23*smoothstep(.28,.72,n*.75+st*.35))*${(6/LY).toFixed(2)};vec3 V=normalize(cameraPosition-vW);o*=smoothstep(.03,.3,abs(V.y));vec3 c=mix(uC2,uC1,clamp(n*1.1+st*.4-.1+vL*.15,0.,1.))*(uAmb*.6+uLit*.72);gl_FragColor=vec4(c*o,o);}`,u,{side:THREE.DoubleSide}),2);m.visible=false;
+  const bil=air({n:64,box:A+60,y0:6,y1:120,size:78,pic:2,col:0xe0b67e,col2:0xb98650,alpha:.26,glow:0,sway:16,vel:[0,0,0]},2.1),grit=air({n:900,box:A+60,y0:3,y1:150,size:1,pic:0,col:0xfae6c4,col2:0xc89458,alpha:.8,glow:.1,sway:9,vel:[0,0,0]},2.2);
+  storm={m,u,k:0,step(k,ang,dir,dt){m.visible=k>.02;u.uK.value=k;u.uAng.value=ang;u.uDir.value=dir;u.uFlow.value+=dt*.55*(RED?.5:1);for(const a of [bil,grit]){a.set(k>.02?k:0);a.u.uSec.value.set(ang,LIM-.02,1);const v=a===bil?70:240;a.u.uVel.value.set(-Math.sin(ang)*dir*v,-6,Math.cos(ang)*dir*v);a.u.uP.value.w=a===grit?.03:0}}}}
+ // hurricane: rain and spray thrown the way the deck tips
+ const gust=KIND===5?air({n:900,box:A+120,y0:2,y1:260,size:.8,pic:1,col:0xe4f6fa,alpha:.42,glow:.4,sway:0,stretch:.02,vel:[0,-700,0]}):null,mist=KIND===5?air({n:46,box:A+60,y0:4,y1:70,size:62,pic:2,col:0xe8f6f8,alpha:.1,glow:.2,sway:12,vel:[0,0,0]}):null;
+ function rainWind(on,x,z){if(!gust)return;const k=on?1:0;gust.set(k*Math.min(1,amt/Q));mist.set(k);if(on){gust.u.uVel.value.set(x*760,-620,z*760);mist.u.uVel.value.set(x*300,0,z*300)}}
+ // ---------- 8. models for the map events ----------
+ // ice: clear facets with a bright rim. unit width; frozen paddles stretch it, pillars stand it up
+ const iceMat=mat(`varying vec3 vW,vL;void main(){vL=position;vec4 p=vec4(position,1.);
+   #ifdef USE_INSTANCING
+   p=instanceMatrix*p;
+   #endif
+   vec4 w=modelMatrix*p;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  `uniform vec3 uLit,uAmb;uniform float uAd;varying vec3 vW,vL;${NZ}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),V=normalize(cameraPosition-vW);if(dot(n,V)<0.)n=-n;float f=pow(1.-dot(n,V),2.5),l=.55+.45*n.y,cr=pow(max(0.,1.-abs(2.*fb(vW.xz*.05+vW.y*.06)-.94)*4.),2.);
+   float g=pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.6,.8,.35)))),24.);vec3 c=mix(vec3(.42,.7,.86),vec3(.93,.99,1.),clamp(f+cr*.7+l*.35,0.,1.))*(.45+.6*(uAmb+uLit*.5));c+=g*.9;float o=clamp(.34+f*.55+cr*.35+g,0.,.95);gl_FragColor=vec4(c*o,o*.92);}`);
+ function iceGeo(kind){ // merged hexagonal crystals
+  const P=[],cr=(x,z,y,r,h,tx,tz)=>{const ring=(yy,rr,dx,dz)=>Array.from({length:6},(_,i)=>{const a=(i+.2)/6*tau;return [x+dx+Math.cos(a)*rr,yy,z+dz+Math.sin(a)*rr]}),a=ring(y,r,0,0),b=ring(y+h*.72,r*.92,tx*.72,tz*.72),t=[x+tx*1.05,y+h,z+tz*1.05];
+    for(let i=0;i<6;i++){const j=(i+1)%6;P.push(...a[i],...b[i],...b[j],...a[i],...b[j],...a[j],...b[i],...t,...b[j])}};
+  if(kind==='pillar'){cr(0,0,0,.78,1,.05,.02);cr(.5,.35,0,.4,.6,.2,.12);cr(-.55,.2,0,.36,.48,-.22,.05);cr(.1,-.6,0,.38,.42,.05,-.2)}
+  else for(let i=0;i<13;i++){const u=i/12-.5,s=Math.sin(i*5.3);cr(u*.98,(i%2?13:-13)+s*3,-4,.06+.025*Math.abs(s),32+16*Math.abs(Math.sin(i*2.1)),u*.05,s*5-(i%2?5:-5))}
+  const g=new THREE.BufferGeometry(),a=new Float32Array(P);
+  g.setAttribute('position',new THREE.BufferAttribute(a,3));return g}
+ const iceA=iceGeo('pad');{const a=iceA.attributes.position.array;for(let i=2;i<a.length;i+=3)a[i]*=1.6}
+ let pil=null;const pm=new THREE.Matrix4();
+ function pillar(j,x,y,r,h){if(!pil){pil=new THREE.InstancedMesh(iceGeo('pillar'),iceMat,8);pil.frustumCulled=false;pil.count=0;world.add(pil)}if(j>=8)return;pm.makeScale(r,h,r).setPosition(x,fl(x,y)-1,y);pil.setMatrixAt(j,pm);pil.count=Math.max(pil.count,j+1);pil.instanceMatrix.needsUpdate=true}
+ // volcano: one noisy cone with a crater, lava running down the gullies
+ function volcano(V){
+  const S=QL==='low'?40:88,H=26,P=[],X=[],ns=(a,h)=>Math.sin(a*5+h*2.1)*.5+Math.sin(a*9-h*3.3+1)*.3+Math.sin(a*17+h*7)*.2,top=106;
+  for(let j=0;j<=H;j++)for(let i=0;i<=S;i++){const f=j/H,a=i%S/S*tau;let r,y;if(f<.82){const q=f/.82;y=top*Math.pow(q,.92);r=V*(1.0-.62*Math.pow(q,.72));r*=1+.075*ns(a,q*3)*(1-.3*q);y+=3.5*ns(a*1.3+2,q*5)*Math.sin(q*Math.PI)}else{const q=(f-.82)/.18;y=top+3*Math.sin(q*Math.PI*.6)-12*q*q+2.5*ns(a,3);r=V*.38*(1-q*.96)*(1+.05*ns(a,3))}P.push(Math.cos(a)*r,y,Math.sin(a)*r)}
+  for(let j=0;j<H;j++)for(let i=0;i<S;i++){const a=j*(S+1)+i,b=a+1,c=a+S+1;X.push(a,c,b,b,c,c+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(X);g.computeVertexNormals();
+  const u={uHit:{value:0},uHeat:{value:1}},m=new THREE.Mesh(g,mat(`varying vec3 vP,vN,vW;void main(){vP=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+   `uniform float uT,uHit,uHeat;uniform vec3 uLit,uAmb,uSunW;varying vec3 vP,vN,vW;${NZ}
+   void main(){float a=atan(vP.z,vP.x),h=vP.y/${top.toFixed(1)},r=length(vP.xz);vec2 ca=vec2(cos(a),sin(a));vec2 q=vec2(ca.x*3.+ca.y*2.,h*3.);float n=fb(vP.xz*.07+h*4.),n2=fb(vP.zy*.16+vP.x*.09);vec3 N=normalize(vN+.5*vec3(fb(vP.xy*.22)-.45,0.,fb(vP.zy*.22+5.)-.45));
+    float l=max(dot(N,uSunW),0.);vec3 c=mix(vec3(.13,.105,.105),vec3(.33,.26,.24),n*.9+n2*.5-.15);c*=.7+.5*smoothstep(0.,1.,h);c=c*(uAmb*.95+uLit*(.18+.9*l));c+=vec3(.5,.2,.1)*pow(1.-abs(dot(N,normalize(cameraPosition-vW))),3.)*.25;
+    float w=a*1.0+.35*sin(h*7.+a*3.)+.25*fb(vec2(h*5.,a*2.)),ch=abs(fract(w*7./6.2831853)-.5)*2.,id=floor(w*7./6.2831853),wd=(.1+.1*h)*step(.25,h1(vec2(id,3.))),run=smoothstep(wd*2.2,wd*.5,ch)*smoothstep(.03+.35*h1(vec2(id,9.)),.35+.35*h1(vec2(id,9.)),h);
+    float fw=n1(vec2(ch*4.+id*7.,h*9.-1.+uT*.55))*.6+n1(vec2(ch*9.,h*22.+uT*1.1))*.4,pool=smoothstep(${(V*.35).toFixed(1)},${(V*.29).toFixed(1)},r)*step(.8,h);
+    float crk=pow(max(0.,1.-abs(2.*fb(vec2(a*6.,h*6.))-.95)*6.),3.)*smoothstep(.15,.6,h)*.5;float lava=max(run*(.45+.75*fw),crk);if(pool>0.){float cr=fb(vP.xz*.12+vec2(uT*.12,-uT*.08));lava=mix(lava,.62+.6*smoothstep(.3,.6,cr),pool);}
+    lava*=(.55+.45*uHeat)*(1.+uHit*.8);vec3 hot=mix(vec3(.55,.09,.02),mix(vec3(1.,.4,.09),vec3(1.,.83,.45),smoothstep(.75,1.15,lava)),smoothstep(.15,.7,lava));c=mix(c,hot,smoothstep(.12,.42,lava));c+=vec3(.9,.3,.08)*exp(-abs(ch)*5.)*run*.12+vec3(1.,.4,.1)*uHit*.12+vec3(.8,.3,.08)*smoothstep(.7,1.,h)*.12;gl_FragColor=vec4(c,1.);}`,Object.assign(u,{uSunW:{value:o.sunD}}),{transparent:false,depthWrite:true,blending:THREE.NoBlending}));
+  m.castShadow=true;return {m,u}}
+ // spider: smooth body, jointed legs that lift as it walks
+ function spider(std){
+  const g=new THREE.Group(),dk=std(0x33262e,.62),md=std(0x54404a,.7),sp=new THREE.SphereGeometry(1,20,14),b=(m,sx,sy,sz,x,y,z)=>{const q=new THREE.Mesh(sp,m);q.scale.set(sx,sy,sz);q.position.set(x,y,z);q.castShadow=true;g.add(q);return q};
+  dk.flatShading=md.flatShading=false;b(dk,17,13,15,-15,20,0);b(md,10.5,8,9.5,8,16,0);b(dk,5,4,3,16,13.5,-3);b(dk,5,4,3,16,13.5,3);
+  const red=new THREE.MeshBasicMaterial({color:0xd8604a}),eye=new THREE.MeshBasicMaterial({color:0xffe6c0});for(const [x,s] of [[-12,4],[-19,3],[-6,2.6]])b(red,s,1,s*.8,x,20+13*Math.sqrt(Math.max(0,1-((x+15)/17)**2))-.4,0).castShadow=false;
+  for(const [y,z,s] of [[19,-3,1.7],[19,3,1.7],[21,-5.4,1.1],[21,5.4,1.1]])b(eye,s,s,s,16.2-(s<1.5?1.6:0),y,z).castShadow=false;
+  g.legs=[];const seg=(p,l,r0,r1,m)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,l,8),m);q.position.y=l/2;q.castShadow=true;p.add(q)};
+  for(let j=0;j<8;j++){const sd=j<4?1:-1,L=new THREE.Group();L.position.set(12-(j%4)*5.5,16,sd*6);L.rotation.y=sd*((j%4)-1.5)*-.42;g.add(L);const up=new THREE.Group();up.rotation.x=sd*.95;L.add(up);seg(up,23,2,1.6,dk);const kn=new THREE.Group();kn.position.y=23;kn.rotation.x=sd*1.42;up.add(kn);seg(kn,17,1.6,1.2,md);const an=new THREE.Group();an.position.y=17;an.rotation.x=sd*.35;kn.add(an);seg(an,17,1.2,.35,dk);g.legs.push(L)}
+  return g}
+ // fedora and siren domes for mafia night
+ const hatG=std=>{const g=new THREE.Group(),k=std(0x24222c,.8),b=std(0xd8b04a,.5);const la=(p,m,sx=1)=>{const q=new THREE.Mesh(new THREE.LatheGeometry(p.map(([x,y])=>new THREE.Vector2(x,y)),28),m);q.scale.x=sx;q.castShadow=true;g.add(q)};k.side=b.side=THREE.DoubleSide;k.flatShading=b.flatShading=false;
+  la([[0,.6],[17,.6],[21,1.6],[24,3.4],[23,3.6],[20,2.6],[13,2.2]],k,1.05);la([[13.2,2],[12.7,6.6]],b);la([[13,6.4],[12,13],[10.5,17],[7,18.4],[3,16.6],[0,15.6]],k);return g};
+ const sirenG=new THREE.SphereGeometry(5,16,8,0,tau,0,Math.PI/2);
+ // bowl thrusters: four soft jets
+ const jetG=pods=>{const P=[],V=[];for(const [x,z] of pods)for(let i=0;i<12;i++){const a=i/12*tau,b=(i+1)/12*tau,q=(t,l)=>{P.push(x,-14-l*30,z);V.push(Math.cos(t),l,Math.sin(t))};q(a,0);q(b,0);q(b,1);q(a,0);q(b,1);q(a,1)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('nv',new THREE.Float32BufferAttribute(V,3));return g};
+ function jets(pods,parent,c){const u={uJ:{value:1},uC:{value:c}};return Object.assign(mesh(jetG(pods),mat(`attribute vec3 nv;uniform float uJ;varying float vL;varying vec3 vN,vV;void main(){vL=nv.y;vec3 n=vec3(nv.x,0.,nv.z),p=position;p.y=mix(-14.,p.y,uJ);p+=n*mix(5.,1.5,nv.y);vec4 w=modelMatrix*vec4(p,1.);vN=mat3(modelMatrix)*n;vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+   `uniform float uT,uAd;uniform vec3 uC;varying float vL;varying vec3 vN,vV;${NZ}void main(){float f=abs(dot(normalize(vN),normalize(vV))),o=pow(1.-vL,1.6)*f*f*(.55+.35*n1(vec2(vL*6.-uT*9.,1.)));gl_FragColor=vec4(mix(uC,vec3(1.),.6*(1.-vL)*f)*o,o*(1.-uAd));}`,u,{side:THREE.DoubleSide}),-1,parent),{u})}
+ // ---------- 9. the events: what every hit, goal, bomb ... looks like ----------
+ const W0=new THREE.Color(0xffffff),CR=new THREE.Color(0xf4f0e6),GOLD=new THREE.Color(0xf2c45a),ORG=new THREE.Color(0xff8a3a),ICE=new THREE.Color(0xbfe8fa),ACC=new THREE.Color(PAL.a),IDLE=new THREE.Color(0xe9e3d3),VIO=new THREE.Color(0xb48ae8),RED_=new THREE.Color(0xe05a4a),SMK=new THREE.Color(0x6a6462),PALE=new THREE.Color(0xcfe8ff);
+ const pc=s=>PC[s]||W0,inw=(x,y)=>Math.atan2(-y,-x);
+ // what the walls are made of: [sparks, dust, chips, spark colour, dust colour, chip colour, chip kind]
+ const WALL=[[5,7,4,0xffe8b0,0x8a8a70,0x7c7a62,'shard'],[17,2,0,0xffdca0,0x9aa0b8,0,0],[4,11,5,0xffe2b0,0xe0b480,0xb88a5a,'shard'],[3,6,8,0xe8f8ff,0xe8f4ff,0xd4f0fc,'ice'],[12,6,5,0xff9a4a,0x6a5a54,0x4a3e3c,'shard'],[7,5,4,0xfff0d0,0xd8e8e4,0xc0a884,'shard'],[15,4,2,0xffd890,0xa8a4a4,0x8a8a90,'shard'],[8,10,3,0xf4f4ff,0xc8c8cc,0x9a9a9e,'shard']][KIND];
+ const near=(x,y)=>o.fp()&&Math.hypot(x-o.eye[0],y-o.eye[2])<150?.5:1; // calmer right in front of your nose
+ const shipP=s=>{const p=room.P[s];return toW(s,p?.u||0,PY)};
+ const EVF={
+  h(x,y,s){const c=pc(s),d=inw(x,y),k=near(x,y);burst('spark',x,y,11,{n:15*k,col:c,col2:CR,dir:d,spread:2.5,speed:250,up:80,size:.85,life:.8});burst('fine',x,y,11,{n:9*k,col:c,col2:W0,dir:d,spread:2.9,speed:90,up:40});burst('glow',x,y,11,{n:1,col:c,size:.8*k,alpha:.42});ring(x,y,34,{col:c,life:.24,alpha:.42})},
+  wall(x,y,s,e){const d=inw(x,y),W=WALL,ice=e[4]===2;if(ice){burst('ice',x,y,14,{n:12,col:0xd4f0fc,speed:120});burst('snow',x,y,12,{n:8,col:0xffffff});return}
+   burst('spark',x,y,12,{n:W[0],col:W[3],col2:W0,dir:d,spread:2.4,speed:260,up:100,size:.8});burst('dust',x,y,8,{n:W[1],col:W[4],dir:d,spread:2.8});if(W[2])burst(W[6],x,y,12,{n:W[2],col:W[5],dir:d,spread:2.4,size:.7,speed:120,up:120,life:.7});burst('glow',x,y,12,{n:1,col:W[3],size:.55,alpha:.35});ring(x,y,26,{col:W[3],life:.2,alpha:.3})},
+  clack(x,y){burst('spark',x,y,12,{n:9,col:0xfff4dc,speed:210,up:60,size:.7,life:.6});burst('glow',x,y,12,{n:1,col:0xfff4e0,size:.5,alpha:.4});ring(x,y,22,{col:CR,life:.18,alpha:.3})},
+  ld(x,y){burst('dust',x,y,3,{n:9,col:WALL[4],ring:1,r:7,speed:60,up:6,size:.8});ring(x,y,30,{col:CR,life:.26,alpha:.25})},
+  bl(x,y,s,e){if(e[5]==='r')return;const c=pc(s),p=room.P[s],d=inw(x,y)+0*(p?.aim||0),f=e[4]||.5;burst('spark',x,y,12,{n:9+9*f,col:c,col2:W0,dir:d,spread:1.5,speed:300,up:40,size:.8,life:.7});burst('glow',x,y,12,{n:1,col:c,size:.9,alpha:.45});ring(x,y,40+30*f,{col:c,life:.26,alpha:.45})},
+  mp(x,y,s){ring(x,y,60,{col:pc(s),life:.24,alpha:.3})},
+  g(x,y,s,e){const c=pc(s),d=inw(x,y),n=Math.min(3,.7+(e[4]||.4)*.5);burst('spark',x,y,14,{n:34*n,col:c,col2:CR,dir:d,spread:2.9,speed:520,up:250,life:1.35,size:1.15});burst('fine',x,y,14,{n:50*n,col:c,col2:W0,dir:d,spread:3,speed:300,up:230,life:1.8,grav:150,size:1.25});burst('glint',x,y,16,{n:9,col:c,col2:W0,dir:d,spread:2.8,speed:170,up:170,life:1.4});burst('shard',x,y,20,{n:6*n,col:c,dir:d,spread:3,size:.8});burst('dust',x,y,6,{n:7,col:c,dir:d,spread:3,alpha:.14,size:1.5});
+   burst('glow',x,y,14,{n:1,col:c,size:2.4,alpha:.5,life:1.5});ring(x,y,150,{col:c,life:.62,alpha:.72,width:1.3});ring(x,y,82,{col:CR,life:.4,alpha:.35})},
+  boom(x,y,s,e){burst('glow',x,y,16,{n:1,col:0xffc070,size:4,alpha:.75,life:1});burst('fire',x,y,12,{n:26,col:0x4a4340,speed:170,up:90,r:16,size:1.3});burst('smoke',x,y,20,{n:13,col:0x5c5452,col2:0x8a807a,speed:80,up:80,r:24,size:1.4,alpha:.34,life:1.1});burst('spark',x,y,14,{n:64,col:0xffb050,col2:0xfff0c0,speed:480,up:260,life:1.5,size:1.05});burst('ember',x,y,14,{n:30,col:0xff8030,col2:0xffc060,speed:160,up:170,r:16});burst('shard',x,y,10,{n:18,col:0x3a3230,col2:WALL[5]||0x5a5250,speed:300,up:260,life:1.2});burst('dust',x,y,4,{n:18,col:WALL[4],ring:1,r:20,speed:210,up:8,size:1.3,alpha:.26});ring(x,y,190,{col:0xffa860,life:.55,alpha:.8,width:1.6});shell(x,y,95,{col:0xffc890,life:.3,alpha:.55,flat:.6});mark(DK.scorch,x,y,64,11,.8,0)},
+  out(x){const [gx,gz]=toW(x,0,A),[sx,sz]=shipP(x),c=pc(x),n=near(sx,sz);burst('glow',sx,sz,16,{n:1,col:0xffc890,size:3.4*n,alpha:.65,life:1.3});burst('fire',sx,sz,10,{n:16*n,col:0x5a5452,r:26,speed:80});burst('smoke',sx,sz,14,{n:16*n,col:0x5a585c,col2:0x8a868a,r:30,up:58,life:1.7,alpha:.36,size:1.15});burst('shard',sx,sz,12,{n:26,col:0xe4e4e2,col2:0x9a9aa2,r:22,speed:290,up:310,life:1.6,size:1.1});burst('shard',sx,sz,12,{n:20,col:c,r:22,speed:260,up:300,life:1.6});burst('spark',sx,sz,12,{n:60,col:0xffc070,col2:c,r:16,speed:400,up:280,life:1.7});burst('ember',sx,sz,12,{n:26,col:0xff9040,r:26,up:130,life:1.4});ring(gx,gz,230,{col:c,life:.8,alpha:.8,width:1.6});ring(sx,sz,120,{col:0xffd0a0,life:.45,alpha:.5})},
+  ko(x,y,s){ring(x,y,170,{col:pc(s),life:.6,alpha:.6});burst('glint',x,y,16,{n:12,col:GOLD,col2:W0,speed:120,up:160,life:1.4})},
+  phoenix(x,y){burst('ember',x,y,6,{n:60,col:0xffb040,col2:0xffe090,r:30,up:190,speed:70,life:1.4});burst('fire',x,y,6,{n:12,col:0x8a5a3a,r:22,up:90,speed:40});burst('glint',x,y,10,{n:12,col:GOLD,r:26,up:150});ring(x,y,170,{col:GOLD,life:.8,alpha:.7});shell(x,y,70,{col:GOLD,life:.6,flat:1})},
+  sw(){ring(0,0,330,{col:ACC,life:.9,alpha:.6,width:1.4});burst('glint',0,0,o.bowl()-20,{n:18,col:ACC,col2:W0,speed:150,up:90,life:1.4,r:30});burst('fine',0,0,o.bowl()-20,{n:50,col:ACC,col2:CR,speed:220,up:90,life:1.6,r:30})},
+  wave(x,y,s,e){const a=e[3]??0,all=o.aimAll();burst('fine',Math.cos(a)*BOWL*(all?0:1),Math.sin(a)*BOWL*(all?0:1),o.bowl(),{n:26,col:ACC,col2:W0,dir:all?null:a,spread:1.7,speed:110,up:80,r:all?BOWL:6,life:1.1,grav:300})},
+  pu(x,y){ring(x,y,48,{col:CR,life:.5,alpha:.5});burst('fine',x,y,3,{n:16,col:CR,col2:ACC,r:14,ring:1,speed:12,up:150,grav:-20,life:1.2})},
+  pg(x,y,s,e){const c=pc(s),k=PU_KEYS?.[e[4]],col=ICONS[k]?.col||'#ffffff';burst('fine',x,y,12,{n:26,col,col2:W0,speed:120,up:150,life:1.2});burst('glint',x,y,14,{n:7,col,col2:W0,up:130});if(k==='hp')burst('heal',x,y,8,{n:9,col:0x7ae0a4,r:30});burst('glow',x,y,14,{n:1,col,size:1.4});ring(x,y,74,{col:c,life:.42,alpha:.6});shell(x,y,30,{col,life:.28,alpha:.7,flat:1})},
+  tr(x,y,s,e){burst('glint',x,y,12,{n:9+(e[5]>200?6:0),col:GOLD,col2:W0,speed:90,up:190,life:1.5});burst('fine',x,y,12,{n:22,col:GOLD,col2:pc(s),speed:120,up:190,life:1.4});ring(x,y,90,{col:GOLD,life:.5,alpha:.5})},
+  cb(x,y,s,e){const [a,b]=shipP(s);burst('glint',a,b,10,{n:3+2*(e[4]||2),col:pc(s),col2:W0,r:36,speed:20,up:130,life:1.1})},
+  sp(x,y){burst('spark',x,y,10,{n:20,col:CR,speed:260,up:80});burst('fine',x,y,10,{n:16,col:CR,speed:120});ring(x,y,60,{col:CR,life:.3,alpha:.5})},
+  ls(x,y,s){const [a,b]=toW(s,0,A);ring(a,b,170,{col:RED_,life:.8,alpha:.55});burst('ember',a,b,8,{n:16,col:RED_,r:70,up:80})},
+  rsp(x,y,s){const [a,b]=shipP(s),c=pc(s);burst('fine',a,b,2,{n:44,col:c,col2:W0,r:46,speed:8,up:170,grav:-30,life:1.5});ring(a,b,100,{col:c,life:.6,alpha:.6});shell(a,b,64,{col:c,life:.6,flat:.8,alpha:.7})},
+  crown(x,y,s){const [a,b]=shipP(s);burst('glint',a,b,14,{n:16,col:GOLD,col2:W0,r:30,speed:40,up:190,life:1.6});burst('fine',a,b,14,{n:26,col:GOLD,r:30,speed:50,up:190,life:1.5});ring(a,b,90,{col:GOLD,life:.6,alpha:.5})},
+  pulse(x,y,s,e){const r=e[4]||140,c=pc(s);shell(x,y,r,{col:c,life:.36,flat:.42,alpha:.95});ring(x,y,r,{col:c,life:.36,alpha:.9,width:1.7});burst('dust',x,y,3,{n:16,col:WALL[4],ring:1,r:18,speed:r*2.6,up:4,size:.9,alpha:.17,life:.7});burst('fine',x,y,8,{n:26,col:c,col2:W0,ring:1,r:14,speed:r*3,up:26,drag:4,life:.75,size:.9});burst('glow',x,y,12,{n:1,col:c,size:1.6*near(x,y),alpha:.35})},
+  shb(x,y,s){const c=pc(s);hits[s]=0;hitA[s]=Math.atan2(y-shipP(s)[1],x-shipP(s)[0]);burst('spark',x,y,14,{n:12,col:c,col2:W0,dir:hitA[s],spread:2.2,speed:220,up:70,size:.8,life:.7});burst('glow',x,y,14,{n:1,col:c,size:.7});ring(x,y,30,{col:c,life:.2,alpha:.4})},
+  ult(x,y,s,e){const r=e[4]||300,c=pc(s),n=near(x,y);shell(x,y,r,{col:c,life:.75,flat:.6,alpha:1});ring(x,y,r*1.15,{col:c,life:.75,alpha:.95,width:2.2});ring(x,y,r*.7,{col:W0,life:.5,alpha:.4});burst('dust',x,y,4,{n:26,col:WALL[4],ring:1,r:26,speed:r*2.1,up:8,size:1.4,alpha:.2,life:1.1});burst('fine',x,y,10,{n:80,col:c,col2:W0,ring:1,r:18,speed:r*2.4,up:90,drag:3,life:1.5});burst('glint',x,y,14,{n:14,col:c,col2:W0,speed:200,up:150,life:1.4});burst('glow',x,y,16,{n:1,col:c,size:3*n,alpha:.45,life:1.8})},
+  use(x){const [a,b]=shipP(x),c=pc(x);burst('fine',a,b,8,{n:26,col:c,col2:W0,r:30,speed:40,up:130});burst('glint',a,b,10,{n:6,col:W0,r:30,up:100});ring(a,b,70,{col:c,life:.35,alpha:.45})},
+  rend(){for(let i=0;i<N;i++){const p=room.P[i];if(p.lives>0&&!p.disabled){const [a,b]=shipP(i),k=near(a,b);burst('paper',a,b,10,{n:16*k,col:pc(i),col2:CR,r:24,speed:90,up:330});burst('fine',a,b,10,{n:18*k,col:pc(i),col2:W0,r:24,speed:90,up:300,life:1.8,grav:140})}}},
+  mend(){burst('glint',0,0,30,{n:24,col:GOLD,col2:W0,speed:160,up:260,life:2})},
+  coin(x,y,s,e){burst('glint',x,y,14,{n:Math.min(6,2+(e[4]||1)),col:GOLD,col2:W0,r:20,speed:24,up:120})},
+  cfx(x,y,s,e){const k=e[4],c=k==='heal'?0x7ae0a4:k==='shield'?0x8fc3d9:k==='crit'?0xff8a3a:k==='phoenix'?0xffc050:pc(s);if(k==='skip'||k==='buy')return;burst(k==='heal'?'heal':'glint',x,y,12,{n:7,col:c,col2:k==='heal'?c:W0,r:18});burst('fine',x,y,10,{n:14,col:c,col2:W0});ring(x,y,44,{col:c,life:.32,alpha:.4})},
+  // map events
+  mevh(x,y,s){const c=pc(s);if(KIND===4){burst('fire',x,y,20,{n:12,col:0x4a403c});burst('spark',x,y,18,{n:40,col:0xffb050,col2:0xfff0c0,dir:Math.atan2(y,x),spread:2.6,speed:320,up:220,life:1.3});burst('shard',x,y,18,{n:12,col:0x3a3030,dir:Math.atan2(y,x),spread:2.6,speed:190,up:230});burst('ember',x,y,18,{n:14,col:0xff9040})}else{burst('spark',x,y,16,{n:30,col:c,col2:W0,speed:270,up:160});burst('shard',x,y,16,{n:8,col:KIND===0?0x54404a:c})}burst('glow',x,y,18,{n:1,col:KIND===4?0xffb060:c,size:2});ring(x,y,120,{col:c,life:.45,alpha:.7})},
+  mevx(x,y,s){const c=s>=0?pc(s):PALE;burst('spark',x,y,14,{n:34,col:0xffd8a0,col2:VIO,speed:480,up:70,life:1.2});burst('fine',x,y,14,{n:30,col:c,col2:W0,speed:260,up:80,life:1.4});ring(x,y,150,{col:0xf2c48a,life:.42,alpha:.8,width:1.5});ring(x,y,80,{col:VIO,life:.32,alpha:.6});shell(x,y,60,{col:0xffe0b0,life:.26,flat:1,alpha:.6})},
+  mevv(){burst('fire',0,0,122,{n:9,col:0x5a504c,r:14,up:150,speed:50});burst('spark',0,0,122,{n:34,col:0xffa040,col2:0xffe0a0,r:10,speed:150,up:400,life:2,drag:.8});burst('smoke',0,0,126,{n:6,col:0x5a5250,r:14,up:80,alpha:.4,size:1.4})},
+  mevg(x,y,s){const d=inw(x,y);burst('glow',x,y,13,{n:1,col:0xffe0a0,size:.8*near(x,y),alpha:.75,life:.4});burst('spark',x,y,13,{n:8,col:0xffd070,col2:W0,dir:d,spread:.9,speed:380,up:30,size:.8,life:.4});burst('smoke',x,y,13,{n:2,col:0xb0acb0,size:.42,alpha:.2,dir:d,spread:.8,speed:70,up:22,life:.5});burst('shard',x,y,14,{n:1,col:0xd8a840,size:.8,dir:d+1.9,spread:.6,speed:90,up:170})},
+  mevf(x,y){burst('ice',x,y,14,{n:30,col:0xcfeefa,col2:W0,speed:190,up:220});burst('snow',x,y,14,{n:26,col:W0,speed:110,up:90});burst('smoke',x,y,8,{n:7,col:0xe4f4fc,alpha:.22});ring(x,y,130,{col:ICE,life:.5,alpha:.8});mark(DK.frost,x,y,86,5,.8,ICE)},
+  mevb(x,y){burst('fine',x,y,8,{n:36,col:0xf0f4e4,speed:240,up:120});burst('paper',x,y,8,{n:14,col:0xe8ecdc,speed:180,up:100,size:.6,life:.6,alpha:.7});burst('dust',x,y,5,{n:8,col:0xd8e0c8,alpha:.16});ring(x,y,120,{col:0xe4eadc,life:.4,alpha:.7})},
+  mevn(x,y){burst('fine',x,y,8,{n:9,col:0xf0f4e4,speed:50,up:50});ring(x,y,40,{col:0xe4eadc,life:.3,alpha:.35})},
+  mevc(x,y){burst('glow',x*.5,y*.5,200,{n:1,col:PALE})},
+  mevp(){ring(0,0,130,{col:EVC,life:.7,alpha:.6});burst('fine',0,0,4,{n:26,col:EVC,col2:W0,ring:1,r:104,speed:10,up:120,grav:-20,life:1.2})},
+  mevw(){ring(0,0,260,{col:EVC,life:.9,alpha:.75,width:1.8});burst('fine',0,0,4,{n:40,col:EVC,col2:W0,ring:1,r:104,speed:26,up:150,grav:-20,life:1.5})},
+  mevs(){ring(0,0,420,{col:EVC,life:1,alpha:.8,width:2});burst('fine',0,0,12,{n:70,col:EVC,col2:CR,speed:300,up:240,life:1.7});burst('dust',0,0,4,{n:26,col:WALL[4],ring:1,r:40,speed:260,up:10,size:1.8,alpha:.22,life:1.4})},
+  meve(x,y,s,e){ring(0,0,380,{col:CR,life:.9,alpha:.5});if(KIND===4&&e[4]){burst('glow',0,0,60,{n:1,col:0xffb060,size:6,alpha:.7,life:2});burst('fire',0,0,50,{n:34,col:0x4a4240,r:44,h:50,speed:150,up:120,size:1.7,life:1.5});burst('smoke',0,0,50,{n:26,col:0x4e4644,col2:0x7a6e68,r:56,h:40,speed:90,up:80,size:2.2,life:1.7,alpha:.5});burst('shard',0,0,60,{n:60,col:0x4a4040,col2:0x2e2828,r:44,h:50,speed:360,up:430,size:2.2,life:1.7});burst('spark',0,0,60,{n:110,col:0xffa040,col2:0xffe8b0,r:30,speed:520,up:460,life:2.1,size:1.2});burst('ember',0,0,60,{n:60,col:0xff8a30,r:60,speed:150,up:170,life:1.7,size:1.2});shell(0,0,200,{col:0xffb070,life:.5,alpha:.7});mark(DK.scorch,0,0,110,12,.8,0)}}};
+ const EVC=new THREE.Color(o.evc||0xf0b44c),hits=new Float32Array(8).fill(9),hitA=new Float32Array(8);
+ function event(e){const f=EVF[e[0]];if(f)f(e[1],e[2],e[3],e)}
+ // ---------- 10. every frame: trails, fields, shields, hazards; then one upload each ----------
+ const emT={};let hzN=0;const rate=(b,r,dt)=>{b.em+=r*dt*amt;const n=Math.floor(b.em);b.em-=n;return Math.min(n,4)};
+ const TS={}; // trail looks: life, width, alpha, style, glow
+ function balls(SB,live,dt){
+  for(let i=0;i<SB.length;i++){const b=SB[i],s=slotOf(b.id??i),z=b.z||0,h=fl(b.x,b.y)+BR0+z,q=b.t,o_=b.last>=0?PC[b.last]:IDLE;
+   if(s.seen>=0&&T-s.seen>.4){s.n=0}
+   if(s.n){const dx=b.x-s.x,dy=b.y-s.y;if(dx*dx+dy*dy>170*170)s.n=0}
+   if(s.cap<0&&b.cap>=0&&live){const c=pc(b.cap);ring(b.x,b.y,26,{col:c,life:.22,alpha:.45});burst('fine',b.x,b.y,12,{n:9,col:c,col2:W0,speed:46,up:36,life:.6})} // caught by a magnet
+   s.cap=b.cap??-1;s.seen=T;
+   // corners between two frames come from the engine's own short memory
+   if(live&&b.trail&&!z&&s.ck>=0)for(let j=Math.max(0,b.trail.length-8);j<b.trail.length-1;j++){const t=b.trail[j];if(t[2]>s.ck+.004)push(s,t[0],fl(t[0],t[1])+BR0,t[1],T-Math.max(0,clock-t[2]))}
+   s.ck=live?clock:-1;push(s,b.x,h,b.y,T);s.x=b.x;s.y=b.y;
+   if(b.web||b.cap===0&&FP||MEV.hidden(room,b.x,b.y))continue;
+   const sp=Math.hypot(b.vx||0,b.vy||0),R0=(BALL_TYPES[q]?.r||10)/10*BR0,m=cl((sp-140)/420,0,1);
+   if(b.t==='gh'&&!Engine.ghostVis(room,b))continue;
+   if(q==='co')ribbon(s,b.x,h,b.y,.62,R0*1.05,.86,.95,1,.66,1,.9,o_.r*.6+.2,o_.g*.6+.25,o_.b*.6+.4);
+   else if(b.cz>0)ribbon(s,b.x,h,b.y,.55,R0*1.1,1,.84,.6,.6,1,.9,.66,.5,.95);
+   else if(q==='fb')ribbon(s,b.x,h,b.y,.3,R0*1.05,1,.6,.2,.7,1,.9,.6,.14,.05);
+   else if(b.hot>0)ribbon(s,b.x,h,b.y,.26,R0*.95,1,.56,.24,.66,1,.85,o_.r,o_.g,o_.b);
+   else if(q==='bu')ribbon(s,b.x,h,b.y,.13,R0*.55,1,.86,.5,.8,0,.9);
+   else if(b.bolt>0)ribbon(s,b.x,h,b.y,.24,R0*.8,o_.r,o_.g,o_.b,.7,0,.8);
+   else if(q==='mr')ribbon(s,b.x,h,b.y,.3,R0*.9,.72,.72,.76,.3,1,.1);
+   else if(m>0)ribbon(s,b.x,h,b.y,.17,R0*.74,o_.r,o_.g,o_.b,.42*m,0,.5);
+   if(!live||dt<=0)continue;
+   if(q==='fb'||b.hot>0){for(let n=rate(s,q==='fb'?46:26,dt);n--;)emit(b.x+(rnd()-.5)*8,h+rnd()*5,b.y+(rnd()-.5)*8,(rnd()-.5)*50+b.vx*.12,30+rnd()*50,(rnd()-.5)*50+b.vy*.12,.35+rnd()*.5,1,.55+rnd()*.3,.2,1,1.3+rnd(),.3,12,.95,2,-20,0,6);
+    if(q==='fb'&&rnd()<dt*16*amt)emit(b.x,h,b.y,b.vx*.1,26,b.vy*.1,.5,.3,.26,.25,2,6,15,2+(rnd()*4|0),.6,2,-40,0,4)}
+   else if(q==='co'){for(let n=rate(s,60,dt);n--;)emit(b.x+(rnd()-.5)*10,h+(rnd()-.5)*8,b.y+(rnd()-.5)*10,(rnd()-.5)*60+b.vx*.2,(rnd()-.3)*50,(rnd()-.5)*60+b.vy*.2,.4+rnd()*.7,.8,.93,1,1,1.2+rnd()*.8,.2,rnd()<.25?10:0,.9,1.8,z>2?-1:60,0,5)}
+   else if(q==='mr'){for(let n=rate(s,z>2?30:9,dt);n--;)emit(b.x+(rnd()-.5)*14,h-4,b.y+(rnd()-.5)*14,(rnd()-.5)*30,8,(rnd()-.5)*30,.8,.7,.7,.72,0,3,10,2+(rnd()*4|0),.28,2,-2,0,3)}
+   else if(q==='fr'){for(let n=rate(s,15,dt);n--;)emit(b.x+(rnd()-.5)*14,h+(rnd()-.4)*12,b.y+(rnd()-.5)*14,(rnd()-.5)*22,8+rnd()*16,(rnd()-.5)*22,.7+rnd()*.5,.86,.96,1,.5,1.5+rnd(),.6,rnd()<.4?8:0,.85,1.5,20,0,8)}
+   else if(b.bomb){for(let n=rate(s,30,dt);n--;)emit(b.x,h+R0*1.15,b.y,(rnd()-.5)*70,40+rnd()*70,(rnd()-.5)*70,.18+rnd()*.25,1,.78,.4,1,.9,.3,1,1,3,240,.03,0);if(rnd()<dt*10*amt)emit(b.x,h+R0*1.2,b.y,0,24,0,.8,.5,.48,.48,0,2,8,2+(rnd()*4|0),.3,1,-10,0,4)}
+   else if(b.cz>0){for(let n=rate(s,40,dt);n--;)emit(b.x+(rnd()-.5)*12,h+(rnd()-.5)*10,b.y+(rnd()-.5)*12,(rnd()-.5)*50,(rnd()-.5)*40,(rnd()-.5)*50,.4+rnd()*.5,rnd()<.5?1:.7,.75,rnd()<.5?.6:1,1,1.3,.3,0,.9,1.5,-1,0,6)}}
+  for(let i=0;i<SLN;i++){const s=HS[i];if(s.id===null)continue;if(s.ext){const j=((s.h-1+HN)%HN)*4;ribbon(s,s.q[j],s.q[j+1],s.q[j+2],s.lf,s.w,s.c.r,s.c.g,s.c.b,s.al,s.st,s.add);if(T-s.seen>s.lf)s.id=null}else if(T-s.seen>.5||s.seen>T)s.id=null}}
+ let BR0=o.BR,FP=false;const eyeW=new THREE.Vector3(),sv=new THREE.Vector3();
+ function seatsFx(SP,live,dt,playing_){
+  for(let i=0;i<N;i++){const p=SP[i],on=p.lives>0&&!p.disabled,c=PC[i],m=on&&!!p.mag;hits[i]+=dt;
+   pull[i]+=((m?1:0)-pull[i])*Math.min(1,dt*(m?14:9));if(!m&&pull[i]<.02)pull[i]=0;const mu=MU.uM.value[i],[x,z]=toW(i,p.u,PY);
+   if(pull[i]>.02){const pu=!!p.pulse,rr=m?(pu?pulseRange(p):reach(p)):mu.z,q=m?Math.min(1,p.ch/(pu?pulseCharge(p):charge(p))):0,cc=pu?CR:c;mu.set(x,z,rr,pull[i]*(pu?.55+.45*q:1));MU.uC.value[i].set(cc.r,cc.g,cc.b,pu?1:0);
+    dec(DK.field,x,z,0,rr,0,pu?1:0,.72*pull[i],cc,.65,1.6,(i*tau/N)-Math.PI/2+(m&&!pu?(p.aim||0)*1.48:0),q);
+    if(pu&&q>.05)dome(1,x,fl(x,z)+4,z,26+20*q+(q>=1&&!RED?1.5*Math.sin(T*5):0),.7,.25,.2+.5*q,cc,.7);magM.visible=true}
+   else mu.w=0;
+   // the shield: a glass dome of fine hexagons that opens softly and thins out before it ends
+   const s=room.P[i].shd||0;if(s>0&&p.lives>0){const R0=shieldR(p)*Math.min(1,.55+(1-Math.max(0,s-Math.max(1,cfg.ultDur)+.25)*4)*.45),fd=s<1.2?.5+.5*Math.cos(s*(RED?0:6)):1;dome(0,x,fl(x,z)-2,z,R0,.62,0,.45+.55*fd,c,.55,hits[i],hitA[i],i===0?1:0);dec(DK.soft,x,z,R0-9,R0+5,0,0,.38*(.5+.5*fd),c,.8,1.8)}
+   if(!on)continue;
+   if(p.ult>=1&&!(FP&&i===0)){const w=width(p)*.5+20,al=.75;for(let a2=0;a2<2;a2++){const a0=T*1.5+a2*Math.PI;if(rn+40>RN)break;for(let j=-1;j<=15;j++){const f=cl(j,0,14)/14,a=a0-f*1.9,X=p.u+Math.cos(a)*w,Y=PY+Math.sin(a)*27,hx=fl(p.u,PY)+17+5*Math.sin(a*2+T),[wx_,wz_]=toW(i,X,Y),[tx,tz]=toW(i,-Math.sin(a)*w,Math.cos(a)*27);pair(wx_,hx,wz_,tx,5,tz,j<0||j>14?0:2.6*(1-f),c.r*.5+.5,c.g*.5+.5,c.b*.5+.5,al*(1-f),f,0,0,.9)}}} // ultimate ready: two quiet arcs circle the ship
+   if(live&&dt>0&&Math.abs(p.vu)>(cfg.move||460)*1.3){emT[i]=(emT[i]||0)+dt*46*amt;while(emT[i]>=1){emT[i]--;const sd=-Math.sign(p.vu),[ex,ez]=toW(i,p.u+sd*width(p)*.95,PY+(rnd()-.5)*22),[vx,vz]=toW(i,sd*(60+rnd()*90),(rnd()-.5)*30);emit(ex,fl(ex,ez)+5+rnd()*8,ez,vx,6+rnd()*20,vz,.22+rnd()*.3,c.r*.6+.4,c.g*.6+.4,c.b*.6+.4,1,1.3,.3,1,.8,2,-1,.03,1)}}
+  }
+  // tethers, bright lines from ship to every held ball
+  for(let i=0;i<fSB.length;i++){const b=fSB[i];if(b.cap<0||b.cap===0&&FP)continue;const p=SP[b.cap];if(!p||!p.mag)continue;const [x,z]=toW(b.cap,p.u,PY-14);line(x,fl(x,z)+14,z,b.x,fl(b.x,b.y)+BR0,b.y,1.5,PC[b.cap],.75,2,5,.8,8)}}
+ let fSB=[];
+ // the aim line: thin flowing dashes to the wall it will reach, the first bounce fainter
+ function aim(){const h=room.P[0];if(!(h.mag&&!h.pulse||MEV.isGun(room,0))||h.lives<=0)return;let x,y;if(FP){x=h.u;y=PY-36}else{x=h.u;y=PY-40;for(const b of room.balls)if(b.cap===0){x=b.x;y=b.y;break}}
+  let dx=Math.sin(h.aim*1.48),dy=-Math.cos(h.aim*1.48);const C_=room.c;for(let g=0;g<2;g++){const [u,v,ix]=Engine.rayHit(C_,x,y,dx,dy),lx=u*C_.cs[ix]+v*C_.sn[ix],ok=room.P[ix].lives>0&&Math.abs(lx)<C_.G,c=ok?PC[ix]:CR,L=Math.hypot(u-x,v-y);line(x,0,y,u,0,v,FP?1.1:1.5,c,g?.34:.85,3,0,.4,Math.max(4,Math.min(36,Math.ceil(L/26))),12);
+   if(ok){dec(DK.mark,u,v,0,13,0,0,g?.5:.95,c,.5,3);break}const nx=-C_.sn[ix],ny=C_.cs[ix],d=dx*nx+dy*ny;dx-=2*d*nx;dy-=2*d*ny;x=u-nx*2;y=v-ny*2}}
+ const HK={vn:0,sd:1,dd:2,ic:3,gw:4},hzC={};
+ function hazards(dt){let np=0;if(room.ph!=='lobby'&&playing)for(const h of room.hz||[]){const [x,y]=Engine.hzPos(room,h),gt=room.gt||0,k=room.mode==='practice'||room.mode==='daily'&&(room.tw||[]).includes('storm')?1:cl((gt-50)/15,0,1),a=.42+.5*k,c=hzC[h.k]??=new THREE.Color(HAZARDS[h.k]?.col||'#fff');
+   if(h.k==='ip'){pillar(np++,x,y,h.r*1.05,50);dec(DK.frost,x,y,0,h.r*1.9,0,.3,.55*a,ICE,.2);continue}
+   dec(DK.hazard,x,y,0,h.r,0,HK[h.k]??1,a,c,h.k==='gw'?.7:h.k==='dd'?.1:0,1.5,(h.x*.013+h.r)%7);
+   if(dt>0&&(h.k==='dd'||h.k==='gw')){emT[h.k]=(emT[h.k]||0)+dt*(h.k==='dd'?70:22)*amt;while(emT[h.k]>=1){emT[h.k]--;const q=rnd()*tau,f=rnd(),r=h.k==='dd'?6+h.r*.62*f:h.r*(.4+.6*f),v=h.k==='dd'?190:60;emit(x+Math.cos(q)*r,fl(x,y)+3+(h.k==='dd'?f*62:rnd()*8),y+Math.sin(q)*r,-Math.sin(q)*v-Math.cos(q)*r*1.6,h.k==='dd'?34:4,Math.cos(q)*v-Math.sin(q)*r*1.6,.55,c.r,c.g,c.b,h.k==='dd'?.1:1,h.k==='dd'?(rnd()<.2?6:1.1):1.2,h.k==='dd'?.8:.3,h.k==='dd'&&rnd()<.2?2+(rnd()*4|0):0,h.k==='dd'?.6:.8,2.4,-1,0,2)}}}
+  if(pil)pil.count=np}
+ const puC={};
+ function pickups(){if(!playing)return;for(const q of room.pu||[]){const c=puC[q.k]??=new THREE.Color(ICONS[q.k]?.col||PICKUPS[q.k]?.col||'#fff'),al=q.t<3?.55+.45*Math.cos(q.t*(RED?0:7)):1,h=14+Math.sin(clock*3+q.id)*4;dec(DK.pick,q.x,q.y,0,25,0,0,.8*al,c,.75);dome(2,q.x,fl(q.x,q.y)+h,q.y,15.5,1,0,al,c,.35)}}
+ function frame(dt,f){
+  T+=dt;U.uT.value=T;amt=Q*cl(VFX.opt.parts??1,0,2)*(VFX.reduced()?.5:1);U.uSz.value=.6+.4*cl(VFX.opt.partSize??1,.2,3);FP=o.fp();U.uFp.value=FP?1:0;U.uPx.value=f.px;U.uEye.value.copy(f.eyeL);U.uWell.value.set(wl.x,wl.z,wl.k*o.WELL,o.WELLW);
+  U.uSun.value.copy(o.sunD).transformDirection(f.cam.matrixWorldInverse);U.uLit.value.copy(sun.color).multiplyScalar(cl(sun.intensity*.85,.3,1.2));U.uAmb.value.copy(f.hemi.color).multiplyScalar(cl(f.hemi.intensity*.62,.25,.8));
+  // immediate things (calls from other files since the last frame are already in the buffers)
+  fSB=f.SB;if(f.playing){balls(f.SB,f.live,dt);magM.visible=false;seatsFx(f.SP,f.live,dt);if(f.live)aim();hazards(dt);pickups()}else{magM.visible=false;balls(f.SB,f.live,dt);seatsFx(f.SP,f.live,dt)}
+  const H8=MU.uM.value[8];if(wl.k>.02){H8.set(wl.x,wl.z,215,wl.k*(f.dir||1));MU.uC.value[8].set(1,.74,.46,2);magM.visible=true}else H8.w=0;
+  for(const s of rings)if(s.t<s.d){s.t+=dt;const k=Math.min(1,s.t/s.d),e=1-(1-k)*(1-k)*(1-k),r=Math.max(5,s.r*e);dec(1,s.x,s.y,Math.max(0,r*.62-8),r+5,k,s.w,s.al,s.c,.8,s.z)}
+  for(const s of marks)if(s.t<s.d){s.t+=dt;const k=s.t/s.d;dec(s.k,s.x,s.y,0,s.r,k,s.p,s.al*Math.min(1,s.t*12)*Math.min(1,(1-k)*3),s.c,s.k===DK.frost?.2:0,1)}
+  for(const s of shells)if(s.t<s.d){s.t+=dt;const k=Math.min(1,s.t/s.d),e=1-(1-k)*(1-k)*(1-k);dome(1,s.x,fl(s.x,s.y)+2,s.y,s.r*e,s.w,k,s.al,s.c,.65)}
+  for(const s of stars)if(s.t<1.1){s.t+=dt;const a=Math.sin(Math.min(1,s.t/1.1)*Math.PI),x=s.x+s.a*s.t,y=s.y+s.b*s.t,z=s.z+s.c*s.t;if(rn+24<RN)line(x-s.a*.22*a,y-s.b*.22*a,z-s.c*.22*a,x,y,z,7,starC,.8*a,0,0,1,4)}
+  for(const a of airs)if(a.m.visible||a.k>0)a.step(dt);for(const a of MOTE)a.set((RED?.5:1)*cl(VFX.opt.parts??1,0,1)*(f.calm??1));
+  const up=(b,m,n,s)=>{m.visible=n>0;if(n){b.updateRange.offset=0;b.updateRange.count=n*s;b.needsUpdate=true}};
+  up(db,decM,dn,DS);dg.instanceCount=dn;up(gb,domM,gn,GS);gg.instanceCount=gn;up(rb,ribM,rn,RS);rg.setDrawRange(0,Math.max(0,rn/2-1)*6);api_.stat.d=dn;api_.stat.g=gn;api_.stat.r=rn;dn=gn=rn=0;
+  partM.visible=T<pEnd;if(!partM.visible&&!wrap)pi=pTop=0;if(wrap){lo=0;hi=PN-1}if(hi>=0){const u=pb.updateRange;if(u.count!==-1){lo=Math.min(lo,u.offset/ST);hi=Math.max(hi,(u.offset+u.count)/ST-1)}u.offset=lo*ST;u.count=(hi-lo+1)*ST;pb.needsUpdate=true}pg.instanceCount=wrap||full?PN:Math.max(1,pTop);if(wrap){full=true}wrap=false;lo=PN;hi=-1;if(!partM.visible&&full){full=false;pi=pTop=0}
+ }
+ let full=false;
+ const api_={burst,emit,ring,shell,trail,smoke,event,frame,weather,far,storm,rainWind,jets,volcano,spider,hatG,sirenG,iceA,iceMat,stat:{d:0,g:0,r:0},DK,amount:()=>amt,
+  scorch:(x,y,r=60,life=10)=>mark(DK.scorch,x,y,r,life,.8,0),frost:(x,y,r=80,life=5,col=ICE)=>mark(DK.frost,x,y,r,life,.8,col),
+  // for one frame (call again every frame): a dome, a floor picture, a line. Heights here are above the floor
+  dome:(x,y,z,r,o=NO)=>{setCol(o.col);dome(o.kind==='shield'?0:o.kind==='wave'?1:2,x,fl(x,y)+z,y,r,o.flat??1,o.k??0,o.alpha??1,tcc,o.glow??.5)},
+  decal:(kind,x,y,r,o=NO)=>{setCol(o.col);dec(DK[kind]||11,x,y,o.r0||0,r,o.k??0,o.p??0,o.alpha??.8,tcc,o.glow??.5,1.5,o.ang||0,o.q||0)},
+  web:(x,y,r,p,full_,al,c)=>dec(DK.web,x,y,0,r,0,p,al,c,.15,3,0,full_),arc:(r0,r1,f,al,c,on)=>dec(DK.arc,0,0,r0,r1,0,f,al,c,.35,1.8,-Math.PI/2,on),halo:(x,y,h,r0,r1,al,c)=>dec(DK.soft,x,y,r0,r1,0,0,al,c,.8,-h),
+  beam:(x0,y0,z0,x1,y1,z1,o=NO)=>{setCol(o.col);line(x0,fl(x0,y0)+z0,y0,x1,fl(x1,y1)+z1,y1,o.width??2,tcc,o.alpha??.8,o.style==='dash'?3:o.style==='smooth'?0:2,o.wave??0,o.glow??.8,o.n??10)},
+  dispose(){if(I===api_)I=null}};
+ const tcc=new THREE.Color(),setCol=c=>{if(c==null)tcc.set(0xffffff);else if(c.isColor)tcc.copy(c);else tcc.set(c)};
+ I=api_;return api_}
+return {make,KINDS,SP,atlasRT:()=>ATL&&ATL.rt,burst:own('burst'),ring:own('ring'),shell:own('shell'),trail:own('trail'),smoke:own('smoke'),dome:own('dome'),decal:own('decal'),beam:own('beam'),scorch:own('scorch'),frost:own('frost'),event:own('event'),get on(){return !!I},get now(){return I}}})();
+
 // =====================================================================================
 // Swarm Arena renderer: a small, softly lit model world. The final picture, the presets and the shared helpers are in gfx.js.
 // One key light with soft shadows, a sky fill, a rim light, local light from lamps and hot balls, reflections of the real
@@ -5335,7 +5790,7 @@ function retroView(){
  const eyeL=new THREE.Vector3(); // the camera in arena space
  const mirR=MIRR?new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:true}):null,mirU={uMir:{value:mirR?.texture||null},uMirM:{value:new THREE.Matrix4()},uMirK:{value:0}};
  const floorU={uTime:{value:0},uSeatC:{value:PC.slice(0,8)},uAlive:{value:new Array(8).fill(1)},uSide:{value:new Array(8).fill(0)},uAim:{value:new Array(8).fill(0)},
-  uN:{value:N},uAp:{value:A},uG:{value:G},uBowl:{value:BOWL},uRip:{value:Array.from({length:6},()=>new THREE.Vector4(0,0,-99,0))},uRipC:{value:Array.from({length:6},()=>new THREE.Color())},
+  uN:{value:N},uAp:{value:A},uG:{value:G},uBowl:{value:BOWL},
   uHole:{value:new THREE.Vector4(0,0,0,1)},uSweep:{value:-1},uShp:{value:Array.from({length:8},()=>new THREE.Vector3(0,55,0))},uDanger:{value:0},uFloor:{value:col(PAL.floor)},uF2:{value:col(PAL.f2)},uAcc:{value:col(PAL.a)}};
  // Joints are drawn exactly as thin as the screen can show and fade out far away (no crawling lines); bv = bevel, tilts the light at tile edges; gls = how wet or polished
  const FLOORK=[
@@ -5386,7 +5841,7 @@ function retroView(){
   if(KIND===1)sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uHole;').replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
    {vec2 q=position.xz-uHole.xy;q*=uHole.z*${(2*WELL/WELLW).toFixed(6)}*exp(-dot(q,q)/${WELLW.toFixed(1)});objectNormal=normalize(objectNormal+vec3(-q.x,0.,-q.y));}`);
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-  varying vec3 vW,vSl;uniform float uTime,uN,uAp,uG,uBowl,uSweep,uDanger,uGls,uDayL,uRefl;uniform vec3 uSeatC[8],uRipC[6],uShp[8],uFloor,uF2,uAcc,uSunD,uSunK,uEye;${MIRR?'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirK;':''}uniform float uAlive[8],uSide[8],uAim[8];uniform vec4 uRip[6];
+  varying vec3 vW,vSl;uniform float uTime,uN,uAp,uG,uBowl,uSweep,uDanger,uGls,uDayL,uRefl;uniform vec3 uSeatC[8],uShp[8],uFloor,uF2,uAcc,uSunD,uSunK,uEye;${MIRR?'uniform sampler2D uMir;uniform mat4 uMirM;uniform float uMirK;':''}uniform float uAlive[8],uSide[8],uAim[8];
   float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   ${NOISE}${LOCAL}${ENVG}
   vec2 bv=vec2(0.),fp=vec2(1.),gL=vec2(0.),gCS=vec2(0.,1.);vec3 gC=vec3(0.),gS=vec3(0.),gBase=vec3(0.);float gls=0.,det=0.,gA=0.,gD=0.,gM=0.,gW=0.,gSh=1.,hot=0.,ember=0.;
@@ -5396,8 +5851,8 @@ function retroView(){
   ${KIND===1?`uniform vec4 uHole;
   // the accretion disc is part of the floor: hot gas streaming down the walls of the well
   vec4 gasDisc(vec2 p){vec2 q=p-uHole.xy;float r=length(q)/${MEV.HR.toFixed(1)},a=atan(q.y,q.x),k=(r-1.05)/2.7;if(uHole.z<.02||k<0.||k>1.)return vec4(0.);
-   float sp=uTime*uHole.w*(3./r),n=vn(vec2(r*7.-uTime*-1.2,(cos(a-sp)*2.4+3.)*1.4))*.55+vn(vec2(r*13.-uTime*-1.2,sin(a-sp)*3.+5.))*.45;
-   float h=(1.-k)*(.4+.85*n)*(.8+.3*cos(a+3.14));
+   float sp=uTime*uHole.w*(3./r),v_=a-sp+log(r)*1.6;vec2 dv=vec2(cos(v_),sin(v_));float n=vn(vec2(r*7.+uTime*1.2,dv.x*2.4+dv.y*1.3+3.))*.42+vn(vec2(r*17.+uTime*1.2,dv.y*3.4+dv.x*2.+5.))*.33+vn(vec2(r*39.+uTime*1.4,dv.x*7.+dv.y*5.+9.))*.25;
+   float h=(1.-k)*(.2+1.25*n*n*1.5)*(.8+.34*cos(a+3.14));
    vec3 c=mix(vec3(.5,.17,.09),mix(vec3(.95,.6,.3),vec3(1.,.93,.8),smoothstep(.55,1.,h)),smoothstep(.1,.6,h));
    return vec4(c*(.75+.4*h),smoothstep(0.,.04,k)*(1.-smoothstep(.35,1.,k+n*.35))*(.5+.6*n)*uHole.z);}`:''}
   void seat(vec2 p,out vec2 l,out vec3 sc,out float al,out float sd,out float am,out vec3 sp){
@@ -5439,12 +5894,10 @@ function retroView(){
     ${KIND===1?`vec4 gd=gasDisc(p);e=mix(e,gd.rgb*gd.rgb*1.4,min(1.,gd.a));`:''}
     vec2 gv=16.-abs(fract(p/32.)-.5)*32.;float gl=mx((1.-smoothstep(.8-fp*.5,.8+fp*.5,gv))*min(vec2(1.),1.4/fp));
     e+=vec3(.5,.02,.012)*gl*uDanger*(.12+.06*sin(uTime*2.4));
-    for(int i=0;i<6;i++){vec4 q=uRip[i];float age=uTime-q.z;if(age<0.||age>.7)continue;float d=abs(length(p-q.xy)-age*q.w);e+=uRipC[i]*uRipC[i]*(1.-smoothstep(.8,3.6,d)+.22*(1.-smoothstep(0.,26.,d)))*(1.-age/.7)*.3;}
     if(uSweep>=0.){float rad=uSweep*820.;vec3 sw=mix(uAcc,vec3(1.),.4);e+=sw*sw*(1.-smoothstep(2.,8.,abs(r-rad)))*.5*(1.-uSweep*.7);}
     totalEmissiveRadiance+=e;}`);
  };
  const floor=new THREE.Mesh(fg,floorMat);floor.receiveShadow=true;floor.renderOrder=-2;floor.userData.noMir=1;world.add(floor);
- let ripN=0;function ripple(x,y,colr,speed=420){const k=ripN++%6;floorU.uRip.value[k].set(x,y,T,speed);floorU.uRipC.value[k].set(colr)}
 
  // ---------- corners: rounded blocks, a bevelled kerb, a light line, and a small beacon tower ----------
  const pillars=[];
@@ -5518,9 +5971,7 @@ function retroView(){
   const wall=new THREE.Group();g.add(wall);
   const wb=new THREE.Mesh(wallG,hull);wb.castShadow=wb.receiveShadow=true;wall.add(wb);
   const trimM=new THREE.MeshBasicMaterial({color:0x56617f});const trim=new THREE.Mesh(BX(2*G-14,4,5,1.6),trimM);trim.position.set(0,24,A+2);wall.add(trim);
-  const ringM=new THREE.InstancedMesh(BX(5,2.4,5,1.1,1),lampMat({color:sc}),28);ringM.frustumCulled=false;g.add(ringM);
-  const ultM=new THREE.InstancedMesh(new THREE.OctahedronGeometry(3.6,1),lampMat({color:sc}),6);ultM.frustumCulled=false;ultM.visible=false;g.add(ultM);
-  seats.push({sock,g,ship,gate,gateM,field,fieldM,wall,trimM,ringM,ultM,segM,order,segs,hit:0,wallY:-80,bump:0,puff:0});
+  seats.push({sock,g,ship,gate,gateM,field,fieldM,wall,trimM,segM,order,segs,hit:0,wallY:-80,bump:0,puff:0});
  }
 
  // ---------- the floating bowl: hovers BOWLZ above the centre, tips toward the next wave's players and pours ----------
@@ -5539,26 +5990,10 @@ function retroView(){
  const coreM=lampMat({color:PAL.a});const core=new THREE.Mesh(new THREE.CylinderGeometry(4.6,5,2,24),coreM);bowl.add(core);
  // four little thruster pods underneath, each with a pixel exhaust that trickles down
  const podG=new THREE.LatheGeometry([[0,12],[4,12],[6,10.6],[6.6,8],[6.2,4],[7,1],[6.6,0],[5,.6],[4.4,3],[0,3]].reverse().map(([r,y])=>new THREE.Vector2(r,y)),LO?12:24),podM=part(hc.clone().lerp(trimC,.35),.38,.5);
- const EX=4*4,exM=new THREE.InstancedMesh(new THREE.BoxGeometry(3,3,3),lampMat({color:col(PAL.a).lerp(col(0xffffff),.35)}),EX);exM.frustumCulled=false;bowl.add(exM);
  const pods=[];for(let j=0;j<4;j++){const a=(j+.5)/4*tau,pv=new THREE.Mesh(podG,podM);bowl.add(pv);pv.position.set(Math.cos(a)*R*.62,-12,Math.sin(a)*R*.62);pods.push([Math.cos(a)*R*.62,Math.sin(a)*R*.62])}
  const TEETH=16,lamps=new THREE.InstancedMesh(BX(R*.22,2.4,2.6,1.1,LO?1:2),lampMat(),TEETH);bowl.add(lamps);
  for(let j=0;j<TEETH;j++)lamps.setColorAt(j,tc.set(0));
- // anti-grav rings: three faint discs sinking from the bowl to the floor
- const agM=[],ag=[];for(let j=0;j<3;j++){const m=new THREE.MeshBasicMaterial({color:PAL.a,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});const r=new THREE.Mesh(new THREE.RingGeometry(R*.5,R*.53,64),m);r.rotation.x=-Math.PI/2;world.add(r);ag.push(r);agM.push(m)}
  const shadowBlob=new THREE.Mesh(new THREE.PlaneGeometry(R*3.2,R*3.2),new THREE.ShaderMaterial({uniforms:{uO:{value:.24}},transparent:true,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float uO;varying vec2 v;void main(){gl_FragColor=vec4(0.,0.,0.,uO*(1.-smoothstep(.1,1.,length(v))));}'}));shadowBlob.rotation.x=-Math.PI/2;shadowBlob.position.y=1;world.add(shadowBlob);
- const SPARKS=20,sparks=new THREE.InstancedMesh(new THREE.BoxGeometry(4,4,4),lampMat({color:col(PAL.a).lerp(col(0xffffff),.5)}),SPARKS),spk=[];sparks.frustumCulled=false;world.add(sparks);
- for(let j=0;j<SPARKS;j++)spk.push({t:9,x:0,y:0,z:0,vx:0,vy:0,vz:0});
- // ---------- voxel shockwaves: 'pulse' (small, fast, 3D shell) and 'ult' (wide, slow, calm) ----------
- const SWN=8,SWC=36,SWL=3,swM=new THREE.InstancedMesh(new THREE.BoxGeometry(7,6,7),lampMat(),SWN*SWC*SWL);swM.frustumCulled=false;world.add(swM);
- const sws=[];let swI=0;for(let j=0;j<SWN*SWC*SWL;j++)swM.setColorAt(j,tc.set(0xffffff));
- function shock(x,y,r,colr,dur,big){sws[swI]={x,y,r,t:0,dur,big,c:col(colr)};swI=(swI+1)%SWN}
- function updShock(dtv){for(let k=0;k<SWN;k++){const o=sws[k];if(o&&o.t<o.dur)o.t+=dtv;const live=o&&o.t<o.dur,f=live?o.t/o.dur:1,e=1-Math.pow(1-f,3);
-   for(let L=0;L<SWL;L++){const el=L*(o?.big?.22:.45),rad=live?o.r*e*Math.cos(el):0,hy=live?o.r*e*Math.sin(el)*(o.big?.35:.6):0;
-    for(let j=0;j<SWC;j++){const idx=(k*SWL+L)*SWC+j;if(!live||L&&j%2){dm.scale.setScalar(.001);dm.position.set(0,-999,0)}
-     else{const a=j/SWC*tau+L*.09+k;dm.position.set(o.x+Math.cos(a)*rad,fl(o.x,o.y)+9+hy,o.y+Math.sin(a)*rad);dm.scale.setScalar(Math.max(.01,(1-f)*(o.big?1.6:1)*(1-L*.25)));
-      swM.setColorAt(idx,tc.copy(o.c).lerp(Kf4f0e6,f*.5+L*.2))}
-     dm.rotation.set(0,0,0);dm.updateMatrix();swM.setMatrixAt(idx,dm.matrix)}}}
-  swM.instanceMatrix.needsUpdate=true;if(swM.instanceColor)swM.instanceColor.needsUpdate=true}
  const accC=col(PAL.a),lampOff=hc.clone().multiplyScalar(.35);
 
  // ---------- balls: true spheres, ray-cast per pixel inside a small hull (round at any distance, soft edge, soft contact shadow) ----------
@@ -5643,41 +6078,19 @@ function retroView(){
 
  // =================== THE WORLD AROUND THE ARENA: world.js + lands.js ===================
 
- // ---------- weather fronts: rain / blizzard / sand gusts / ash / meteor showers (line streaks around the arena) ----------
- const WX=[['rain',0xb8c8d0,520,.42],['meteor',0xfff0d8,36,.9],['sand',0xf0d8b0,380,.5],['snow',0xf4f8ff,420,.8],['ash',0x9a9290,300,.6],['rain',0xd0e4ec,520,.42],['rain',0xb8b8c8,520,.42],['meteor',0xfff4e8,36,.9]][KIND];
- const wxN=Math.max(12,Math.round(WX[2]*QK*(RED?.5:1))),wxP=new Float32Array(wxN*6),wxS=[];
- const wxG=new THREE.BufferGeometry();wxG.setAttribute('position',new THREE.BufferAttribute(wxP,3));
- const wxM=new THREE.LineBasicMaterial({color:WX[1],transparent:true,opacity:0,depthWrite:false}),wxL=new THREE.LineSegments(wxG,wxM);wxL.frustumCulled=false;wxL.visible=false;scene.add(wxL);
- const R1=(a,b)=>a+Math.random()*(b-a);
- function wxSpawn(o,any){const ty=WX[0];
-  if(ty==='meteor'){const a=R1(0,tau),r=R1(4000,7000);Object.assign(o,{x:Math.cos(a)*r,y:R1(1200,3200),z:Math.sin(a)*r,vx:R1(-1,1)*1400,vy:-R1(900,1500),vz:R1(-1,1)*1400,len:.1,wait:any?R1(0,6):R1(.5,5)});return o}
-  Object.assign(o,{x:R1(-1300,1300),y:any?R1(-700,900):900,z:R1(-1300,1300),wait:0});
-  if(ty==='rain')Object.assign(o,{vx:120,vy:-R1(1300,1700),vz:40,len:.022});
-  else if(ty==='snow')Object.assign(o,{vx:R1(220,380),vy:-R1(140,230),vz:R1(-30,30),len:.03});
-  else if(ty==='sand'){Object.assign(o,{x:any?R1(-1400,1400):-1400,y:R1(-500,300),vx:R1(900,1300),vy:-R1(5,30),vz:R1(60,160),len:.022})}
-  else Object.assign(o,{vx:R1(20,60),vy:-R1(80,130),vz:R1(-20,30),len:.05});
-  return o}
- for(let i=0;i<wxN;i++)wxS.push(wxSpawn({},true));
- let wxI=0,wxOn=0,wxNext=T+R1(35,70),bolt=0,boltNext=0;
- const rainy=WX[0]==='rain';
+ // ---------- weather fronts: rain / blizzard / sand gusts / ash / shooting stars. FX draws them; here is only when they come and how strong ----------
+ let wxI=0,wxOn=0,wxNext=T+35+Math.random()*35,bolt=0,boltNext=0;const rainy=KIND===0||KIND===5||KIND===6;
  function updWeather(dt){
-  if(T>wxNext){wxOn=wxOn?0:1;wxNext=T+(wxOn?R1(18,26):R1(60,110))}
-  wxI+=((VFX.opt.weather&&wxOn?1:0)-wxI)*Math.min(1,dt*.4);
-  wxL.visible=wxI>.01;if(!wxL.visible)return;
-  for(let i=0;i<wxN;i++){const o=wxS[i];
-   if(o.wait>0){o.wait-=dt;wxP.fill(0,i*6,i*6+6);continue}
-   o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;
-   if(WX[0]==='meteor'){if(o.y<-400)wxSpawn(o)}else{if(o.y<-700||o.x>1500)wxSpawn(o);if(i/wxN>wxI){wxP.fill(0,i*6,i*6+6);continue}}
-   wxP[i*6]=o.x;wxP[i*6+1]=o.y;wxP[i*6+2]=o.z;wxP[i*6+3]=o.x-o.vx*o.len;wxP[i*6+4]=o.y-o.vy*o.len;wxP[i*6+5]=o.z-o.vz*o.len}
-  wxG.attributes.position.needsUpdate=true;wxM.opacity=WX[3]*Math.min(1,wxI*1.5);
-  if(rainy&&(KIND===0||KIND===6)&&wxI>.7&&!VFX.reduced()&&T>boltNext){boltNext=T+R1(7,14);bolt=1}
+  if(T>wxNext){wxOn=wxOn?0:1;wxNext=T+(wxOn?18+Math.random()*8:60+Math.random()*50)}
+  wxI+=((VFX.opt.weather&&wxOn?1:0)-wxI)*Math.min(1,dt*.4);if(wxI<.004&&!wxOn)wxI=0;fxs.weather(wxI,dt);
+  if((KIND===0||KIND===6)&&wxI>.7&&!VFX.reduced()&&T>boltNext){boltNext=T+7+Math.random()*7;bolt=1}
  }
  // ---------- day / night: a slow 4-minute loop for the biomes with an atmosphere ----------
  const DAYAMP=[1,0,1,1,.6,1,1,0][KIND],skyTop=col(PAL.top),skyHor=col(PAL.hor),skyBot=col(PAL.bot),nightT=col(0x05070f),nightH=col(KIND===6?0x55384a:0x161c2e),overC=col(0x6a7078),boltC=col(0xdce0f0);
  const floorL=lgt(PAL.floor);let dayV=1,dusk=0,nightK=0,dnK=1;const duskC=col(0xff9c60),moonC=col(0x9cb8f0);
  function dayNight(dt){
   let dn=1;if(DAYAMP&&VFX.opt.cycle)dn=.5+.5*Math.cos(T/240*tau+(KIND===6?1.35:0));else if(KIND===6)dn=.55;
-  dnK=dn;dusk=4*dn*(1-dn)*DAYAMP;const night=nightK=(1-dn)*DAYAMP*.8,oc=wxI*(rainy?.45:WX[0]==='meteor'?0:.25);bolt=Math.max(0,bolt-dt*1.6);dayV=1-night;
+  dnK=dn;dusk=4*dn*(1-dn)*DAYAMP;const night=nightK=(1-dn)*DAYAMP*.8,oc=wxI*(rainy?.45:KIND===1||KIND===7?0:.25);bolt=Math.max(0,bolt-dt*1.6);dayV=1-night;
   skyU.uTop.value.copy(skyTop).lerp(nightT,night).lerp(overC,oc*.5).lerp(boltC,bolt*.45);
   skyU.uHor.value.copy(skyHor).lerp(nightH,night*.85).lerp(overC,oc*.6).lerp(boltC,bolt*.5);
   skyU.uBot.value.copy(skyBot).lerp(nightT,night*.6);
@@ -5690,26 +6103,13 @@ function retroView(){
   for(const f of flr){f.t+=dt;if(f.t<f.dur)add(f.x,f.y,f.z,f.r,f.k*(1-f.t/f.dur)**2,f.c)}
   for(const b of SB){if(MEV.hidden(room,b.x,b.y))continue;const y=fl(b.x,b.y)+BR+(b.z||0)+8;if(b.bomb)add(b.x,y,b.y,130,.75+.2*Math.sin(T*4),Kd83a3a);else if(b.t==='fb'||b.t==='co')add(b.x,y,b.y,130,.7,b.t==='co'?K9cc8ff:Kf09040);else if(b.hot>0)add(b.x,y,b.y,105,.8,Kf09040)}
   for(let i=0;i<N;i++){const p=SP[i];if(p.lives<=0||p.disabled)continue;const [x,z]=toW(i,p.u,PY),y=fl(p.u,PY)+14;
-   if(room.P[i].shd>0)add(x,y,z,shieldR(p)*1.5,.55,PC[i]);else if(p.mag)add(x,y,z,Math.min(220,(p.pulse?pulseRange(p):reach(p))*1.25),.3+.45*Math.min(1,p.ch/charge(p)),p.pulse?Kf4f0e6:PC[i]);else if(p.ult>=1)add(x,y,z,90,.3,PC[i])}
+   if(i===0&&FPV.was){if(room.P[0].shd>0)add(x,y,z,shieldR(p)*1.5,.12,PC[0]);continue} // from the cockpit your own lamp would only blind you
+  if(room.P[i].shd>0)add(x,y,z,shieldR(p)*1.5,.55,PC[i]);else if(p.mag)add(x,y,z,Math.min(220,(p.pulse?pulseRange(p):reach(p))*1.25),.3+.45*Math.min(1,p.ch/charge(p)),p.pulse?Kf4f0e6:PC[i]);else if(p.ult>=1)add(x,y,z,90,.3,PC[i])}
   if(volc&&volc.visible)add(0,volcY+130,0,380,.95,Kf09040);
   if(wl.k>.02)add(wl.x,20,wl.z,250,.6*wl.k,Kf09040);
   L.sort((a,b)=>b.w-a.w);for(let i=0;i<LN;i++){const o=L[i];if(o){litU.uLt.value[i].set(o.x,o.y,o.z,o.r);litU.uLtC.value[i].copy(o.c).multiply(o.c).multiplyScalar(o.k*1.3*VFX.opt.light)}else litU.uLtC.value[i].setScalar(0)}}
- // ---------- voxel debris: cubes with gravity that bounce on the floor and fade ----------
- const DN=Math.round(240*QK),dbM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),DN),dbs=[];dbM.frustumCulled=false;world.add(dbM);
- for(let i=0;i<DN;i++){dbs.push({t:9,life:1,x:0,y:-999,z:0,s:0});dbM.setColorAt(i,tc.set(0))}
- let dbI=0;
- function debris(x,y,z,n,colors,sp=160,up=160,size=4,life=1.1,grav=1,grow=0){if(!(VFX.opt.parts>0))return;n=Math.max(1,Math.round(n*VFX.opt.parts));size*=VFX.opt.partSize;
-  for(let j=0;j<n;j++){const k=dbI,o=dbs[k];dbI=(dbI+1)%DN;const a=Math.random()*tau,v=sp*(.35+.65*Math.random());
-   Object.assign(o,{t:0,life:life*(.7+.6*Math.random()),x,y,z,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:up*(.5+Math.random()*.8),rx:Math.random()*6,ry:Math.random()*6,s:size*(.6+.8*Math.random()),g:grav,grow});
-   dbM.setColorAt(k,tc.set(colors[j%colors.length]))}dbM.instanceColor.needsUpdate=true}
- function updDebris(dt){for(let i=0;i<DN;i++){const o=dbs[i];let s=0;
-  if(o.t<o.life){o.t+=dt;o.vy-=520*o.g*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;
-   if(o.g>0&&Math.hypot(o.x,o.z)<A+40){const fh=fl(o.x,o.z)+o.s/2;if(o.y<fh){o.y=fh;o.vy*=-.35;o.vx*=.72;o.vz*=.72}}
-   if(o.grow){o.vx*=1-dt;o.vz*=1-dt}const k=o.t/o.life;s=o.s*(1+k*o.grow)*(k>.7?(1-k)/.3:1)}
-  dm.position.set(o.x,o.y,o.z);dm.rotation.set(o.rx+o.t*4,o.ry+o.t*3,0);dm.scale.setScalar(Math.max(.001,s));dm.updateMatrix();dbM.setMatrixAt(i,dm.matrix)}dbM.instanceMatrix.needsUpdate=true}
- // ---------- scorch decals left by bombs ----------
- const scorch=[0,1,2,3,4,5].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3),new THREE.ShaderMaterial({uniforms:{uO:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv*2.3-1.15;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float uO;varying vec2 v;void main(){float a=atan(v.y,v.x),r=length(v)+.07*sin(a*5.)+.04*sin(a*11.+2.);gl_FragColor=vec4(.04,.03,.024,uO*(1.-smoothstep(.35,1.02,r)));}',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.visible=false;world.add(m);return {m,t:99}});let scI=0;
- const scorchAt=(x,y,r)=>{const o=scorch[scI++%6];o.t=0;o.m.position.set(x,fl(x,y)+.8,y);o.m.scale.setScalar(r)};
+ // ---------- effects: particles, trails, rings, domes, weather, event models (fx.js) ----------
+ const fxs=FX.make({world,renderer,PC,PAL,KIND,N,A,RIM,PY,BR,BOWL,WELL,WELLW,fl,toW,wl,QL,RED,sun,sunD:SUND,evc:MAPEV[BIOME]?.col,fp:()=>FPV.was,eye:FPV.eye,bowl:()=>BOWLZ,aimAll:()=>aimAll()}),jet=fxs.jets(pods,bowl,col(PAL.a).lerp(col(0xffffff),.35));
  // ---------- victory podium: the last ship standing rises on a voxel pillar in the middle ----------
  const pod=new THREE.Group();pod.visible=false;world.add(pod);
  for(const [w,h,y,m] of [[90,20,-10,hullDark],[74,24,-32,hull],[60,22,-55,hullLight]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),m);b.position.y=y;b.castShadow=b.receiveShadow=true;pod.add(b)}
@@ -5718,7 +6118,7 @@ function retroView(){
  function podiumStart(w){if(podium?.ship)pod.remove(podium.ship);const sh=seats[w].ship.clone();sh.position.set(0,1,0);sh.rotation.set(0,0,0);sh.scale.setScalar(1.25);sh.visible=true;pod.add(sh);podium={t:0,w,ship:sh,cf:0};podTrim.material.color.set(PCs[w])}
  function updPodium(dt){if(!podium){pod.visible=false;return}podium.t+=dt;const t=podium.t,up=t<1.2?1-Math.pow(1-t/1.2,3):t>8?Math.max(0,1-(t-8)/1.2):1;
   pod.visible=true;pod.position.set(0,-70+up*70,0);podium.ship.rotation.y+=dt*.7;
-  if(t<4.5&&(podium.cf-=dt)<=0){podium.cf=.3;debris(0,pod.position.y+30,0,8,[PCs[podium.w],0xf4f0e6,PAL.a],120,420,3.5,2.4,.45)}
+  if(t<4.5&&(podium.cf-=dt)<=0){podium.cf=.3;fxs.burst('paper',0,0,pod.position.y+26,{n:14,col:PC[podium.w],col2:0xf4f0e6,speed:130,up:430});fxs.burst('fine',0,0,pod.position.y+26,{n:18,col:PC[podium.w],col2:PAL.a,speed:120,up:380,grav:200,life:2});fxs.burst('glint',0,0,pod.position.y+20,{n:3,col:PAL.a,col2:0xffffff,r:46,up:120,life:1.3})}
   if(t>9.2){pod.remove(podium.ship);podium=null;pod.visible=false}}
  // ---------- replay recorder: the last few seconds of balls + paddles, kept client-side ----------
  const REC=[],RECMAX=4.2;let clip=null,pend=null,rp=null,lastF=null,photoF=null,hold=0,autoAt=0,evBuf=[],lastNow=0,orbitA=0;
@@ -5728,13 +6128,12 @@ function retroView(){
  const tagEl=()=>{let e=document.getElementById('vfxTag');if(!e){e=document.createElement('div');e.id='vfxTag';e.setAttribute('role','status');document.body.appendChild(e)}return e};
  function startReplay(auto){if(!clip||clip.f.length<4){VFX.toast('No goal recorded yet');return}rp={c:clip,t:0,sp:.5,i:0,auto};const e=tagEl();e.hidden=false;e.textContent='REPLAY · ½ speed'+(clip.big?' · knockout':'')}
  function endReplay(){rp=null;const e=document.getElementById('vfxTag');if(e)e.hidden=true}
- const WALLC=[[0x8a8a70,0x5a6a3a],[0xffe0a0,0xd8dce8],[0xe8c090,0xb88a5a],[0xe0f0ff,0x9cc4dc],[0xf09050,0x3a3030],[0xd8f4f8,0x9ad8dc],[0xb0b0b0,0x6a6a70],[0xc8c8c8,0x8a8a8c]][KIND];
  // ---------- the final passes (gfx.js) ----------
  const gl2=WG2||!!renderer.extensions.get('WEBGL_depth_texture'),G0=LK.g,PIC=GFX.post({renderer,LAMP,hdr:WG2&&!LO&&!!renderer.extensions.get('EXT_color_buffer_float'),depth:gl2&&(!LO||RETRO),grade:G0,uAir:skyU.uHor.value,ink:col(PAL.bg).multiplyScalar(.5),haze:LK.haze,shim:KIND===2&&!RED}),finalU=PIC.U;
  // the mirror: the same view from below the floor, at half size, without floor and platform
  const mCam=new THREE.PerspectiveCamera(),mV=new THREE.Matrix4(),mP=new THREE.Plane(),mq4=new THREE.Vector4(),mN=new THREE.Vector3(),mF=new THREE.Matrix4().makeScale(-1,1,1),mS=new THREE.Matrix4().makeScale(1,-1,1),hidden=[];mCam.matrixAutoUpdate=false;
  const hideAll=(L,f)=>{for(const o of L)if(o.visible&&f(o)){o.visible=false;hidden.push(o)}},showAll=()=>{for(const o of hidden)o.visible=true;hidden.length=0};
- const isBg=o=>o!==world&&!o.isLight,noMir=o=>o.userData.noMir,hideWorld=on=>{if(on)hideAll([world,wxL],()=>true);else showAll()};
+ const isBg=o=>o!==world&&!o.isLight,noMir=o=>o.userData.noMir,hideWorld=on=>{if(on)hideAll([world],()=>true);else showAll()};
  function mirror(){mirU.uMirK.value=MIRR&&VFX.opt.refl>.05?1:0;if(!mirU.uMirK.value)return;
   mV.copy(world.matrixWorld).multiply(mS).multiply(vecM.copy(world.matrixWorld).invert());mCam.matrixWorldInverse.copy(mF).multiply(camera.matrixWorldInverse).multiply(mV);mCam.matrixWorld.copy(mCam.matrixWorldInverse).invert();mCam.matrix.copy(mCam.matrixWorld);
   const e=mCam.projectionMatrix.copy(camera.projectionMatrix).elements;e[8]*=-1;
@@ -5803,31 +6202,13 @@ function retroView(){
  const shipW=s=>{const p=room.P[s],[x,z]=toW(s,p?.u||0,PY);return [x,fl(x,z)+8,z]};
  // visual-only part (also re-fired while a replay plays back)
  function fxVis(e){
-  const [k,x,y,s]=e,fh=(a,b)=>fl(a,b);
-  lo.fx(e); // tacticals and new ultimates (loadout.js); ignores the rest
-  if(k==='g'){flare(x,y,24,PCs[s]||'#ffffff',210,.9,.7);ripple(x,y,PCs[s]||'#ffffff',380);debris(x,fh(x,y)+6,y,12+4*(e[4]||1),[PCs[s]||0xffffff,0xf4f0e6,PCs[s]||0xffffff],170,220,4.5,1.2)}
-  else if(k==='h'){flare(x,y,16,PCs[s]||'#ffffff',85,.55,.28);debris(x,fh(x,y)+10,y,5,[PCs[s]||0xffffff,0xffffff],130,90,2.5,.45,.6)}
-  else if(k==='wall'){debris(x,fh(x,y)+12,y,5,WALLC,110,130,3,.75)}
-  else if(k==='boom'){flare(x,y,40,0xff9a50,330,1.3,.9);ripple(x,y,'#e05a4a',560);debris(x,fh(x,y)+8,y,26,[0x2a2422,0xd85a3a,0xf0a050,0x5a5250],300,280,6,1.6);debris(x,fh(x,y)+14,y,6,[0x5a5658,0x6a6668],40,50,6,2,-.08,1.2);scorchAt(x,y,70)}
-  else if(k==='out'){const [gx,gz]=toW(x,0,A);flare(gx,gz,40,0xffa860,300,1.1,1);ripple(gx,gz,PCs[x]||'#ffffff',600);const [sx,sy,sz]=shipW(x);
-   debris(sx,sy,sz,40,[0xecebe6,PCs[x]||0xffffff,0x2a2c38,PCs[x]||0xffffff,0xf0a050],280,320,6,1.8);debris(sx,sy+6,sz,8,[0x55555c,0x66666c,0x48484e],50,50,6,2,-.1,1.2)}
-  else if(k==='phoenix'){flare(x,y,30,0xf0c050,240,.8,1);ripple(x,y,'#f0c050',600);debris(x,fh(x,y)+6,y,24,[0xf0c050,0xf4f0e6,0xe8944a],140,120,4,2,-.25)}
-  else if(k==='sw'){ripple(0,0,'#'+accC.getHexString(),700);debris(0,BOWLZ-20,0,24,[PAL.a,0xf4f0e6],220,160,4,1.4)}
-  else if(k==='pu'){ripple(x,y,'#f4f0e6',300);debris(x,fh(x,y)+4,y,6,[0xf4f0e6,PAL.a],40,260,3,1,.5)}
-  else if(k==='pg'){ripple(x,y,PCs[s]||'#ffffff',360);debris(x,fh(x,y)+6,y,12,[PCs[s]||0xffffff,0xf4f0e6],150,220,3.5,1)}
-  else if(k==='tr'){ripple(x,y,'#f0c050',420);debris(x,fh(x,y)+8,y,10+2*(e[5]>200?4:0),[0xf0c050,PCs[s]||0xffffff,0xf4f0e6],120,320,3.5,1.5,.5)}
-  else if(k==='cb'&&seats[s]){const [sx,sy,sz]=shipW(s);debris(sx,sy+4,sz,4+2*(e[4]||2),[PCs[s],0xf4f0e6],70,300,3,1.1,.6)}
-  else if(k==='sp'){debris(x,fh(x,y)+10,y,10,[0xf4f0e6,0xd8d2c4],160,120,3,.7)}
-  else if(k==='ko'){ripple(x,y,PCs[s]||'#ffffff',520)}
-  else if(k==='ls'&&seats[s]){const [gx,gz]=toW(s,0,A);ripple(gx,gz,'#d85a5a',480)}
-  else if(k==='rsp'&&seats[s]){const [sx,sy,sz]=shipW(s);ripple(sx,sz,PCs[s],360);debris(sx,sy,sz,14,[PCs[s],0xf4f0e6],60,260,3.5,1.4,-.2)}
-  else if(k==='crown'&&seats[s]){const [sx,sy,sz]=shipW(s);debris(sx,sy+10,sz,14,[0xf0c050,0xf8e0a0],50,340,4,1.6,.5)}
-  else if(k==='pulse'){const r=e[4]||140;flare(x,y,20,PCs[s]||'#ffffff',r*1.1,.6,.35);shock(x,y,r,PCs[s]||0xf4f0e6,.28,false);debris(x,fh(x,y)+8,y,6,[PCs[s]||0xffffff,0xf4f0e6],r*1.4,60,2.5,.35,.4)}
-  else if(k==='shb'){debris(x,fh(x,y)+12,y,5,[PCs[s]||0xffffff,0xf4f0e6],150,90,2.5,.4,.5)}
-  else if(k.startsWith('mev'))mevFx(e);
-  else if(k==='ult'){const r=e[4]||300;flare(x,y,40,PCs[s]||'#ffffff',Math.min(380,r*1.1),.9,.9);shock(x,y,r,PCs[s]||0xf4f0e6,.6,false);ripple(x,y,PCs[s]||'#ffffff',r*1.2);debris(x,fh(x,y)+10,y,14,[PCs[s]||0xffffff,0xf4f0e6],r*1.1,160,4,1.3,.4)}
-  else if(k==='use'&&seats[x]){const [sx,sy,sz]=shipW(x);debris(sx,sy+6,sz,10,[PCs[x],0xf4f0e6],90,200,3,.8,.4)}
-  else if(k==='rend'){for(let i=0;i<N;i++){const p=room.P[i];if(p.lives>0&&!p.disabled){const [sx,sy,sz]=shipW(i);debris(sx,sy,sz,10,[PCs[i],0xf4f0e6],90,380,3.5,2.2,.35)}}}
+  const [k,x,y,s]=e;fxs.event(e);lo.fx(e);if(k==='mevh')volcHit=1;
+  const sh=k==='mevh'?.18:k==='mevx'?.14:k==='mevp'?.12:k==='mevw'?.3:k==='mevs'?.35:k==='meve'&&KIND===4&&e[4]?.6:0;if(sh)shake=Math.max(shake,sh);
+  if(k==='mevt'){if(seats[s])seats[s].hit=1}
+  // the short soft light that goes with it
+  const c=PCs[s]||'#ffffff';
+  if(k==='g')flare(x,y,24,c,210,.9,.7);else if(k==='h')flare(x,y,16,c,85,.55,.28);else if(k==='boom')flare(x,y,40,0xff9a50,330,1.3,.9);else if(k==='out'){const [gx,gz]=toW(x,0,A);flare(gx,gz,40,0xffa860,300,1.1,1)}
+  else if(k==='phoenix')flare(x,y,30,0xf0c050,240,.8,1);else if(k==='pulse')flare(x,y,20,c,(e[4]||140)*1.1,.6,.35);else if(k==='ult')flare(x,y,40,c,Math.min(380,(e[4]||300)*1.1),.9,.9);else if(k==='mevg')flare(x,y,14,0xffd890,120,.6,.12);else if(k==='meve'&&KIND===4&&e[4])flare(0,0,60,0xffa050,380,1.3,1.6)
  }
  function fx(e){
   const [k,x,y,s]=e;
@@ -5838,8 +6219,7 @@ function retroView(){
   else if(k==='h'){if(seats[s])seats[s].bump=1;squashNear(x,y)}
   else if(k==='bl'){shake=Math.max(shake,.08+.08*(e[4]||0))}
   else if(k==='wall'){let best=null,bd=1e9;for(const p of pillars){const dd=Math.hypot(p.x-x,p.z-y);if(dd<bd){bd=dd;best=p}}if(best&&bd<120)best.hit=1;if(seats[s]&&e[4]===0)seats[s].hit=Math.max(seats[s].hit,.35);squashNear(x,y)}
-  else if(k==='wave'){waveT=T;waveA=e[3]??room.aim?.ang??0;waveAll=aimAll();
-   for(let j=0;j<SPARKS;j++){const a=waveA+(waveAll?j/SPARKS*tau:(Math.random()-.5)*1.6),sp=50+Math.random()*60,o=spk[j];Object.assign(o,{t:0,x:Math.cos(a)*R,y:BOWLZ,z:Math.sin(a)*R,vx:Math.cos(a)*sp,vy:40+Math.random()*60,vz:Math.sin(a)*sp})}}
+  else if(k==='wave'){waveT=T;waveA=e[3]??room.aim?.ang??0;waveAll=aimAll()}
   else if(k==='boom'){shake=Math.max(shake,.6);flash=.06}
   else if(k==='out'){shake=Math.max(shake,.35);if(seats[x])seats[x].hit=1;if(hs)hold=Math.max(hold,.15);
    const [gx,gz]=toW(x,0,A);if(!rp)pend={t:T,x:gx,y:gz,big:true};
@@ -5860,40 +6240,19 @@ function retroView(){
 
  const Kffffff=col(0xffffff),Kf4f0e6=col(0xf4f0e6),K2a2e40=col(0x2a2e40),Kc03030=col(0xc03030),K802020=col(0x802020),Kf09040=col(0xf2622c),Kd83a3a=col(0xd83a3a),Ke04a3a=col(0xe04a3a),K2a2c38=col(0x2a2c38),tc2=new THREE.Color(),K9cc8ff=col(0x9cc8ff);
  // =================== MAP EVENTS (mapev.js) + ultimate shield: everything they show in the arena ===================
- const EVC=col(MAPEV[BIOME]?.col||'#f0b44c'),inst=(geo,mat,n)=>{const m=new THREE.InstancedMesh(geo,mat,n);m.frustumCulled=false;world.add(m);return m},hideI=(m,j)=>{dm.position.set(0,-999,0);dm.scale.setScalar(.001);dm.updateMatrix();m.setMatrixAt(j,dm.matrix)};
- // charge ring on the floor around the bowl: the shared XP bar, in the arena
- const CRN=40,crM=inst(BX(11,2.4,4,1.1,LO?1:2),new THREE.MeshBasicMaterial(),CRN);crM.userData.noMir=1;
- // shields: a dome of cubes per seat
- const SHN=44,shM=inst(new THREE.BoxGeometry(8,8,8),lampMat(),N*SHN),shDome=PC.slice(0,N).map((k,i)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,14,5,0,tau,0,Math.PI/2),new THREE.MeshBasicMaterial({color:k,transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide}));m.visible=false;seats[i].g.add(m);return m});
+ const EVC=col(MAPEV[BIOME]?.col||'#f0b44c');
  // ice block for frozen paddles, hat and siren lights for mafia and cops
- const iceG=new THREE.BoxGeometry(1,34,44),iceMat=new THREE.MeshBasicMaterial({color:0xbfe8f8,transparent:true,opacity:.5,depthWrite:false});
- const hatV=KIND===6?voxF(9,5,7,(x,y,z)=>{const ax=Math.abs(x);if(y===0)return ax<=4&&!(ax===4&&(z===0||z===6))?'k':'';if(ax>2||z<1||z>5)return '';return y===1?'b':y<4||ax<2?'k':''},6,5,6,{k:{c:col(0x23222c)},b:{c:col(0xe8c45a)}}):null;
- const deco=seats.map(v=>{const ice=new THREE.Mesh(iceG,iceMat);ice.visible=false;v.g.add(ice);const o={ice};if(hatV){o.hat=voxMesh(hatV,v.g);o.hat.visible=false;o.hat.scale.setScalar(.7);o.sr=[0,1].map(j=>{const b=new THREE.Mesh(new THREE.BoxGeometry(10,8,8),lampMat());b.visible=false;v.g.add(b);return b})}return o});
- const eyeV=new THREE.Vector3();let volc=null,lavaM=null,volcY=-190,volcHit=0,webM=null,spider=null,stormM=null,stormS=[],stormD=[],stormK=0,ship=null,rainM=null,rainS=[],bowlUp=0,puffT=0,orbT=0;
- if(KIND===4){ // volcano: stacked basalt drums with glowing cracks, a lava pool on top
-  volc=new THREE.Group();world.add(volc);const V=MEV.VR,bas=[std(0x4a4040,1),std(0x3a3232,1),std(0x564a46,1)];lavaM=lampMat({color:0xff8a3a});
-  for(const [r0,r1,y0,h,k] of [[V,V*.9,0,26,0],[V*.86,V*.74,26,28,1],[V*.7,V*.56,54,30,2],[V*.54,V*.44,84,28,0]]){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,h,10,1),bas[k]);o.position.y=y0+h/2;o.castShadow=o.receiveShadow=true;volc.add(o)}
-  const pool=new THREE.Mesh(new THREE.CylinderGeometry(V*.38,V*.38,3,10),lavaM);pool.position.y=112;volc.add(pool);
-  for(let j=0;j<7;j++){const a=j/7*tau+.3;for(let q=0;q<4;q++){const y=100-q*27,r=V*(.47+q*.15),b=new THREE.Mesh(new THREE.BoxGeometry(8,24,7),lavaM);b.position.set(Math.cos(a+q*.07)*r,y,Math.sin(a+q*.07)*r);b.rotation.y=-a;b.visible=(j*3+q*5)%4!==0;volc.add(b)}}
-  volc.visible=false}
- if(KIND===0){ // webs + the spider
-  webM=inst(new THREE.BoxGeometry(1,1.6,2.6),new THREE.MeshBasicMaterial({color:0xe4eadc}),4*28);
-  spider=new THREE.Group();world.add(spider);const dk=std(0x3a2a34,.9),rd=new THREE.MeshBasicMaterial({color:0xe05a4a}),bx=(w,h,dd,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,dd),m);o.position.set(x,y,z);o.castShadow=true;spider.add(o);return o};
-  bx(30,20,28,-12,20,0,dk);bx(18,14,18,13,17,0,dk);bx(14,3,8,-12,31,0,rd);for(const z of [-5,5])bx(3,4,4,23,20,z,rd);
-  spider.legs=[];for(let j=0;j<8;j++){const sd=j<4?1:-1,g=new THREE.Group();g.position.set(12-(j%4)*8,18,sd*9);spider.add(g);for(const [w,y,z,h] of [[4,7,12,4],[4,-3,24,22]]){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h===4?4:h,h===4?26:4),dk);o.position.set(0,y,sd*z);g.add(o)}g.rotation.y=sd*((j%4)-1.5)*-.35;spider.legs.push(g)}
-  spider.visible=false}
- if(KIND===2){ // sandstorm: half the arena under layers of sand and swirling grit
-  const n=Math.round(300*QK);stormM=inst(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xe8dccc}),n);
-  for(let j=0;j<n;j++){stormS.push({r:Math.sqrt(Math.random())*(A+70),a:(Math.random()-.5)*2.44,y:12+Math.random()*120,s:4+Math.random()*7,sp:.1+Math.random()*.35,ph:Math.random()*tau});stormM.setColorAt(j,tc.set([0xd8a868,0xc89458,0xe6bf86,0xb8844c][j%4]))}
-  for(const [y,o] of [[34,.3],[72,.2]]){const m=new THREE.Mesh(new THREE.CircleGeometry(A+58,28,Math.PI/2-1.22,2.44),new THREE.MeshBasicMaterial({color:0xcf9e62,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}));m.rotation.order='YXZ';m.rotation.x=-Math.PI/2;m.position.y=y;m.userData.o=o;m.visible=false;world.add(m);stormD.push(m)}}
+ const iceG=new THREE.BoxGeometry(1,34,44),iceMt=new THREE.MeshBasicMaterial({color:0xbfe8f8,transparent:true,opacity:.5,depthWrite:false}),deco=seats.map(v=>{const ice=new THREE.Mesh(iceG,iceMt);ice.visible=false;v.g.add(ice);const o={ice};if(KIND===6){o.hat=fxs.hatG(std);v.g.add(o.hat);o.hat.visible=false;o.hat.scale.setScalar(.8);o.sr=[0,1].map(j=>{const b=new THREE.Mesh(fxs.sirenG,lampMat());b.visible=false;v.g.add(b);return b})}return o});
+ let volc=null,lava=null,volcY=-190,volcHit=0,spider=null,stormK=0,ship=null,bowlUp=0,puffT=0,orbT=0;
+ if(KIND===4){const v=fxs.volcano(MEV.VR);volc=new THREE.Group();volc.add(v.m);world.add(volc);lava=v.u;volc.visible=false}
+ if(KIND===0){spider=fxs.spider(std);world.add(spider);spider.visible=false}
  if(KIND===5){ // the bowl becomes a ship; rain and spray blow the way it sways
   ship=new THREE.Group();tiltG.add(ship);const wd=std(0x7a5638,.9),sl=std(0xf0e8d4,.9,{side:THREE.DoubleSide}),mast=new THREE.Mesh(new THREE.BoxGeometry(5,92,5),wd);mast.position.y=70;mast.castShadow=true;ship.add(mast);
   const sail=new THREE.Mesh(new THREE.BoxGeometry(62,50,2),sl);sail.position.set(0,82,3);sail.castShadow=true;ship.add(sail);const yard=new THREE.Mesh(new THREE.BoxGeometry(74,4,4),wd);yard.position.set(0,108,0);ship.add(yard);
   for(const [x,rz] of [[BOWL*1.25,-.5],[-BOWL*1.25,.5]]){const b=new THREE.Mesh(new THREE.BoxGeometry(34,16,30),wd);b.position.set(x,24,0);b.rotation.z=-rz;ship.add(b)}
-  const fl2=new THREE.Mesh(new THREE.BoxGeometry(18,10,2),new THREE.MeshBasicMaterial({color:PAL.a}));fl2.position.set(9,118,0);ship.add(fl2);ship.visible=false;
-  const n=Math.round(150*QK);rainM=inst(new THREE.BoxGeometry(26,1.8,1.8),new THREE.MeshBasicMaterial({color:0xdaf2f6}),n);for(let j=0;j<n;j++)rainS.push({x:(Math.random()-.5)*2*A,z:(Math.random()-.5)*2*A,y:Math.random()*120})}
+  const fl2=new THREE.Mesh(new THREE.BoxGeometry(18,10,2),new THREE.MeshBasicMaterial({color:PAL.a}));fl2.position.set(9,118,0);ship.add(fl2);ship.visible=false;}
  // black hole (Space): a pure black sphere, a thin photon ring, the far side of the disc bent over the top, and a spinning disc of gas
- let tiltW=0,tiltA=0,hole=null,holeK=0,infall=null,infS=[];
+ let tiltW=0,tiltA=0,hole=null,holeK=0;
  if(KIND===1){
   const HR=MEV.HR,HN=`float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}`;
   hole=new THREE.Group();world.add(hole);hole.u={uT:{value:0},uK:{value:0}};
@@ -5901,66 +6260,38 @@ function retroView(){
   const gas=`vec3 gas(float h){return mix(vec3(.55,.2,.1),mix(vec3(.95,.62,.32),vec3(1.,.93,.8),smoothstep(.55,1.,h)),smoothstep(.1,.6,h));}`;
   const halo=hole.halo=new THREE.Mesh(new THREE.PlaneGeometry(HR*4,HR*4),new THREE.ShaderMaterial({uniforms:hole.u,transparent:true,depthWrite:false,vertexShader:'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:`varying vec2 vP;uniform float uT,uK;${HN}${gas}void main(){float r=length(vP)/${HR.toFixed(1)},a=atan(vP.y,vP.x);if(r<1.)discard;float up=.45+.55*smoothstep(-.9,.9,sin(a));
-    float ring=1.-smoothstep(.0,.05,abs(r-1.05));float n=n2(vec2(r*12.,cos(a+uT*.5)*3.+4.));float arc=smoothstep(1.06,1.14,r)*(1.-smoothstep(1.22,1.62,r+n*.12))*up*(.55+.45*n);float h=arc*.95+ring;
+    float ring=1.-smoothstep(.0,.05,abs(r-1.05));float n=n2(vec2(r*12.,cos(a+uT*.5)*3.+4.))*.6+n2(vec2(r*34.,sin(a+uT*.7)*7.+4.))*.4;float arc=smoothstep(1.06,1.14,r)*(1.-smoothstep(1.22,1.62,r+n*.12))*up*(.55+.45*n);float h=arc*.95+ring;
     float al=max(ring*.95,arc*.85);if(al<.03)discard;gl_FragColor=vec4(gas(h)*(.9+.3*h),al*uK);}`}));hole.add(halo);
-  hole.visible=false;
-  infall=inst(new THREE.BoxGeometry(5,5,5),new THREE.MeshBasicMaterial(),60);for(let j=0;j<60;j++){infS.push({a:Math.random()*tau,r:.3+Math.random()*.7,s:.4+Math.random()*.6});infall.setColorAt(j,tc.set([0xf2c48a,0xf4f0e6,0xb48ae8,0xe08a4a][j%4]))}infall.visible=false}
- function mevFx(e){const [k,x,y,s]=e,h=4;
-  if(k==='mevh'){volcHit=1;debris(x,fl(x,y)+16,y,16,KIND===4?[0xff9a4a,0xffc860,0x3a3030]:[PCs[s]||0xffffff,0xf4f0e6],190,260,5,1.1);ripple(x,y,PCs[s]||'#ffffff',420);shake=Math.max(shake,.18)}
-  else if(k==='mevx'){debris(x,fl(x,y)+16,y,14,[0xf2c48a,0xb48ae8,0xf4f0e6,s>=0?PCs[s]:0x7fb4f0],300,160,4,.9,.2);ripple(x,y,'#f2c48a',620);shake=Math.max(shake,.14)}
-  else if(k==='mevv')debris(0,122,0,9,[0xff9a4a,0xffc860,0xd85a3a],120,330,5,1.1)
-  else if(k==='mevg'){debris(x,fl(x,y)+16,y,4,[0xffe08a,0xf4f0e6],150,60,3,.25,.3);debris(x,fl(x,y)+16,y,1,[0xc8a040],70,220,3,.8)}
-  else if(k==='mevf'){debris(x,fl(x,y)+16,y,20,[0xcfeefa,0x9fdcf4,0xffffff],150,220,5,1.2);ripple(x,y,'#cfeefa',420)}
-  else if(k==='mevb'){debris(x,h+8,y,16,[0xe4eadc,0xc8d4b8],200,160,4,.9,.4);ripple(x,y,'#e4eadc',420)}
-  else if(k==='mevn')debris(x,h+8,y,5,[0xe4eadc],60,80,3,.6,.4)
-  else if(k==='mevt'){if(seats[s])seats[s].hit=1}
-  else if(k==='mevp'){ripple(0,0,'#'+EVC.getHexString(),260);debris(0,8,0,14,[EVC.getHex(),0xf4f0e6],130,200,4,1.4,.4);shake=Math.max(shake,.12)}
-  else if(k==='mevw'){ripple(0,0,'#'+EVC.getHexString(),420);shake=Math.max(shake,.3)}
-  else if(k==='mevs'){ripple(0,0,'#'+EVC.getHexString(),640);debris(0,20,0,24,[EVC.getHex(),0xf4f0e6],260,260,5,1.3);shake=Math.max(shake,.35)}
-  else if(k==='meve'){ripple(0,0,'#f4f0e6',520);if(KIND===4&&e[4]){debris(0,60,0,60,[0x4a4040,0xff9a4a,0x3a3232,0xffc860],330,420,9,1.9);shake=Math.max(shake,.6)}}}
+  hole.visible=false;}
  function mevVis(dt,SP,SB){
   const m=room.me||{st:'idle',bar:0,webs:[]},on=m.st==='on',ease=(v,t,k)=>v+(t-v)*Math.min(1,dt*k);volcHit=Math.max(0,volcHit-dt*3);
   // charge ring (hidden under the volcano)
-  const f=m.st==='idle'?m.bar:on?m.t/Math.max(1,m.dur):1,off=!playing||room.mode==='potato'||(KIND===4&&on);crM.visible=!off;
-  if(!off){for(let j=0;j<CRN;j++){const a=-Math.PI/2+j/CRN*tau,l=j/CRN<f,al=m.st==='warn'?.6+.4*Math.sin(T*7-j*.3):m.bar>.75?.75+.25*Math.sin(T*4+j*.4):.8;{const cx=Math.cos(a)*104,cz=Math.sin(a)*104;dm.position.set(cx,(l?3:1.4)+(wl.k>0?fl(cx,cz):0),cz)}dm.rotation.set(0,Math.PI/2-a,0);dm.scale.set(1,1,1);dm.updateMatrix();crM.setMatrixAt(j,dm.matrix);crM.setColorAt(j,tc.copy(EVC).multiplyScalar(l?al:.24))}crM.instanceMatrix.needsUpdate=crM.instanceColor.needsUpdate=true}
+  const f=m.st==='idle'?m.bar:on?m.t/Math.max(1,m.dur):1,off=!playing||room.mode==='potato'||(KIND===4&&on);
+  if(!off)fxs.arc(98.5,109.5,f,m.st==='warn'?(RED?.9:.72+.28*Math.sin(T*7)):.9,EVC,m.st==='warn'||m.bar>.75?1:.3);
   // small biome hints while the bar is nearly full
-  if(playing&&dt>0&&(m.st==='warn'||m.st==='idle'&&m.bar>.6)&&(puffT-=dt)<=0){puffT=m.st==='warn'?.12:1.2-m.bar;const a=Math.random()*tau,r=60+Math.random()*(A-120);debris(Math.cos(a)*r,3,Math.sin(a)*r,2,KIND===3?[0xffffff,0xbfe8f8]:[EVC.getHex(),0xf4f0e6],24,KIND===4?210:110,3.5,1.2,KIND===3?.15:.4)}
-  // shields
-  shM.visible=false;for(let i=0;i<N;i++){const p=SP[i],s=room.P[i].shd||0,o=s>0&&p.lives>0;shDome[i].visible=o;if(o)shM.visible=true;const R0=o?shieldR(p)*Math.min(1,.55+(1-Math.max(0,s-Math.max(1,cfg.ultDur)+.25)*4)*.45):0,fade=s<1.2?.45+.55*Math.abs(Math.sin(s*7)):1;
-   if(o){shDome[i].position.set(p.u,fl(p.u,PY)-2,PY);shDome[i].scale.set(R0,R0*.62,R0);shDome[i].material.opacity=.13*fade}
-   for(let j=0;j<SHN;j++){const k=i*SHN+j;if(!o){hideI(shM,k);continue}const L=j<26?0:j<38?1:2,nL=[26,12,6][L],b=L===0?j:L===1?j-26:j-38,el=[.04,.55,1.05][L],a=b/nL*tau+T*(L%2?-.5:.4),[wx,wz]=toW(i,p.u+Math.cos(a)*R0*Math.cos(el),PY+Math.sin(a)*R0*Math.cos(el));
-    dm.position.set(wx,fl(p.u,PY)+6+R0*.62*Math.sin(el),wz);dm.rotation.set(0,-a,0);dm.scale.setScalar(L?.7:1);dm.updateMatrix();shM.setMatrixAt(k,dm.matrix);shM.setColorAt(k,tc.copy(PC[i]).lerp(Kffffff,.35+.2*Math.sin(T*5+j)).multiplyScalar(fade))}
+  if(playing&&dt>0&&(m.st==='warn'||m.st==='idle'&&m.bar>.6)&&(puffT-=dt)<=0){puffT=m.st==='warn'?.12:1.2-m.bar;const a=Math.random()*tau,r=60+Math.random()*(A-120),X=Math.cos(a)*r,Y=Math.sin(a)*r;fxs.burst(KIND===3?'snow':KIND===4?'ember':'fine',X,Y,3,{n:5,col:KIND===3?0xffffff:EVC,col2:0xf4f0e6,speed:24,up:KIND===4?210:120,r:10});if(KIND===4||KIND===2)fxs.burst('dust',X,Y,2,{n:2,col:KIND===4?0x5a504c:0xd8b080,up:40,alpha:.22})}
+  for(let i=0;i<N;i++){const p=SP[i];
    // frozen, mafia, cops
    const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1}
-   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.was);if(boss)dd.hat.position.set(p.u,y+24+Math.sin(T*3)*1.5,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.was);if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(Math.floor(T*2.5)%2===j?1:.35)}})
+   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.was);if(boss)dd.hat.position.set(p.u,y+21+Math.sin(T*3)*1.2,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.was);if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(RED?.8:.42+.58*(.5+.5*Math.sin(T*6+j*Math.PI)))}})
     if(m.st==='spin')floorU.uAim.value[i]=m.lit===i?1:floorU.uAim.value[i]*.9;else if(boss)floorU.uAim.value[i]=Math.max(floorU.uAim.value[i],.7)}}
-  shM.instanceMatrix.needsUpdate=true;if(shM.instanceColor)shM.instanceColor.needsUpdate=true;
   // roulette wheel on the bowl's lamps points at the lit seat
   if(KIND===6&&m.st==='spin'&&m.lit>=0){const [lx,lz]=toW(m.lit,0,A),la=Math.atan2(lz,lx);for(let j=0;j<TEETH;j++){const a=j/TEETH*tau,near=Math.max(0,Math.cos(angD(a,la)));lamps.setColorAt(j,tc.copy(PC[m.lit]).multiplyScalar(near>.9?1.2:.18))}lamps.instanceColor.needsUpdate=true;tiltD=la;tiltM=.22}
   // volcano pushes up, the bowl flies out of its way
   if(volc){const w=on?1:0;volcY=ease(volcY,w?0:-190,on?2.2:3.5);volc.visible=volcY>-150;volc.position.set((Math.random()-.5)*volcHit*6,volcY,(Math.random()-.5)*volcHit*6);bowlUp=ease(bowlUp,on||m.st==='warn'&&m.t<1.6?1:0,1.6);
-   const hp=m.hpm?m.hp/m.hpm:1;lavaM.color.set(0xff8a3a).multiplyScalar(.75+.2*Math.sin(T*3)).lerp(Kffffff,volcHit*.6);volc.scale.set(1,on?.72+.28*hp:1,1);
-   if(on&&(orbT-=dt)<=0&&dt>0){orbT=.16;debris(0,118*volc.scale.y,0,1,[0x5a5254,0x6a6062],20,120,8,2.2,-.12,1.4)}
-   rig.position.y+=bowlUp*bowlUp*900;rig.visible=bowlUp<.97;for(const r of ag)r.visible=bowlUp<.3;shadowBlob.visible=bowlUp<.5}
-  if(hole){const S=m.spd;holeK=ease(holeK,on&&S&&m.t>.5?1:0,on?1.6:4);const vis=holeK>.02;hole.visible=infall.visible=vis;floorU.uHole.value.set(wl.x,wl.z,wl.k=vis?holeK:0,m.dir||1);
+   const hp=m.hpm?m.hp/m.hpm:1;lava.uHit.value=volcHit;lava.uHeat.value=.4+.6*hp;volc.scale.set(1,on?.72+.28*hp:1,1);
+   if(on&&(orbT-=dt)<=0&&dt>0){orbT=.11;const y=112*volc.scale.y;fxs.burst('smoke',0,0,y,{n:2,col:0x5e5654,col2:0x7e7472,r:12,speed:22,up:95,size:1.25,life:1.6,alpha:.3});fxs.burst('ember',0,0,y,{n:4,col:0xff8a30,col2:0xffd080,r:14,speed:46,up:150,life:1.2})}
+   rig.position.y+=bowlUp*bowlUp*900;rig.visible=bowlUp<.97;shadowBlob.visible=bowlUp<.5}
+  if(hole){const S=m.spd;holeK=ease(holeK,on&&S&&m.t>.5?1:0,on?1.6:4);const vis=holeK>.02;hole.visible=vis;floorU.uHole.value.set(wl.x,wl.z,wl.k=vis?holeK:0,m.dir||1);
    if(vis){if(S){const f=hole.init?Math.min(1,dt*14):1;hole.position.x+=(S.x-hole.position.x)*f;hole.position.z+=(S.y-hole.position.z)*f;hole.init=true}const hx=wl.x=hole.position.x,hz=wl.z=hole.position.z;floorU.uHole.value.x=hx;floorU.uHole.value.y=hz;hole.position.y=-6-60*(1-holeK)+Math.sin(T*1.1)*2;hole.scale.setScalar(Math.max(.01,holeK));
-    hole.u.uT.value=T;hole.u.uK.value=holeK;hole.halo.quaternion.copy(camera.quaternion);
-    infS.forEach((o,j)=>{o.r-=dt*o.s*(.25+.12/o.r);o.a+=dt*(m.dir||1)*(1.1/o.r);if(o.r<.22){o.r=1;o.a=Math.random()*tau}const rr=o.r*230;const ix=hx+Math.cos(o.a)*rr,iz=hz+Math.sin(o.a)*rr;dm.position.set(ix,fl(ix,iz)+4,iz);dm.rotation.set(0,-o.a,0);dm.scale.set(.6,.6,1+1.6*(1-o.r)).multiplyScalar(holeK*Math.min(1,(1-o.r)*6));dm.updateMatrix();infall.setMatrixAt(j,dm.matrix)});infall.instanceMatrix.needsUpdate=true}else hole.init=false}
-  if(webM){const ws=on?m.webs:[];for(let i=0;i<4;i++){const w=ws[i],full=w&&w.n>=3;for(let j=0;j<28;j++){const k=i*28+j;if(!w||w.off>0){hideI(webM,k);continue}const wob=full?Math.sin(T*30+j)*1.5:0;
-     if(j<8){const a=j/8*tau;dm.position.set(w.x+Math.cos(a)*w.r*.55,4+wob,w.y+Math.sin(a)*w.r*.55);dm.rotation.set(0,-a,0);dm.scale.set(w.r*1.1,1,1)}
-     else{const q=j-8,ring=q<8?1:q<16?.66:.36,nq=q<16?8:4,a=(q%8+.5)/nq*tau,rr=w.r*ring;dm.position.set(w.x+Math.cos(a)*rr*.93,4.5+wob,w.y+Math.sin(a)*rr*.93);dm.rotation.set(0,-a+Math.PI/2,0);dm.scale.set(rr*(nq===8?.78:1.45),1,1)}
-     dm.updateMatrix();webM.setMatrixAt(k,dm.matrix)}}webM.instanceMatrix.needsUpdate=true;
-   const S=m.spd;spider.visible=!!(on&&S);if(spider.visible){spider.position.set(S.x,1+(S.st>0?-4:0),S.y);spider.rotation.y=-(S.a||0);spider.legs.forEach((l,j)=>l.rotation.x=S.st>0?0:Math.sin(T*13+j*1.9)*.16)}}
-  if(stormM){stormK=ease(stormK,on?1:0,1.5);stormM.visible=stormK>.02;const a0=m.ang||0,dr=m.dir||1;
-   for(const q of stormD){q.visible=stormK>.02;q.material.opacity=q.userData.o*stormK;q.rotation.y=-a0-Math.PI/2;}
-   if(stormM.visible){stormS.forEach((o,j)=>{o.a+=dr*o.sp*dt;if(o.a>1.22)o.a-=2.44;if(o.a<-1.22)o.a+=2.44;const e=Math.min(1,(1.22-Math.abs(o.a))*4),a=a0+o.a;dm.position.set(Math.cos(a)*o.r,o.y+Math.sin(T*1.7+o.ph)*9,Math.sin(a)*o.r);dm.rotation.set(o.ph,T*.8+o.ph,0);dm.scale.setScalar(Math.max(.01,o.s*e*stormK*(FPV.was?clamp((dm.position.distanceTo(eyeV.set(...FPV.eye))-70)/200,0,1):1)));dm.updateMatrix();stormM.setMatrixAt(j,dm.matrix)});stormM.instanceMatrix.needsUpdate=true}}
+    hole.u.uT.value=T;hole.u.uK.value=holeK;hole.halo.quaternion.copy(camera.quaternion);}else hole.init=false}
+  if(spider){const ws=on?m.webs:[];for(let i=0;i<ws.length;i++){const w=ws[i];if(w.off>0)continue;fxs.web(w.x,w.y,w.r,i*3.7+1,w.n>=3?1:w.n*.12,.95,WEBC)}
+   const S=m.spd;spider.visible=!!(on&&S);if(spider.visible){spider.position.set(S.x,1+(S.st>0?-4:0),S.y);spider.rotation.y=-(S.a||0);spider.legs.forEach((l,j)=>{const q=T*11+(j%2+(j>>2))*Math.PI+(j%4)*.5;l.position.y=16+(S.st>0?0:Math.max(0,Math.sin(q))*2.5);l.rotation.y=(j<4?1:-1)*((j%4)-1.5)*-.42+(S.st>0?0:Math.cos(q)*.16)})}}
+  if(fxs.storm){stormK=ease(stormK,on?1:0,1.5);if(stormK<.003)stormK=0;fxs.storm.step(stormK,m.ang||0,m.dir||1,dt)}
   if(ship){tiltW=ease(tiltW,on?m.sw||0:0,on?7:2);if(on)tiltA=m.ang||0;const fpT=playing&&FPV.on(),ta=tiltW*(RED?.03:fpT?.065:.14);world.quaternion.setFromAxisAngle(axis.set(Math.sin(tiltA),0,-Math.cos(tiltA)),ta);world.position.y=on||Math.abs(tiltW)>.01?Math.sin(T*1.5)*(RED?2:fpT?3:9)*Math.min(1,Math.abs(tiltW)*3+.2):0;
-   ship.visible=on;rainM.visible=on;if(on){const sx=Math.cos(m.ang||0),sz=Math.sin(m.ang||0),w=m.sw||0;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.26);ship.rotation.y=-Math.atan2(sz,sx)+Math.PI/2;
-    rainS.forEach((o,j)=>{const v=w*760;o.x+=sx*v*dt;o.z+=sz*v*dt;o.y-=60*dt;if(o.y<2)o.y=120;if(Math.hypot(o.x,o.z)>A*1.05){const a=Math.random()*tau,r=Math.sqrt(Math.random())*A;o.x=Math.cos(a)*r;o.z=Math.sin(a)*r}dm.position.set(o.x,Math.max(4,fl(o.x,o.z)+4)+o.y*.5,o.z);dm.rotation.set(0,-Math.atan2(sz,sx),0);dm.scale.set(.15+Math.abs(w)*1.3,1,1);dm.updateMatrix();rainM.setMatrixAt(j,dm.matrix)});rainM.instanceMatrix.needsUpdate=true}}
-  // comets and fireballs shed sparks, also while still in the air
-  if(on&&dt>0&&(KIND===7||KIND===4))for(const b of SB)if(b.t==='co'||b.t==='fb'||b.t==='mr'&&b.z)if(Math.random()<dt*(b.t==='co'?38:14))debris(b.x,fl(b.x,b.y)+(b.z||0)+BR,b.y,1,b.t==='co'?[b.last>=0?PCs[b.last]:0xcfe8ff,0xf4f0e6]:[0xff9a4a,0xffc860],26,30,b.t==='co'?5:4,.55,.05)
+   ship.visible=on;fxs.rainWind(on,Math.cos(m.ang||0)*(m.sw||0),Math.sin(m.ang||0)*(m.sw||0));if(on){const sx=Math.cos(m.ang||0),sz=Math.sin(m.ang||0),w=m.sw||0;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.26);ship.rotation.y=-Math.atan2(sz,sx)+Math.PI/2;}}
  }
- const LIVES0=room.c.LIVES||6;let ultWas=false;
+ const fxF={cam:camera,hemi,eyeL},WEBC=col(0xeef2e2),LIVES0=room.c.LIVES||6;let ultWas=false;
  function draw(dtv,red){
   const nowS=performance.now()/1000,rdt=Math.min(.1,lastNow?nowS-lastNow:0);lastNow=nowS;
   const photo=VFX.photoOn,redM=VFX.reduced();
@@ -5969,7 +6300,7 @@ function retroView(){
   let key=[W,H,d,cfg.angle,deep,playing,cfg.pix,VFX.opt.res,VFX.dyn,VFX.opt.aa].join();if(size!==key){fit();size=key}
   const ph=room.ph;
   VFX.pace(rdt,!playing||ph==='inter');
-  BOWLZ=(playing&&ph!=='lobby'?room.c.BOWLZ:cfg.bowlH)||room.c.BOWLZ||150;updShock(dtv);
+  BOWLZ=(playing&&ph!=='lobby'?room.c.BOWLZ:cfg.bowlH)||room.c.BOWLZ||150;
   // ---- which state to show: live, a frozen hit-stop frame, the photo freeze, or a replay frame
   const simLive=!(typeof paused!=='undefined'&&paused)&&!panel.open;
   if(VFX.replayReq){VFX.replayReq=false;if(playing&&ph==='play'&&!paused)VFX.toast('Replays play between rounds or while paused');else startReplay(false)}
@@ -6018,21 +6349,13 @@ function retroView(){
    // goal-strip bricks: crack off as lives drop, pop back with a glint when healed
    const intact=on?Math.round(GSEG*clamp(p.lives/LIVES0,0,1)):GSEG,gw=2*G/GSEG;
    for(let j=0;j<GSEG;j++){const idx=v.order[j],sg=v.segs[idx],tg=j<intact?1:0,lx=-G+(idx+.5)*gw;
-    if(sg.tg!=null&&tg<sg.tg&&on&&!F){const [wx,wz]=toW(i,lx,A);debris(wx,fl(0,A)+4,wz,4,[PCs[i],0x2a2c38],90,150,3,.9)}
+    if(sg.tg!=null&&tg<sg.tg&&on&&!F){const [wx,wz]=toW(i,lx,A);fxs.burst('shard',wx,wz,6,{n:6,col:PC[i],col2:0x2a2c38,speed:110,up:150,size:.9});fxs.burst('spark',wx,wz,6,{n:5,col:PC[i],size:.7})}
     if(sg.tg!=null&&tg>sg.tg)sg.glint=1;sg.tg=tg;sg.h+=(tg-sg.h)*Math.min(1,dtv*(tg?4:12));sg.glint=Math.max(0,sg.glint-dtv*1.5);
     dm.position.set(lx,34.8+3*sg.h,A-3.6);dm.rotation.set(0,0,0);dm.scale.set(sg.h<.03?.001:.9+.1*sg.h,Math.max(.001,sg.h),sg.h<.03?.001:1); // a lost brick sinks flat into its socket: no tilt, nothing pokes through
     dm.updateMatrix();v.segM.setMatrixAt(idx,dm.matrix);
     v.segM.setColorAt(idx,tc.copy(sg.h>.5?PC[i]:K2a2c38).multiplyScalar(.3+.7*sg.h).lerp(Kffffff,Math.max(sg.glint*.8,v.hit*.7)))}
    v.segM.instanceMatrix.needsUpdate=true;if(v.segM.instanceColor)v.segM.instanceColor.needsUpdate=true;
-   // boost exhaust puffs
-   if(on&&!F&&dtv>0&&Math.abs(p.vu)>(cfg.move||460)*1.3&&(v.puff-=dtv)<=0){v.puff=.05;const [ex,ez]=toW(i,p.u-Math.sign(p.vu)*width(p)*.52,PY+6);debris(ex,fl(ex,ez)+6,ez,1,[tc2.copy(PC[i]).lerp(Kffffff,.5)],18,20,3.5,.35,.05)}
-   const m=on&&p.mag,rr=p.pulse?pulseRange(p):reach(p),q=Math.min(1,p.ch/charge(p));
-   v.ringM.visible=m;
-   if(m){const n=28;for(let j=0;j<n;j++){const a=j/n*tau+T*(p.pulse?-.9:.5),rad=rr;const lit=j<q*n;dm.position.set(p.u+Math.cos(a)*rad,fl(p.u,PY)+3+(lit?2:0),PY+Math.sin(a)*rad);dm.rotation.set(0,-a,0);const sz=lit?1:.6;dm.scale.set(sz,sz,sz);dm.updateMatrix();v.ringM.setMatrixAt(j,dm.matrix)}
-    v.ringM.instanceMatrix.needsUpdate=true;v.ringM.material.color.copy(p.pulse?Kf4f0e6:PC[i])}
-   const ur=on&&p.ult>=1;v.ultM.visible=ur;
-   if(ur){for(let j=0;j<6;j++){const a=j/6*tau+T*1.6;dm.position.set(p.u+Math.cos(a)*(width(p)*.5+16),fl(p.u,PY)+16+Math.sin(T*3+j)*3,PY+Math.sin(a)*26);dm.rotation.set(0,a,0);dm.scale.setScalar(.8+.2*Math.sin(T*4+j));dm.updateMatrix();v.ultM.setMatrixAt(j,dm.matrix)}
-    v.ultM.instanceMatrix.needsUpdate=true;v.ultM.material.color.copy(PC[i]).lerp(Kf4f0e6,.6+.2*Math.sin(T*2))}
+   const ur=on&&p.ult>=1;
    if(i===0&&!F){if(ur&&!ultWas&&typeof EV_SFX!=='undefined')EV_SFX.ultReady?.();ultWas=ur}
    for(let j=0;j<PIPS;j++){const k=i*PIPS+j;pips.setColorAt(k,tc.set(p.disabled||j>=Math.max(6,p.lives)?(FPV.was?0x3a3e4e:0x000000):0x1c2033));if(!p.disabled&&j<p.lives)pips.setColorAt(k,PC[i]);if(j<p.guard&&j<p.lives)pips.setColorAt(k,Kf4f0e6)}
   }
@@ -6064,14 +6387,8 @@ function retroView(){
    if(room.fuse>0&&!next)tc.copy(K802020).multiplyScalar(.6+.4*Math.sin(T*2.2));
    lamps.setColorAt(j,tc)}
   lamps.instanceMatrix.needsUpdate=true;lamps.instanceColor.needsUpdate=true;
-  for(let j=0;j<EX;j++){const pI=j>>2,k=((j&3)+T*2.2+pI*.37)%4,[px,pz]=pods[pI],s=(1-k/4)*(.7+.5*chg+.6*pour);
-   dm.position.set(px,-16-k*6,pz);dm.rotation.set(0,0,0);dm.scale.setScalar(Math.max(.01,s));dm.updateMatrix();exM.setMatrixAt(j,dm.matrix)}
-  exM.instanceMatrix.needsUpdate=true;
-  for(let j=0;j<3;j++){const k=((T*.35+j/3)%1),y=(BOWLZ-LIP-20)*(1-k);ag[j].position.set(0,y+2,0);ag[j].scale.setScalar(1+k*.9);agM[j].opacity=.22*Math.sin(k*Math.PI)*(.6+.8*chg)*(KIND===1?1:.8)}
+  jet.u.uJ.value=.7+.3*chg+.5*pour;if(BIOME!=='Volcano'||bowlUp<.3)for(let j=0;j<3;j++){const k=(T*.3+j/3)%1,r=R*(.5+k*.5);fxs.halo(rig.position.x,rig.position.z,(BOWLZ-LIP-20)*(1-k)+3,r-7,r+4,.34*Math.sin(k*Math.PI)*(.6+.8*chg),accC)}
   shadowBlob.scale.setScalar(1-bob*.004+tiltM*.2);shadowBlob.material.uniforms.uO.value=(LO?.4:.3)+.04*Math.sin(T*1.3);
-  for(let j=0;j<SPARKS;j++){const o=spk[j];if(o.t<.8){o.t+=dtv;o.vy-=520*dtv;o.x+=o.vx*dtv;o.y=Math.max(2,o.y+o.vy*dtv);o.z+=o.vz*dtv}
-   const s=o.t<.8?(1-o.t/.8):0;dm.position.set(o.x,o.y,o.z);dm.rotation.set(0,0,0);dm.scale.setScalar(Math.max(.01,s));dm.updateMatrix();sparks.setMatrixAt(j,dm.matrix)}
-  sparks.instanceMatrix.needsUpdate=true;
   const qn=next?Math.min(7,room.waves[room.wi]):0,qp=QP(qn);queue.count=qn;
   for(let j=0;j<qn;j++){const [qx,qz]=qp[j];dm.position.set(qx,plateY+BR*1.08+Math.max(0,chg-.6)*Math.abs(Math.sin(T*24+j*1.7))*3,qz);dm.rotation.set(j,j*2,0);dm.scale.setScalar(1);dm.updateMatrix();queue.setMatrixAt(j,dm.matrix)}
   queue.instanceMatrix.needsUpdate=true;
@@ -6105,8 +6422,7 @@ function retroView(){
 
   // biome backdrop + juice systems
   mevVis(dtv,SP,SB);lo.draw(dtv,!!rp);
-  updDebris(photo?0:rp?rdt*rp.sp:dtv);updPodium(dtv);
-  for(const o of scorch){o.t+=dtv;o.m.visible=o.t<9;o.m.material.uniforms.uO.value=.42*Math.min(1,(9-o.t)/3)}
+  updPodium(dtv);
 
   // camera: fixed fit + optional follow / cinematic sway / menu orbit / replay push-in / photo free camera
   camera.position.copy(camPos);look2.copy(look);camera.up.copy(camUp);
@@ -6122,17 +6438,18 @@ function retroView(){
   if(shake>0&&VFX.opt.shake&&!redM&&!photo){const k=shake*8*VFX.opt.shake;camera.position.add(vec.set((Math.random()-.5)*k,(Math.random()-.5)*k,(Math.random()-.5)*k))}
   camera.lookAt(look2);camera.updateMatrixWorld();
   const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,redM?0:shake*VFX.opt.shake,redM,world),cock.update(rdt,dayV,redM,VFX.opt.shake);else if(FPV.was){cock.hide();camera.near=10;camera.rotation.order='XYZ';fit()}
-  FPV.was=fpNow;if(fpNow){seats[0].ship.visible=seats[0].field.visible=seats[0].ultM.visible=deco[0].ice.visible=false;if(deco[0].hat){deco[0].hat.visible=false;for(const o of deco[0].sr)o.visible=false}}
+  FPV.was=fpNow;if(fpNow){seats[0].ship.visible=seats[0].field.visible=deco[0].ice.visible=false;if(deco[0].hat){deco[0].hat.visible=false;for(const o of deco[0].sr)o.visible=false}}
   world.updateMatrixWorld(true);eyeL.copy(camera.position).applyMatrix4(vecM.copy(world.matrixWorld).invert());
+  fxF.SB=SB;fxF.SP=SP;fxF.live=!F&&dtv>0;fxF.playing=playing;fxF.px=finalU.uLow.value.y*.5*camera.projectionMatrix.elements[5];fxF.dir=room.me?.dir||1;fxs.frame(photo?0:rp?rdt*rp.sp:dtv,fxF);
   WLD.seen(camera);
 
   picture(rdt,SB);if(fpNow)cock.overlay(camera);
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
  const cock=COCKPIT.make({mat:voxNew,vox:f=>voxMesh(voxF(23,5,7,f,110/23,4.5,5,{...shipPal(PC[0]),q:{c:PC[0].clone().multiplyScalar(.4)}}),null,false),world,renderer,PC,PAL,fl,sun,low:LO,shipFn:SHIP.vox(SHIP.of(0)),body:SHIP.of(0)});
- const lo=LOADOUT.vis({world,seats,PC,fl,N,PY,toW,BR,debris,ripple,shock});
+ const lo=LOADOUT.vis({world,seats,PC,fl,N,PY,toW,BR,fx:fxs});
  function dispose(){
-  cock.dispose();WLD.dispose();
+  cock.dispose();fxs.dispose();WLD.dispose();
   const assets=new Set([ballGeo,ballDepth,blobGeo,mirR,envM,PIC,wallG,podG,gateGeo,fieldGeo,sun.shadow.map]);
   scene.traverse(o=>{assets.add(o.geometry);assets.add(o.material);assets.add(o.material?.map);if(o.isInstancedMesh)o.dispose?.()});
   for(let o of assets)if(!o?.userData?.keep)o?.dispose?.();
@@ -6158,20 +6475,13 @@ function ensureView(){
  catch(err){console.warn(err)}
 }
 
-// 2D overlay drawn on top of the 3D view each frame: short pixel-snapped ball trails, bomb timers
-const COSMIC=['#b48ae8','#7f9cf0','#f2c48a','','#f4f0e6']; // black-hole trail; the gap is the owner's colour
+// 2D overlay drawn on top of the 3D view each frame: pictures in the pick-ups, inventory, bomb timers (trails and rings live in fx.js)
 function worldOverlay(){
-   const P=pixSize,scale_=scale;if(view?.frozen?.())return;
-   for(let b of room.balls){
-    if(b.z||!b.trail||FPV.was&&b.cap===0)continue; // first person: no trail blocks over the balls you hold
-    if(MEV.hidden(room,b.x,b.y)||LOADOUT.hid(b))continue;
-    let col=C[b.last]||'#d8d2c4',life=MEV.life(b),br=BALL_TYPES[b.t]?.r||10; // no squares on top of the ball itself
-    for(let i=0;i<b.trail.length;i++){const [x,y,t]=b.trail[i];let k=1-(clock-t)/life;if(k<=0||Math.hypot(x-b.x,y-b.y)<br)continue;
-     let [px,py]=view.project(x,y,view.height(x,y)+10);if(px<-99)continue;const scale=FPV.was?Math.min(2.4,FPV.px*.8):scale_;let s=Math.max(P,Math.round(scale*(b.t==='co'||b.cz>0?17:b.t==='mr'?20:12)*k/P)*P);if(b.cz>0){const w=Math.sin(i*.7)*(1-k)*9*scale;px+=w;py+=Math.cos(i*.9)*(1-k)*6*scale}
-     g.globalAlpha=k*(b.t==='co'||b.cz>0?.6:.28);g.fillStyle=b.cz>0?COSMIC[i%5]||col:col;g.fillRect(Math.round((px-s/2)/P)*P,Math.round((py-s/2)/P)*P,s,s)}
-    g.globalAlpha=1
-   }
-
+   const P=pixSize;if(view?.frozen?.())return;
+   // floor pick-ups: the picture of what it does, inside the glass ball that FX draws
+   if(typeof PICKUPS!=='undefined')for(const q of room.pu||[]){if(!PICKUPS[q.k]||!ICONS[q.k])continue;if(q.t<3&&(clock*6|0)%2)continue;
+    const [x,y]=view.project(q.x,q.y,view.height(q.x,q.y)+14+Math.sin(clock*3+q.id)*4),w=(FPV.was?FPV.px:scale)*20;if(x<-99)continue;
+    g.globalAlpha=.62;g.fillStyle='#0b0d15';g.beginPath();g.arc(x,y,w*.72,0,tau);g.fill();ICONS[q.k].draw(g,x,y,Math.max(1,Math.round(w/8)))}
    // inventory: small icons under each paddle (p.inv, max 3)
    if(view.ship&&room.ph!=='lobby')for(let i=FPV.was?room.N:0;i<room.N;i++){const p=room.P[i],inv=p?.inv;if(!inv||!inv.length||p.lives<=0||p.disabled||i===0&&playing)continue; /* your own items are on the buttons */
     const [sx,sy]=view.ship(i),z=Math.max(13,scale*17),cw=z+5,cy=sy+Math.max(24,scale*34);
@@ -7161,7 +7471,7 @@ body.rm #itemBar button.new{animation:none}`;document.head.appendChild(st);
  return {tick,next,use}
 })();
 
-const PLUS_LOG={"Audio": ["Biome songs: a new chiptune song for Jungle, Desert and Glacier (Space keeps \"Orbit\" A/B)", "Biome instrument kits: Space pulse/chip, Jungle marimba + log drum + shaker, Desert oud pluck + doumbek dum/tek + zills, Glacier glass bells + brushes", "Biome reverb rooms: Space long dark hall, Jungle short dense, Desert dry, Glacier long bright", "Biome ambience beds: cosmic hum + radio blips, jungle insects + birds + frogs, desert wind + gusts, glacier whistle wind + ice creaks + tinkles", "New biomes from VISUALS reuse the nearest kit via PALETTES[k].kind (or PALETTES[k].audio override)", "Biome preview: changing the arena in the menu plays the biome's motif and crossfades music + ambience", "Biome wall material layer on top of the metal clunk (wood tok, sandstone thud, ice ring)", "Biome landing sounds (sand puff, ice tink, leafy thud, metal plink)", "Peggle combo ladder: your consecutive paddle hits climb the pentatonic scale, in key with the music", "Streak stems (Killer Instinct): 4+ hits without conceding adds a shaker layer, 8+ adds a harmony line, 12+ opens the filter", "Danger stem: last life adds a soft heartbeat (lub-dub) under the score", "Crowd-density stem: 10+ balls on the field doubles the arpeggio", "Near-miss \"phew\": a ball skims a corner post of your goal -> airy sting + short music filter dip", "Speed whoosh (Lethal League): very fast balls rushing at your goal make a doppler whoosh", "Chiptune announcer: formant-synth voice (no samples) says ROUND n, GO, SUDDEN DEATH, VICTORY, GAME OVER, NICE/GREAT/SUPERB/COMBO", "Announcer ducking: music dips under the voice", "Victory theme (fanfare in the biome kit, ~4 s) and defeat theme (gentle minor cadence)", "Separate volume buses: master, music, effects, interface, voice, ambience (persisted)", "Mono mode (accessibility)", "Low \"thump\" option (haptic-like sub hits on goals, explosions, full shots, big waves)", "Spatial depth: far-side events are quieter and darker, near ones brighter (plus existing stereo pan)", "Bowl pour direction in depth: waves aimed at you sound closer than waves aimed away", "Pause / settings low-pass \"underwater\" music instead of a plain dip", "Interface sounds: soft focus/hover ticks and slider ticks (rate limited, toggle)", "Sound test / jukebox: every song and every sound effect playable from Settings (AUDIO_JUKEBOX, AUDIO_SFX_TEST)", "Audio settings section rendered into Settings (auBuildSettings(el)); UI can place a <div id=\"audioOpts\">", "Sounds for new mechanics of other agents (EVENTS.md), plus a soft in-key fallback blip for any unknown event", "Sudden-death track uses the biome drum kit", "Volcano / Reef / City / Moon (VISUALS biomes): own reverb, ambience (lava rumble+blups+eruptions, surf+gulls, traffic+far horns, thin hum+radio), kit pairing; n", "RULES/CARDS event sounds: sw (swarm/gold rush/boss + voice), pu, pg per pick-up (+voice), tr, cb (+voice), sp, ko (+voice), ls (+voice), rsp, crown, mend, coin,", "Hazard loops: dust devils swirl, gravity wells throb (panned/depth to position)", "Jukebox plays unmuffled inside Settings"], "Cards": ["Coins: a run currency earned every round (base + lives bonus), shown in the draft", "Interest: +1 coin per 5 held at round end (cap 3)", "Reroll the three offers for coins, price rises each reroll in a round", "Banish: remove a card from the run's pool for good (3 per run)", "Skip the draft for +3 coins", "Mini shop between rounds: 2 relics + a heal service, bought with coins", "12 relics (shop only) with run-long passives", "7 cursed cards: big upside with a real downside, appear from round 3", "8 evolutions: own two specific cards and an EVOLVED card can appear", "Set bonuses: 3 cards of one category unlock a bonus (shown 1/3, 2/3 on cards)", "Foil editions: rare card copies that count twice", "Rarity pity: three drafts without a rare guarantees one", "Tip Jar / Bounty Hunter / Midas / Jackpot / Piggy Bank coin cards", "Metronome + Crit Lens: some returns become hot 2-damage balls", "Mitosis: every 10th return splits the ball", "Snowball + Momentum: scaling cards that grow over the run", "Cornered: big paddle and speed at 1 life", "Leech + Spite + Thorn Crown: life-steal and revenge shields", "Bank Shot: your balls gain speed off walls", "Gravity Well + Time Dilation: bend and slow balls in front of your goal", "Featherweight / Juggernaut: held balls slow you less or not at all", "Echo Chamber: big multi-ball shots refund half the cooldown", "Run modifiers (8) picked on the menu: Glass Cannon, High Roller, Legend Rush, Cursed Run, Wide Draft, Iron Wall, Pauper, Daily", "Seeded runs + Daily challenge: same offers and shop for the same seed, seed shown in the draft", "Draft hints: SET n/3 and \"EVOLVES WITH \u2026\" tags, FOIL and CURSED styling", "New pixel card art for COIN, CURSE, EVOLVED, RELIC, MOD categories", "Round-end coin breakdown in the draft header (+round +interest +cards)", "Smart bot drafting: bots favour their sets/evolutions, buy relics, reroll", "Keyboard/controller shortcuts in the draft: R reroll, B banish, S skip, Q/W buy, 4 = fourth card", "Card codex data API CODEX (every card, discovered/picked counts in localStorage) for the UI codex", "Online: rerolls, banish, skip and shop work for guests (host-authoritative, synced via M / dr)"], "Fixes_Events": ["Mouse play is mouse only: no on-screen stick, right-click menu blocked over the game, paddle follows the pointer also while the magnet is held", "Paddle lean cut to a subtle nudge at normal and boost speed", "Balls always wear the colour of the last player who hit, pulsed, caught or shielded them", "Ultimate is a rebound shield around the whole paddle, 2.5x its size, 6 seconds (slider)", "Goal walls break into flat sockets, no more clipping", "About 18% fewer balls in every player count and mode", "Map events: Eruption, Deep Freeze, Comet Shower, Sandstorm, Mafia, Hurricane, Spider Nest, Low Gravity", "Shared event bar filled by everyone's XP, map warning signs, full-width warning, and sliders for event length and rate plus a start-now button"], "Fixes_Round3": ["Online play sends about half the data, and lost packets no longer hold up newer ones, so play is smoother", "The match keeps running when the host switches to another tab", "Card timer between rounds (20 s, slider in settings); at zero the first card is taken", "Item buttons next to your meter: ultimate, bomb, freeze and wide, with their keys and an on-screen prompt when you pick one up", "Ready button for guests in the lobby; the host sees who is ready", "Emotes open with T as a small box and close by themselves", "Rounded corners between players, so balls bounce off a curve", "About 30% fewer balls per wave", "Swarm wave balls are small and take 1/3 of a life", "Space event is now a black hole: it bends balls, slings them out at 3x speed and leaves a cosmic trail", "Moon event is now a meteor shower: comets, plus big rocks that take 1.5 lives", "The mafia cannot use ultimates or items", "Sandstorm hides less of the bowl; Deep Freeze holds a paddle for 2 s instead of 3", "Skipping the cards pays the same coins as the round: 3, 5, 7 ...", "New pulse and ultimate sounds; the ultimate lasts 5 s"], "Fixes_Round4": ["Design your own ship: 23 x 7 grid, 4 layers, 240 blocks, white and your colour; friends see it online", "Ocean event: the whole arena tilts like a ship's deck in the direction of the wind", "The black hole is sunk into the floor: the deck bends into a glowing whirlpool around it", "Waves keep coming during map events; only the volcano and the mafia roulette pause them", "The next wave starts only when every ball of the last one is gone; leftover balls speed up so nobody waits long", "Another 30% fewer balls per round", "New slider: most balls in play during an event (default 6)", "Between rounds: shop first, then cards, with a button back to the shop", "All bot levels are easier: slower, less accurate, fewer shots and ultimates"], "Fixes_Round5": ["New slider: next wave starts after 0 to 60 s, counted from the start of the last wave, so waves can overlap (0 waits until the floor is empty)", "New slider: balls per round, from a quarter to three times as many", "Ship designer: grey and a lighter version of your colour"], "Fixes_Round6": ["Settings sliders are sorted into groups, each with a line that explains it; new default values", "New sliders: magnet radius and magnet cooldown", "Longest time from wave to wave: the next wave comes when the floor is empty, or after this time, so waves sometimes overlap", "Bombs from the item take 3 lives, bombs from the card 2; they also explode in a goal", "Boss balls take 5 lives (never the last one of a full set), moon rocks 2", "Score with a golden ball to steal a coin", "How to play explains the ring around every kind of ball, and magnet, shot and pulse"], "Fixes_Round7": ["First-person view: sit inside your ship, look around with the mouse, shoot at the crosshair (menu: View, or V in a match)", "Cockpit with your own ship design, live screens for lives, magnet, pulse and ultimate, and a round radar", "You hear on which side a ball is, plus a quiet engine and a soft whoosh when balls pass", "Arrows and a floor marker show where the next ball will cross your line", "Smooth round balls with a seam, so you can see them roll", "New sliders: field of view and look speed", "Music gets quieter while the game is paused"], "Fixes_Round8": ["Controller, mouse only and keyboard only now work on every screen, including the shop and cards", "New home page: everything fits on one screen", "Tutorial: five quick levels that show which button does what", "First person: look down to rise above your ship, look up to sink; new slider for the default height", "Balls bounce off the ship's real shape and can't pass through it any more", "Slicing a ball gives it spin, and big balls push small ones", "Button hints switch to the device you used last", "Fixed: results showing only zeros, and the online QR code in the wrong corner"], "Fixes_Visual": ["3D pulse: small, fast (0.28 s) voxel shell (floor ring + raised rings) at the event radius; cubes shrink as it spreads. Short dry whump sound; duplicate radial ", "Ultimate: 1.1 s wide shell at event radius + inner ring, floor ripple, soft debris, light shake, no flash. Deep boom + chord + \"ULTIMATE\".", "Ult ready: six cubes orbit the ship while p.ult>=1; chime + voice for the local player.", "Pick-up pictures: shield, wide paddle, hourglass, multiball, snowflake, plus, magnet, coin, bomb", "Inventory: p.inv icons under each paddle.", "Bowl height follows room.c.BOWLZ live (cfg.bowlH in menus).", "Sounds: pulse, ult, use (bomb launch / other), ult ready; Sound test entries added.", "Shared ICONS set (see EVENTS.md)."], "Rules": ["Heavy ball: dark iron, bigger, slower, 2 damage, weak magnet grip, shoves other balls", "Splitter ball: splits into 3 on its first paddle return", "Ghost ball: blinks out of sight on a rhythm and passes through other balls (faint outline when hidden)", "Golden ball: harmless; returning it pays +100, sinking it steals +200", "Slick ball: magnet-immune, has to be played with the paddle", "Zigzag ball: jinks \u00b135\u00b0 every 0.65 s", "Mini ball: small and fast", "Medic ball: returning it heals you 1 life", "Giant ball (boss): huge, slow, 3 damage, nearly magnet-proof", "Boss wave: every 4th round ends with a Giant ball (banner \"BOSS WAVE\")", "Swarm wave: 16 mini balls poured fast (rounds 2, 6, 10\u2026)", "Gold rush: a wave of 5 golden balls (rounds 3, 7, 11\u2026)", "Shield: blocks the next goal", "Wide: paddle +40% for 10 s", "Stasis: balls near your goal slow for 8 s", "Multiball: the ball that grabbed it splits into 3", "Freeze: every rival paddle moves at 45% for 4 s", "Heal: +1 life (+100 points in King mode)", "Magnet+: magnet reach +60 for 10 s", "Bounty: +150 points", "Jungle vines: overgrown patches drag balls down to half speed", "Desert sand traps: sinking pits that slow and swallow-pull balls", "Desert dust devil: a wandering whirlwind that swirls balls sideways", "Glacier ice slides: slick sheets that speed balls up to 130%", "Glacier ice pillars: two solid pillars balls ricochet off with a clank", "Space gravity wells: two orbiting wells that bend ball paths", "Classic: rounds, drafts, last paddle standing", "Survival: endless; bots respawn after 8 s with 3 lives; you play until you fall; timer + best time", "Teams: every other side is a team mate (2v2 / 3v3 / 4v4); last team standing; no points for own goals", "Hot Potato: only ticking balls; the last toucher when it blows loses a life", "King of the Bowl: 3-minute points battle; goals cost points, not lives; the leader wears the crown, scores \u00d72 and draws the waves", "Daily Challenge: date seed picks the biome, 2 twists and every random roll; best daily score saved", "Practice: no bots (all other sides are walls), lives never drop, misses counted, frequent pick-ups", "Four bot levels Easy / Normal / Hard / Nightmare (speed, error, fire rate, reaction delay)", "Hard+ bots read wall bounces (ray-traced prediction, Nightmare reads 2 bounces)", "Bot personalities: Vulture, Brawler, Keeper, Sniper, Trickster (targets, hold times, radial pulses, corner shots)", "Combo multiplier: every 6 returns without conceding adds \u00d71 (max \u00d75) to hit and goal points", "Trick shots: BANK (off a wall), TRICK SHOT (2+ walls), REVENGE (score on whoever last scored on you), MULTI (2 goals in 2 s), KO (+250)", "Last Stand comeback: on your final life (while a rival has 3+) paddle +25% and magnet reach +25", "Bowl mercy: single-ball waves often skip a player who is on 1 life", "Assist option: humans start each round with a 1-goal shield", "Per-player match stats (hits, goals, KOs, best combo, pick-ups, tricks) for the results screen", "Personal bests per mode (score, round, survival time) shown after the match", "Floating score popups for combos, tricks, pick-ups, KOs; banners for special waves", "Mode / difficulty / ball-type / hazard / pick-up options selectable from the menu (fallback selects if UI has none), synced to online guests"], "Social": ["Aim assist: Off / Low / Medium / High (soft pull toward the nearest living goal inside a cone)", "Magnet mode: Hold or Toggle (toggle releases after a shot)", "Gamepad rumble with per-event patterns (hit, shot, goal against, blast), Off / Low / Full", "Phone haptics (navigator.vibrate) on goals / hits", "Touch joystick: drag thumb stick on the left half moves the paddle and aims while the magnet is held", "Touch buttons overhaul: big 64 px Magnet / Fire / Boost / Bomb with pixel icons and press feedback", "Left-handed touch layout (buttons left, stick right)", "Touch style option: Stick or Follow finger", "Fire input buffer (a Fire pressed 150 ms early still fires as the magnet engages)", "Double-tap a direction to dash (short boost)", "Stick dead-zone setting", "Couch 2P on one keyboard: P2 on arrows (\u2191 magnet, \u2193 fire, R-Shift boost), opposite side", "Couch P2 can use a second controller", "Emotes: 8 pixel icons (keys 1\u20138, on-screen bar), float above that player's paddle", "Emote sound + 1/s rate limit + \"mute others\" option", "Lobby quick chat: 8 preset phrases, no free text", "Quick-chat toasts during the match", "Ready check: guests press READY, host sees n/m, host sees n/m READY on START; one press starts (countdown), press again cancels", "Rematch vote after a match (\"REMATCH\" button, host sees votes)", "3-2-1 start countdown for everyone in the lobby", "Host option: lock lobby (no new joins)", "Host option: kick a player", "Host option: allow spectators", "Spectator join while a match runs (watch live, seated next match)", "Spectator banner + watcher count", "Reconnect to the same seat after a drop (bot fills in meanwhile)", "Host migration: when the host leaves, the lobby moves to the next player automatically", "Graceful host-leave message (instant, not a time-out)", "Ping display (lobby per player, in-match for guests) + signal bars", "Invite link ?join=CODE pre-fills the code and switches to ONLINE + COPY LINK button", "QR code of the invite link drawn on a canvas (inline encoder, no network)"], "Ui": ["Player profile: name, colour, pixel avatar (12 icons)", "XP + player level, XP bar on menu", "Level-up toast + unlock toast", "Unlockable cosmetics: paddle skins (VISUALS SKINS) + avatars + colours by level", "Player titles unlocked by achievements, shown on profile chip", "32 achievements with pixel toasts", "Achievements screen with progress bars and locked hints", "Lifetime stats screen", "Match history (last 10 matches)", "Match results screen: placement, score, rounds, saves, shots, accuracy, damage dealt / taken", "MVP pick + spotlight titles (Sniper, Wall, Survivor\u2026)", "Results graph: score over time per player", "Personal-best flags on results (new best round / score / combo)", "XP breakdown on results (match, rounds, win, daily-first bonus)", "First win of the day bonus XP", "Interactive how-to-play tutorial (steps wait for move / magnet / fire / pulse)", "Game mode + difficulty select UI (reads RULES GAME_MODES)", "Card codex: every card, tier filter, discovered state", "Sound test / jukebox: songs and SFX from AUDIO", "Accessibility: text size (UI + HUD scale)", "Accessibility: high-contrast mode", "Accessibility: colour-blind palette toggle wired to VISUALS", "Accessibility: reduced motion (follows OS setting)", "Accessibility: screen shake off", "Accessibility: hold-to-toggle magnet", "Pause menu: resume / settings / how to play / quit", "Kill-feed / event ticker", "Combo counter (chained saves and goal hits)", "Crisp pixel damage numbers at goals", "PLUS branding in the voxel logo", "What's new / changelog screen listing every feature in plus/features/*.md", "Hub bar on the menu (Profile, Awards, Stats, Codex, Sound, Help, New)", "Low-lives warning on your meter", "Match clock in the HUD (panel drops below the top buttons at large text sizes)", "Reset profile with confirm", "Keyboard focus rings, Esc closes, phone-portrait full-screen sheets for every screen", "Home page on one screen: map pictures, value cards and one Match options dialog for mode, bots, rounds, extras, couch and run", "Pause menu: Replay last goal (VFX.replay) and Photo mode (VFX.photo); V / O / R listed in the controls help", "Coins / bans / relics line above your meter (CARDS cardHud)", "Settings: ACCESS tab; #audioOpts placeholder for AUDIO's settings; 44 px close button"], "Visuals": ["Volcano biome: crusted lava sea with glowing seams, basalt spires, smoking cone, rising embers", "Ocean Reef biome: turquoise sea with caustics, sandbars, coral, sail boats, gulls", "Dusk City biome: city blocks far below whose windows light up, moving traffic, a slow blimp", "Moon Base biome: cratered regolith, Earth in the sky, domes with lit windows, a rover", "New biome floors: lava basalt, wet reef sandstone, painted concrete, regolith", "New biomes listed in the arena picker (realm select) with their swatch colour", "Day/night cycle (4 min loop) for atmospheric biomes: sun, sky, ground and city windows follow it", "Weather fronts every ~90 s: rain (Jungle/Reef/City), blizzard (Glacier), sand gusts (Desert), ash fall (Volcano), meteor shower (Space/Moon)", "Soft lightning in jungle rain (one gentle sky brighten, never a strobe; off with reduced motion)", "Hit-stop: 60 ms freeze on goals, 150 ms on knockouts (render only)", "Voxel debris system: cubes with gravity that bounce on the floor and fade", "Goal debris burst in the scored player's colour", "Paddle-hit sparks in the paddle's colour", "Biome-specific wall chips (stone, metal sparks, sand, ice, embers, spray, concrete, dust)", "Bomb blast: debris + scorch decal that fades from the floor", "Ship explosion when a player is knocked out: hull breaks into tumbling voxels + smoke", "Goal strip cracks by lives: 12 segments break off as lives drop", "Goal strip repair animation (segments pop back with a white glint) when lives are restored", "Ball squash & stretch along its velocity, squash on bounces", "Round-clear confetti from surviving ships in their colours", "Victory podium: winner's ship rises on a voxel pillar in the centre with confetti", "Paddle skins registry SKINS.paddle (Classic, Shuttle, Hover, Retro bar, Hauler) for your ship", "Ball skins registry SKINS.ball (Classic, Voxel cube, Gem, Ringed planet, Rough orb)", "Camera modes: Fixed, Follow (leans toward the action), Orbit (gentle cinematic sway; full orbit when spectating)", "Cinematic slow orbit of the arena behind the main menu", "Goal replay: last 4 s recorded client-side; decisive goal auto-replays in slow motion between rounds with letterbox + REPLAY tag", "Manual replay key R (menu / pause / between rounds)", "Photo mode (O): freezes the frame, hides HUD, drag to orbit, wheel to zoom", "Photo filters (F in photo mode): none, warm print, cool, mono, 4-tone handheld", "Save screenshot PNG from photo mode (S)", "Colour-blind-safe player palette (Okabe\u2013Ito)", "Reduced-motion mode honouring prefers-reduced-motion (no shake, no hit-stop, no orbit, lighter weather)", "Screen shake toggle", "Quality presets Low / Medium / High (+ Auto picks Medium on phones): shadows, outlines, particle counts, resolution cap", "Visuals settings group in Settings (keyboard reachable selects, visible focus)", "Boost exhaust: voxel puffs behind ships moving fast", "Reacts to RULES special waves (sw): accent ripple from the bowl + debris spray + gentle shake", "Pick-up spawn sparkle (pu) and claim burst in the claimer's colour (pg)", "Trick-shot gold ripple + confetti (tr), combo sparks above the ship (cb), splitter burst (sp)", "Knockout ripple + extra shake (ko), Last Stand red ripple at the goal (ls)", "Respawn rising sparkle (rsp), King-of-the-Bowl crown shower (crown), podium on match end (mend)", "Replays include the effects of the moment (events are recorded with the frames and re-fired on playback)"]};
+const PLUS_LOG={"Audio": ["Biome songs: a new chiptune song for Jungle, Desert and Glacier (Space keeps \"Orbit\" A/B)", "Biome instrument kits: Space pulse/chip, Jungle marimba + log drum + shaker, Desert oud pluck + doumbek dum/tek + zills, Glacier glass bells + brushes", "Biome reverb rooms: Space long dark hall, Jungle short dense, Desert dry, Glacier long bright", "Biome ambience beds: cosmic hum + radio blips, jungle insects + birds + frogs, desert wind + gusts, glacier whistle wind + ice creaks + tinkles", "New biomes from VISUALS reuse the nearest kit via PALETTES[k].kind (or PALETTES[k].audio override)", "Biome preview: changing the arena in the menu plays the biome's motif and crossfades music + ambience", "Biome wall material layer on top of the metal clunk (wood tok, sandstone thud, ice ring)", "Biome landing sounds (sand puff, ice tink, leafy thud, metal plink)", "Peggle combo ladder: your consecutive paddle hits climb the pentatonic scale, in key with the music", "Streak stems (Killer Instinct): 4+ hits without conceding adds a shaker layer, 8+ adds a harmony line, 12+ opens the filter", "Danger stem: last life adds a soft heartbeat (lub-dub) under the score", "Crowd-density stem: 10+ balls on the field doubles the arpeggio", "Near-miss \"phew\": a ball skims a corner post of your goal -> airy sting + short music filter dip", "Speed whoosh (Lethal League): very fast balls rushing at your goal make a doppler whoosh", "Chiptune announcer: formant-synth voice (no samples) says ROUND n, GO, SUDDEN DEATH, VICTORY, GAME OVER, NICE/GREAT/SUPERB/COMBO", "Announcer ducking: music dips under the voice", "Victory theme (fanfare in the biome kit, ~4 s) and defeat theme (gentle minor cadence)", "Separate volume buses: master, music, effects, interface, voice, ambience (persisted)", "Mono mode (accessibility)", "Low \"thump\" option (haptic-like sub hits on goals, explosions, full shots, big waves)", "Spatial depth: far-side events are quieter and darker, near ones brighter (plus existing stereo pan)", "Bowl pour direction in depth: waves aimed at you sound closer than waves aimed away", "Pause / settings low-pass \"underwater\" music instead of a plain dip", "Interface sounds: soft focus/hover ticks and slider ticks (rate limited, toggle)", "Sound test / jukebox: every song and every sound effect playable from Settings (AUDIO_JUKEBOX, AUDIO_SFX_TEST)", "Audio settings section rendered into Settings (auBuildSettings(el)); UI can place a <div id=\"audioOpts\">", "Sounds for new mechanics of other agents (EVENTS.md), plus a soft in-key fallback blip for any unknown event", "Sudden-death track uses the biome drum kit", "Volcano / Reef / City / Moon (VISUALS biomes): own reverb, ambience (lava rumble+blups+eruptions, surf+gulls, traffic+far horns, thin hum+radio), kit pairing; n", "RULES/CARDS event sounds: sw (swarm/gold rush/boss + voice), pu, pg per pick-up (+voice), tr, cb (+voice), sp, ko (+voice), ls (+voice), rsp, crown, mend, coin,", "Hazard loops: dust devils swirl, gravity wells throb (panned/depth to position)", "Jukebox plays unmuffled inside Settings"], "Cards": ["Coins: a run currency earned every round (base + lives bonus), shown in the draft", "Interest: +1 coin per 5 held at round end (cap 3)", "Reroll the three offers for coins, price rises each reroll in a round", "Banish: remove a card from the run's pool for good (3 per run)", "Skip the draft for +3 coins", "Mini shop between rounds: 2 relics + a heal service, bought with coins", "12 relics (shop only) with run-long passives", "7 cursed cards: big upside with a real downside, appear from round 3", "8 evolutions: own two specific cards and an EVOLVED card can appear", "Set bonuses: 3 cards of one category unlock a bonus (shown 1/3, 2/3 on cards)", "Foil editions: rare card copies that count twice", "Rarity pity: three drafts without a rare guarantees one", "Tip Jar / Bounty Hunter / Midas / Jackpot / Piggy Bank coin cards", "Metronome + Crit Lens: some returns become hot 2-damage balls", "Mitosis: every 10th return splits the ball", "Snowball + Momentum: scaling cards that grow over the run", "Cornered: big paddle and speed at 1 life", "Leech + Spite + Thorn Crown: life-steal and revenge shields", "Bank Shot: your balls gain speed off walls", "Gravity Well + Time Dilation: bend and slow balls in front of your goal", "Featherweight / Juggernaut: held balls slow you less or not at all", "Echo Chamber: big multi-ball shots refund half the cooldown", "Run modifiers (8) picked on the menu: Glass Cannon, High Roller, Legend Rush, Cursed Run, Wide Draft, Iron Wall, Pauper, Daily", "Seeded runs + Daily challenge: same offers and shop for the same seed, seed shown in the draft", "Draft hints: SET n/3 and \"EVOLVES WITH \u2026\" tags, FOIL and CURSED styling", "New pixel card art for COIN, CURSE, EVOLVED, RELIC, MOD categories", "Round-end coin breakdown in the draft header (+round +interest +cards)", "Smart bot drafting: bots favour their sets/evolutions, buy relics, reroll", "Keyboard/controller shortcuts in the draft: R reroll, B banish, S skip, Q/W buy, 4 = fourth card", "Card codex data API CODEX (every card, discovered/picked counts in localStorage) for the UI codex", "Online: rerolls, banish, skip and shop work for guests (host-authoritative, synced via M / dr)"], "Fixes_Events": ["Mouse play is mouse only: no on-screen stick, right-click menu blocked over the game, paddle follows the pointer also while the magnet is held", "Paddle lean cut to a subtle nudge at normal and boost speed", "Balls always wear the colour of the last player who hit, pulsed, caught or shielded them", "Ultimate is a rebound shield around the whole paddle, 2.5x its size, 6 seconds (slider)", "Goal walls break into flat sockets, no more clipping", "About 18% fewer balls in every player count and mode", "Map events: Eruption, Deep Freeze, Comet Shower, Sandstorm, Mafia, Hurricane, Spider Nest, Low Gravity", "Shared event bar filled by everyone's XP, map warning signs, full-width warning, and sliders for event length and rate plus a start-now button"], "Fixes_Round3": ["Online play sends about half the data, and lost packets no longer hold up newer ones, so play is smoother", "The match keeps running when the host switches to another tab", "Card timer between rounds (20 s, slider in settings); at zero the first card is taken", "Item buttons next to your meter: ultimate, bomb, freeze and wide, with their keys and an on-screen prompt when you pick one up", "Ready button for guests in the lobby; the host sees who is ready", "Emotes open with T as a small box and close by themselves", "Rounded corners between players, so balls bounce off a curve", "About 30% fewer balls per wave", "Swarm wave balls are small and take 1/3 of a life", "Space event is now a black hole: it bends balls, slings them out at 3x speed and leaves a cosmic trail", "Moon event is now a meteor shower: comets, plus big rocks that take 1.5 lives", "The mafia cannot use ultimates or items", "Sandstorm hides less of the bowl; Deep Freeze holds a paddle for 2 s instead of 3", "Skipping the cards pays the same coins as the round: 3, 5, 7 ...", "New pulse and ultimate sounds; the ultimate lasts 5 s"], "Fixes_Round4": ["Design your own ship: 23 x 7 grid, 4 layers, 240 blocks, white and your colour; friends see it online", "Ocean event: the whole arena tilts like a ship's deck in the direction of the wind", "The black hole is sunk into the floor: the deck bends into a glowing whirlpool around it", "Waves keep coming during map events; only the volcano and the mafia roulette pause them", "The next wave starts only when every ball of the last one is gone; leftover balls speed up so nobody waits long", "Another 30% fewer balls per round", "New slider: most balls in play during an event (default 6)", "Between rounds: shop first, then cards, with a button back to the shop", "All bot levels are easier: slower, less accurate, fewer shots and ultimates"], "Fixes_Round5": ["New slider: next wave starts after 0 to 60 s, counted from the start of the last wave, so waves can overlap (0 waits until the floor is empty)", "New slider: balls per round, from a quarter to three times as many", "Ship designer: grey and a lighter version of your colour"], "Fixes_Round6": ["Settings sliders are sorted into groups, each with a line that explains it; new default values", "New sliders: magnet radius and magnet cooldown", "Longest time from wave to wave: the next wave comes when the floor is empty, or after this time, so waves sometimes overlap", "Bombs from the item take 3 lives, bombs from the card 2; they also explode in a goal", "Boss balls take 5 lives (never the last one of a full set), moon rocks 2", "Score with a golden ball to steal a coin", "How to play explains the ring around every kind of ball, and magnet, shot and pulse"], "Fixes_Round7": ["First-person view: sit inside your ship, look around with the mouse, shoot at the crosshair (menu: View, or V in a match)", "Cockpit with your own ship design, live screens for lives, magnet, pulse and ultimate, and a round radar", "You hear on which side a ball is, plus a quiet engine and a soft whoosh when balls pass", "Arrows and a floor marker show where the next ball will cross your line", "Smooth round balls with a seam, so you can see them roll", "New sliders: field of view and look speed", "Music gets quieter while the game is paused"], "Fixes_Round8": ["Controller, mouse only and keyboard only now work on every screen, including the shop and cards", "New home page: everything fits on one screen", "Tutorial: five quick levels that show which button does what", "First person: look down to rise above your ship, look up to sink; new slider for the default height", "Balls bounce off the ship's real shape and can't pass through it any more", "Slicing a ball gives it spin, and big balls push small ones", "Button hints switch to the device you used last", "Fixed: results showing only zeros, and the online QR code in the wrong corner"], "Fixes_Round9": ["New look: real shadows, reflections, soft light and glow, like a 3D render", "Every arena has a world you can see from the cockpit: towers, planets, pyramids, waves, jungle, a turning Earth", "Three ships with their own body and powers: Razor, Bastion and Phantom, plus one you build yourself", "Three ultimates and seven tacticals, such as smoke, freeze, wall and hook", "Small detailed particles for every hit, power and map event", "Sharp new display, icons and cockpit screens", "Graphics sliders: brightness, light, shadows, reflections, glow, motion blur, particles and more", "Faster game engine, for solo and online"], "Fixes_Visual": ["3D pulse: small, fast (0.28 s) voxel shell (floor ring + raised rings) at the event radius; cubes shrink as it spreads. Short dry whump sound; duplicate radial ", "Ultimate: 1.1 s wide shell at event radius + inner ring, floor ripple, soft debris, light shake, no flash. Deep boom + chord + \"ULTIMATE\".", "Ult ready: six cubes orbit the ship while p.ult>=1; chime + voice for the local player.", "Pick-up pictures: shield, wide paddle, hourglass, multiball, snowflake, plus, magnet, coin, bomb", "Inventory: p.inv icons under each paddle.", "Bowl height follows room.c.BOWLZ live (cfg.bowlH in menus).", "Sounds: pulse, ult, use (bomb launch / other), ult ready; Sound test entries added.", "Shared ICONS set (see EVENTS.md)."], "Rules": ["Heavy ball: dark iron, bigger, slower, 2 damage, weak magnet grip, shoves other balls", "Splitter ball: splits into 3 on its first paddle return", "Ghost ball: blinks out of sight on a rhythm and passes through other balls (faint outline when hidden)", "Golden ball: harmless; returning it pays +100, sinking it steals +200", "Slick ball: magnet-immune, has to be played with the paddle", "Zigzag ball: jinks \u00b135\u00b0 every 0.65 s", "Mini ball: small and fast", "Medic ball: returning it heals you 1 life", "Giant ball (boss): huge, slow, 3 damage, nearly magnet-proof", "Boss wave: every 4th round ends with a Giant ball (banner \"BOSS WAVE\")", "Swarm wave: 16 mini balls poured fast (rounds 2, 6, 10\u2026)", "Gold rush: a wave of 5 golden balls (rounds 3, 7, 11\u2026)", "Shield: blocks the next goal", "Wide: paddle +40% for 10 s", "Stasis: balls near your goal slow for 8 s", "Multiball: the ball that grabbed it splits into 3", "Freeze: every rival paddle moves at 45% for 4 s", "Heal: +1 life (+100 points in King mode)", "Magnet+: magnet reach +60 for 10 s", "Bounty: +150 points", "Jungle vines: overgrown patches drag balls down to half speed", "Desert sand traps: sinking pits that slow and swallow-pull balls", "Desert dust devil: a wandering whirlwind that swirls balls sideways", "Glacier ice slides: slick sheets that speed balls up to 130%", "Glacier ice pillars: two solid pillars balls ricochet off with a clank", "Space gravity wells: two orbiting wells that bend ball paths", "Classic: rounds, drafts, last paddle standing", "Survival: endless; bots respawn after 8 s with 3 lives; you play until you fall; timer + best time", "Teams: every other side is a team mate (2v2 / 3v3 / 4v4); last team standing; no points for own goals", "Hot Potato: only ticking balls; the last toucher when it blows loses a life", "King of the Bowl: 3-minute points battle; goals cost points, not lives; the leader wears the crown, scores \u00d72 and draws the waves", "Daily Challenge: date seed picks the biome, 2 twists and every random roll; best daily score saved", "Practice: no bots (all other sides are walls), lives never drop, misses counted, frequent pick-ups", "Four bot levels Easy / Normal / Hard / Nightmare (speed, error, fire rate, reaction delay)", "Hard+ bots read wall bounces (ray-traced prediction, Nightmare reads 2 bounces)", "Bot personalities: Vulture, Brawler, Keeper, Sniper, Trickster (targets, hold times, radial pulses, corner shots)", "Combo multiplier: every 6 returns without conceding adds \u00d71 (max \u00d75) to hit and goal points", "Trick shots: BANK (off a wall), TRICK SHOT (2+ walls), REVENGE (score on whoever last scored on you), MULTI (2 goals in 2 s), KO (+250)", "Last Stand comeback: on your final life (while a rival has 3+) paddle +25% and magnet reach +25", "Bowl mercy: single-ball waves often skip a player who is on 1 life", "Assist option: humans start each round with a 1-goal shield", "Per-player match stats (hits, goals, KOs, best combo, pick-ups, tricks) for the results screen", "Personal bests per mode (score, round, survival time) shown after the match", "Floating score popups for combos, tricks, pick-ups, KOs; banners for special waves", "Mode / difficulty / ball-type / hazard / pick-up options selectable from the menu (fallback selects if UI has none), synced to online guests"], "Social": ["Aim assist: Off / Low / Medium / High (soft pull toward the nearest living goal inside a cone)", "Magnet mode: Hold or Toggle (toggle releases after a shot)", "Gamepad rumble with per-event patterns (hit, shot, goal against, blast), Off / Low / Full", "Phone haptics (navigator.vibrate) on goals / hits", "Touch joystick: drag thumb stick on the left half moves the paddle and aims while the magnet is held", "Touch buttons overhaul: big 64 px Magnet / Fire / Boost / Bomb with pixel icons and press feedback", "Left-handed touch layout (buttons left, stick right)", "Touch style option: Stick or Follow finger", "Fire input buffer (a Fire pressed 150 ms early still fires as the magnet engages)", "Double-tap a direction to dash (short boost)", "Stick dead-zone setting", "Couch 2P on one keyboard: P2 on arrows (\u2191 magnet, \u2193 fire, R-Shift boost), opposite side", "Couch P2 can use a second controller", "Emotes: 8 pixel icons (keys 1\u20138, on-screen bar), float above that player's paddle", "Emote sound + 1/s rate limit + \"mute others\" option", "Lobby quick chat: 8 preset phrases, no free text", "Quick-chat toasts during the match", "Ready check: guests press READY, host sees n/m, host sees n/m READY on START; one press starts (countdown), press again cancels", "Rematch vote after a match (\"REMATCH\" button, host sees votes)", "3-2-1 start countdown for everyone in the lobby", "Host option: lock lobby (no new joins)", "Host option: kick a player", "Host option: allow spectators", "Spectator join while a match runs (watch live, seated next match)", "Spectator banner + watcher count", "Reconnect to the same seat after a drop (bot fills in meanwhile)", "Host migration: when the host leaves, the lobby moves to the next player automatically", "Graceful host-leave message (instant, not a time-out)", "Ping display (lobby per player, in-match for guests) + signal bars", "Invite link ?join=CODE pre-fills the code and switches to ONLINE + COPY LINK button", "QR code of the invite link drawn on a canvas (inline encoder, no network)"], "Ui": ["Player profile: name, colour, pixel avatar (12 icons)", "XP + player level, XP bar on menu", "Level-up toast + unlock toast", "Unlockable cosmetics: paddle skins (VISUALS SKINS) + avatars + colours by level", "Player titles unlocked by achievements, shown on profile chip", "32 achievements with pixel toasts", "Achievements screen with progress bars and locked hints", "Lifetime stats screen", "Match history (last 10 matches)", "Match results screen: placement, score, rounds, saves, shots, accuracy, damage dealt / taken", "MVP pick + spotlight titles (Sniper, Wall, Survivor\u2026)", "Results graph: score over time per player", "Personal-best flags on results (new best round / score / combo)", "XP breakdown on results (match, rounds, win, daily-first bonus)", "First win of the day bonus XP", "Interactive how-to-play tutorial (steps wait for move / magnet / fire / pulse)", "Game mode + difficulty select UI (reads RULES GAME_MODES)", "Card codex: every card, tier filter, discovered state", "Sound test / jukebox: songs and SFX from AUDIO", "Accessibility: text size (UI + HUD scale)", "Accessibility: high-contrast mode", "Accessibility: colour-blind palette toggle wired to VISUALS", "Accessibility: reduced motion (follows OS setting)", "Accessibility: screen shake off", "Accessibility: hold-to-toggle magnet", "Pause menu: resume / settings / how to play / quit", "Kill-feed / event ticker", "Combo counter (chained saves and goal hits)", "Crisp pixel damage numbers at goals", "PLUS branding in the voxel logo", "What's new / changelog screen listing every feature in plus/features/*.md", "Hub bar on the menu (Profile, Awards, Stats, Codex, Sound, Help, New)", "Low-lives warning on your meter", "Match clock in the HUD (panel drops below the top buttons at large text sizes)", "Reset profile with confirm", "Keyboard focus rings, Esc closes, phone-portrait full-screen sheets for every screen", "Home page on one screen: map pictures, value cards and one Match options dialog for mode, bots, rounds, extras, couch and run", "Pause menu: Replay last goal (VFX.replay) and Photo mode (VFX.photo); V / O / R listed in the controls help", "Coins / bans / relics line above your meter (CARDS cardHud)", "Settings: ACCESS tab; #audioOpts placeholder for AUDIO's settings; 44 px close button"], "Visuals": ["Volcano biome: crusted lava sea with glowing seams, basalt spires, smoking cone, rising embers", "Ocean Reef biome: turquoise sea with caustics, sandbars, coral, sail boats, gulls", "Dusk City biome: city blocks far below whose windows light up, moving traffic, a slow blimp", "Moon Base biome: cratered regolith, Earth in the sky, domes with lit windows, a rover", "New biome floors: lava basalt, wet reef sandstone, painted concrete, regolith", "New biomes listed in the arena picker (realm select) with their swatch colour", "Day/night cycle (4 min loop) for atmospheric biomes: sun, sky, ground and city windows follow it", "Weather fronts every ~90 s: rain (Jungle/Reef/City), blizzard (Glacier), sand gusts (Desert), ash fall (Volcano), meteor shower (Space/Moon)", "Soft lightning in jungle rain (one gentle sky brighten, never a strobe; off with reduced motion)", "Hit-stop: 60 ms freeze on goals, 150 ms on knockouts (render only)", "Voxel debris system: cubes with gravity that bounce on the floor and fade", "Goal debris burst in the scored player's colour", "Paddle-hit sparks in the paddle's colour", "Biome-specific wall chips (stone, metal sparks, sand, ice, embers, spray, concrete, dust)", "Bomb blast: debris + scorch decal that fades from the floor", "Ship explosion when a player is knocked out: hull breaks into tumbling voxels + smoke", "Goal strip cracks by lives: 12 segments break off as lives drop", "Goal strip repair animation (segments pop back with a white glint) when lives are restored", "Ball squash & stretch along its velocity, squash on bounces", "Round-clear confetti from surviving ships in their colours", "Victory podium: winner's ship rises on a voxel pillar in the centre with confetti", "Paddle skins registry SKINS.paddle (Classic, Shuttle, Hover, Retro bar, Hauler) for your ship", "Ball skins registry SKINS.ball (Classic, Voxel cube, Gem, Ringed planet, Rough orb)", "Camera modes: Fixed, Follow (leans toward the action), Orbit (gentle cinematic sway; full orbit when spectating)", "Cinematic slow orbit of the arena behind the main menu", "Goal replay: last 4 s recorded client-side; decisive goal auto-replays in slow motion between rounds with letterbox + REPLAY tag", "Manual replay key R (menu / pause / between rounds)", "Photo mode (O): freezes the frame, hides HUD, drag to orbit, wheel to zoom", "Photo filters (F in photo mode): none, warm print, cool, mono, 4-tone handheld", "Save screenshot PNG from photo mode (S)", "Colour-blind-safe player palette (Okabe\u2013Ito)", "Reduced-motion mode honouring prefers-reduced-motion (no shake, no hit-stop, no orbit, lighter weather)", "Screen shake toggle", "Quality presets Low / Medium / High (+ Auto picks Medium on phones): shadows, outlines, particle counts, resolution cap", "Visuals settings group in Settings (keyboard reachable selects, visible focus)", "Boost exhaust: voxel puffs behind ships moving fast", "Reacts to RULES special waves (sw): accent ripple from the bowl + debris spray + gentle shake", "Pick-up spawn sparkle (pu) and claim burst in the claimer's colour (pg)", "Trick-shot gold ripple + confetti (tr), combo sparks above the ship (cb), splitter burst (sp)", "Knockout ripple + extra shake (ko), Last Stand red ripple at the goal (ls)", "Respawn rising sparkle (rsp), King-of-the-Bowl crown shower (crown), podium on match end (mend)", "Replays include the effects of the moment (events are recorded with the frames and re-fired on playback)"]};
 // ===== Swarm Arena PLUS — UI layer (UI agent): profile, XP, achievements, stats, results, tutorial, codex, jukebox,
 // accessibility, pause menu, kill feed, combo counter, damage numbers, what's new. Reads room.ev before events() clears it.
 window.PLUS_A11Y=window.PLUS_A11Y||{text:1,hc:0,cb:0,rm:matchMedia('(prefers-reduced-motion: reduce)').matches?1:0,shake:1,toggleMag:0};
@@ -7848,9 +8158,9 @@ const n=L.cls(g.ship).name;set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><sp
 
 
 function paintField(){
- g.save();
+ if(view)return aimName(); // tethers, shots and the aim line are 3D ribbons in fx.js
  const PY=room.c.PY;
- // magnet tether: one thin dotted line from paddle to each captured ball
+ // magnet tether: one thin dotted line from paddle to each captured ball (2D fallback without WebGL)
  for(let i=0;i<room.P.length;i++){
   const p=room.P[i];if(!p.mag||!p.lives)continue;
   const sn=room.c.sn[i],cs=room.c.cs[i],x=p.u*cs-PY*sn,y=p.u*sn+PY*cs;
@@ -7884,6 +8194,11 @@ function paintField(){
  }
  g.restore()
 }
+// 3D view: only the name of the goal the aim line reaches (the line itself is drawn by fx.js)
+function aimName(){const h=room.P[0];if(FPV.was||!(h.mag&&!h.pulse||MEV.isGun(room,0))||h.lives<=0)return;
+ let [x,y]=aimOrigin(h),dx=sin(h.aim*1.48),dy=-cos(h.aim*1.48);const c=room.c;
+ for(let i=0;i<2;i++){const [u,v,ix]=Engine.rayHit(c,x,y,dx,dy);if(room.P[ix].lives>0&&Math.abs(u*c.cs[ix]+v*c.sn[ix])<c.G){const b=fieldPoint(u,v,14);ptext(names[ix],b[0],b[1]-20,W<520?1:1.5,C[ix],'center');return}
+  const nx=-c.sn[ix],ny=c.cs[ix],q=dx*nx+dy*ny;dx-=2*q*nx;dy-=2*q*ny;x=u-nx*2;y=v-ny*2}}
 function pixelRing(x,y,r,c,w){const n=Math.max(8,Math.floor(r/5));g.fillStyle=c;for(let i=0;i<n;i++){const a=i/n*tau;g.fillRect(Math.round(x+Math.cos(a)*r-w/2),Math.round(y+Math.sin(a)*r*squashFx-w/2),w,w)}}
 let squashFx=.6;
 function frame(now){

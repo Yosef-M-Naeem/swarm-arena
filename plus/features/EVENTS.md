@@ -108,3 +108,11 @@
 - `VFX.opt`: bright, light, contrast, sat, shadow, ao, refl, bloom, haze, blur, parts, partSize, world, shake, sharp, res (1 = 100 %), aa (0/1/2). Read them live, every frame. The "World detail" slider shows only when a global `WORLD` exists.
 - Scene colours are display values (light = value squared) and may be above 1. Hand-written shaders write display colour; alpha .6 = glowing lamp, 0 = ball, 1 = everything else.
 - `mesh.userData.noMir=1` keeps a mesh out of the floor mirror. Shared boxes from `GFX.rbox` are kept over rebuilds: do not dispose them.
+
+## Effects API (parts/fx.js)
+Every event above is drawn by `EVF` in fx.js (`FX.event(e)`). Other files can add their own; calls do nothing when there is no 3D view. x, y = floor place, z = height above the floor.
+- `FX.burst(kind,x,y,z,{n,col,col2,dir,spread,speed,up,size,life,alpha,glow,r,ring,h,drag,grav,vx,vy})` kinds: spark fine glow glint ember fire smoke dust shard ice snow drop leaf paper heal bubble. `dir`/`spread` in radians, `r` start radius, `ring:1` starts on the circle.
+- `FX.ring(x,y,radius,{col,life,alpha,width})` wave on the floor. `FX.shell(x,y,radius,{col,life,alpha,flat})` glass shell that opens.
+- `FX.smoke(x,y,z,{...})` soft cloud. `FX.scorch(x,y,r,life)`, `FX.frost(x,y,r,life)` floor marks.
+- Every frame: `FX.trail(key,x,y,z,{col,width,life,alpha,style:'smooth'|'plasma'|'energy'})`, `FX.dome(x,y,z,r,{kind:'shield'|'wave'|'glass',col,alpha,flat})`, `FX.decal(kind,x,y,r,{col,alpha,p})`, `FX.beam(x0,y0,z0,x1,y1,z1,{col,width,alpha,style})`.
+Amount follows VFX.opt.parts and quality (reduced motion halves it), size follows VFX.opt.partSize.

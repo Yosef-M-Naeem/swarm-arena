@@ -797,22 +797,12 @@ function rulesStatus(){
 function rulesOverlay(){
  if(!view||!view.project)return;const P=Math.max(1,typeof pixSize==='number'?pixSize:2),S=v=>Math.max(P,Math.round(v/P)*P);
  const px=(x,y,h=2)=>view.project(x,y,view.height(x,y)+h),dot=(x,y,s,col,a)=>{if(FPV.was){if(x<-99)return;s=Math.max(P,s*.7*FPV.px/scale);a*=.6}g.globalAlpha=a;g.fillStyle=col;g.fillRect(Math.round((x-s/2)/P)*P,Math.round((y-s/2)/P)*P,s,s)};
- const gt=room.gt||0,hzA=room.mode==='practice'||room.mode==='daily'&&(room.tw||[]).includes('storm')?1:Math.max(0,Math.min(1,(gt-50)/15));
+ 
  g.save();
- // hazards: dotted floor rings and textures, fade in with the hazard strength
- if(room.ph!=='lobby')for(const h of room.hz||[]){
-  const [hx,hy]=Engine.hzPos(room,h),col=HAZARDS[h.k]?.col||'#fff',a=.25+.5*hzA,s=S(scale*7);
-  if(h.k==='ip'){const [bx,by]=px(hx,hy,0),[,ty]=px(hx,hy,46),w=S((FPV.was?FPV.px:scale)*h.r*1.6);if(bx<-99)continue;g.globalAlpha=.9;g.fillStyle='#9fc4d4';g.fillRect(Math.round(bx-w/2),Math.round(ty),w,Math.round(by-ty));g.fillStyle=col;g.fillRect(Math.round(bx-w/2),Math.round(ty),Math.round(w/2),Math.round(by-ty));g.fillRect(Math.round(bx-w/2),Math.round(ty)-P,w,P*2);continue}
-  const n=Math.max(12,Math.floor(h.r/5));
-  if(h.k==='gw'){for(let ring=1;ring<=3;ring++){const rr=h.r*ring/3*(1-((gt*.5)%1)/3),m=Math.floor(n*ring/3);for(let i=0;i<m;i++){const an=i/m*tau+gt*(.6/ring),[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,s,col,a*(.35+.2*ring))}}const [cx0,cy0]=px(hx,hy);dot(cx0,cy0,s*2,'#1a1430',.9*a);continue}
-  if(h.k==='dd'){for(let i=0;i<28;i++){const f=i/28,an=f*tau*2.2+gt*5,rr=h.r*f,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr,4+f*26);dot(x,y,s,col,a*(1-f*.5))}continue}
-  for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(hx+Math.cos(an)*h.r,hy+Math.sin(an)*h.r);dot(x,y,s,col,a)}
-  for(let i=0;i<14;i++){const an=i*2.399,rr=h.r*Math.sqrt((i+.5)/14)*.9,[x,y]=px(hx+Math.cos(an)*rr,hy+Math.sin(an)*rr);dot(x,y,h.k==='ic'?s*2:s,col,a*(h.k==='ic'?.45+.3*Math.sin(gt*2+i):.6))}
- }
- // pick-ups: a small floating tile with a picture of what it does, blinking before it expires
- for(const q of room.pu||[]){const d=PICKUPS[q.k];if(!d)continue;if(q.t<3&&(clock*6|0)%2)continue;
-  const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),[sx,sy]=px(q.x,q.y,1),w=(FPV.was?FPV.px:scale)*28;if(x<-99)continue;
-  g.globalAlpha=.3;g.fillStyle='#000';g.beginPath();g.ellipse(sx,sy,w*.5,w*.26,0,0,tau);g.fill();g.globalAlpha=1;g.fillStyle='#0b0e18';rrect(x-w/2,y-w/2,w,w,w*.24);g.fill();g.strokeStyle=d.col;g.lineWidth=Math.max(1.2,w*.07);g.stroke();iconDraw(q.k,g,x,y,w*.68/8.4)}
+  // hazards and the glass balls of the pick-ups: fx.js draws them in 3D. Here: the picture of what a pick-up does, blinking before it expires
+  for(const q of room.pu||[]){if(!PICKUPS[q.k]||q.t<3&&(clock*6|0)%2)continue;
+   const [x,y]=px(q.x,q.y,14+Math.sin(clock*3+q.id)*4),w=(FPV.was?FPV.px:scale)*20;if(x<-99)continue;
+   g.globalAlpha=.62;g.fillStyle='#0b0d15';g.beginPath();g.arc(x,y,w*.72,0,tau);g.fill();g.globalAlpha=1;iconDraw(q.k,g,x,y,w/8.4)}
  // hidden ghost balls keep a faint outline so nothing is unfair
  for(const b of room.balls)if(b.t==='gh'&&!b.z&&!Engine.ghostVis(room,b)){const n=10;for(let i=0;i<n;i++){const an=i/n*tau,[x,y]=px(b.x+Math.cos(an)*11,b.y+Math.sin(an)*11,10);dot(x,y,P,'#c4cbe6',.5)}}
  // team / personality tags under each seat label
