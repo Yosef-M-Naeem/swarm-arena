@@ -678,7 +678,7 @@ function retroView(){
  const shipW=s=>{const p=room.P[s],[x,z]=toW(s,p?.u||0,PY);return [x,fl(x,z)+8,z]};
  // visual-only part (also re-fired while a replay plays back)
  function fxVis(e){
-  const [k,x,y,s]=e;fxs.event(e);lo.fx(e);if(k==='mevh')volcHit=1;
+  const [k,x,y,s]=e;fxs.event(e);lo.fx(e);wildV?.ev(e);if(k==='mevh')volcHit=1;
   const sh=k==='mevh'?.18:k==='mevx'?.14:k==='mevp'?.12:k==='mevw'?.3:k==='mevs'?.35:k==='meve'&&KIND===4&&e[4]?.6:0;if(sh)shake=Math.max(shake,sh);
   if(k==='mevt'){if(seats[s])seats[s].hit=1}
   // the short soft light that goes with it
@@ -728,6 +728,7 @@ function retroView(){
   for(const [x,rz] of [[BOWL*1.25,-.5],[-BOWL*1.25,.5]]){const b=new THREE.Mesh(new THREE.BoxGeometry(34,16,30),wd);b.position.set(x,24,0);b.rotation.z=-rz;ship.add(b)}
   const fl2=new THREE.Mesh(new THREE.BoxGeometry(18,10,2),new THREE.MeshBasicMaterial({color:PAL.a}));fl2.position.set(9,118,0);ship.add(fl2);ship.visible=false;}
  // black hole (Space): a pure black sphere, a thin photon ring, the far side of the disc bent over the top, and a spinning disc of gas
+ const wildV=KIND===0||KIND===3?WILDFX({world,fxs,std,fl,KIND,LO,RED}):null;
  let tiltW=0,tiltA=0,tiltX=0,tiltY=0,hole=null,holeK=0;
  if(KIND===1){
   const HR=MEV.HR,HN=`float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}`;
@@ -763,6 +764,7 @@ function retroView(){
     hole.u.uT.value=T;hole.u.uK.value=holeK;hole.halo.quaternion.copy(camera.quaternion);}else hole.init=false}
   if(spider){const ws=on?m.webs:[];for(let i=0;i<ws.length;i++){const w=ws[i];if(w.off>0)continue;fxs.web(w.x,w.y,w.r,i*3.7+1,w.n>=3?1:w.n*.12,.95,WEBC)}
    const S=m.spd;spider.visible=!!(on&&S);if(spider.visible){spider.position.set(S.x,1+(S.st>0?-4:0),S.y);spider.rotation.y=-(S.a||0);spider.legs.forEach((l,j)=>{const q=T*11+(j%2+(j>>2))*Math.PI+(j%4)*.5;l.position.y=16+(S.st>0?0:Math.max(0,Math.sin(q))*2.5);l.rotation.y=(j<4?1:-1)*((j%4)-1.5)*-.42+(S.st>0?0:Math.cos(q)*.16)})}}
+  wildV?.frame(dt,on?m.wild:null,T);
   if(fxs.storm){stormK=ease(stormK,on?1:0,1.5);if(stormK<.003)stormK=0;fxs.storm.step(stormK,m.ang||0,m.dir||1,dt)}
   stv?.step(dt,T);
   if(ship){const K=on&&stv.lean,q=on?9:2;tiltX=ease(tiltX,K?K.x:0,q);tiltY=ease(tiltY,K?K.y:0,q);tiltW=Math.hypot(tiltX,tiltY);tiltA=Math.atan2(tiltY,tiltX);const fpT=playing&&FPV.on(),ta=tiltW*(RED?.03:fpT?(FPV.chase?.12:.09):.15);world.quaternion.setFromAxisAngle(axis.set(Math.sin(tiltA),0,-Math.cos(tiltA)),ta);world.position.y=on||Math.abs(tiltW)>.01?Math.sin(T*1.5)*(RED?2:fpT?3:9)*Math.min(1,Math.abs(tiltW)*3+.2):0;
