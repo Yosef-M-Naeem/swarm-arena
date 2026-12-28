@@ -46,7 +46,12 @@ const WORLD=(()=>{
  const N3D=`float h31(vec3 p){p=fract(p*vec3(.1031,.1127,.0973));p+=dot(p,p.yzx+33.3);return fract((p.x+p.y)*p.z);}
   float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 o=vec2(0.,1.);return mix(mix(mix(h31(i),h31(i+o.yxx),f.x),mix(h31(i+o.xyx),h31(i+o.yyx),f.x),f.y),mix(mix(h31(i+o.xxy),h31(i+o.yxy),f.x),mix(h31(i+o.xyy),h31(i+o.yyy),f.x),f.y),f.z);}
   float f3(vec3 p){return .55*n3(p)+.28*n3(p*2.1+3.7)+.17*n3(p*4.3+9.1);}`;
- const COMMON=noise=>`uniform float uT,uDay,uDanger,uFP,uGy,uHazeK;uniform vec3 uSunW,uSunD2,uSunC,uAmbS,uAmbG,uHor,uTop,uVeil;uniform vec4 uAir;uniform vec3 uCamF,uHaze;${noise}${N3D}
+ // The same noise read from a small picture. Windows unrolls every call of the sum above: with it one material took 4 s to build, and the page stood still.
+ const N3T=N3D.replace(/float n3\(vec3 p\)\{.*\}\n/,'uniform highp sampler2D uN3;float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 r=textureLod(uN3,(mod(i.xy+vec2(37.,17.)*i.z,256.)+f.xy+.5)/256.,0.).rg;return mix(r.x,r.y,f.z);}\n');
+ let n3Tex=null;const n3Pic=()=>{if(n3Tex)return n3Tex;const n=256,a=new Uint8Array(n*n),d=new Uint8Array(n*n*4);let q=20011;for(let i=0;i<n*n;i++){q=Math.imul(q^q>>>15,2246822519)+i|0;q^=q>>>13;a[i]=q>>>8&255}
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4;d[i]=a[y*n+x];d[i+1]=a[(y+17)%n*n+(x+37)%n];d[i+3]=255}
+  n3Tex=new THREE.DataTexture(d,n,n,THREE.RGBAFormat);n3Tex.wrapS=n3Tex.wrapT=THREE.RepeatWrapping;n3Tex.magFilter=n3Tex.minFilter=THREE.LinearFilter;n3Tex.needsUpdate=true;return n3Tex};
+ const COMMON=(noise,n3)=>`uniform float uT,uDay,uDanger,uFP,uGy,uHazeK;uniform vec3 uSunW,uSunD2,uSunC,uAmbS,uAmbG,uHor,uTop,uVeil;uniform vec4 uAir;uniform vec3 uCamF,uHaze;${noise}${n3}
   vec3 skyAt(vec3 r){return mix(uHor,uTop,pow(clamp(r.y,0.,1.),.5));}
   // air between you and the landscape: thicker far away and low down, warm towards the sun
   vec3 air(vec3 c,vec3 w){vec3 v=w-cameraPosition;float d=length(v),f=1.-exp(-pow(d*uAir.x,1.35));f=max(f,(1.-exp(-d*uAir.y))*smoothstep(uGy+uAir.z,uGy,w.y));float s=pow(max(dot(v/d,uSunD2),0.),5.);
@@ -94,10 +99,10 @@ const WORLD=(()=>{
  function make(X){
   const {scene,room,PAL,LK,KIND,N,A,QL,LO,RED,LAMP,NOISE,SUNP,SUND,SH,sun,hemi,camera,col,renderer}=X;sd=77+KIND*991;
   const HI=QL==='high',DT=LO?.45:HI?1:.72,GY=[-640,-1500,-430,-250,-440,-92,-1500,-330][KIND];
-  const U={uT:{value:0},uDay:{value:1},uDanger:{value:0},uFP:{value:0},uGy:{value:GY},uHazeK:{value:1},uSunW:{value:new THREE.Vector3(0,1,0)},uSunD2:{value:new THREE.Vector3(0,1,0)},uSunC:{value:col(PAL.sun)},uAmbS:{value:col(PAL.hemiS)},uAmbG:{value:col(PAL.hemiG)},
+  const N3G=renderer.capabilities.isWebGL2?N3T:N3D,U={uN3:{value:n3Pic()},uT:{value:0},uDay:{value:1},uDanger:{value:0},uFP:{value:0},uGy:{value:GY},uHazeK:{value:1},uSunW:{value:new THREE.Vector3(0,1,0)},uSunD2:{value:new THREE.Vector3(0,1,0)},uSunC:{value:col(PAL.sun)},uAmbS:{value:col(PAL.hemiS)},uAmbG:{value:col(PAL.hemiG)},
    uHor:{value:col(PAL.hor)},uTop:{value:col(PAL.top)},uHaze:{value:col(PAL.haze??PAL.bg)},uVeil:{value:new THREE.Vector3(1500,GY+260,0)},uCamF:{value:new THREE.Vector3(0,0,-1)},uSh:{value:SH},uA:{value:A},uPx:{value:700},
    uAir:{value:new THREE.Vector4(...[[1/9500,1/5200,420,1],[1/9e6,1e-7,1,1],[1/12500,1/9000,300,1],[1/15000,1/9000,200,1],[1/9000,1/5200,420,.9],[1/15000,1/14000,90,1],[1/11500,1/5200,1050,.9],[1/9e6,1e-7,1,1]][KIND])}};
-  const GL=COMMON(NOISE),life=[],TW=RED?.4:1; // reduced motion: the world moves slowly
+  const GL=COMMON(NOISE,N3G),life=[],TW=RED?.4:1; // reduced motion: the world moves slowly
   const attrs='attribute vec3 color;attribute float aK;varying vec3 vW,vN,vC,vO;varying float vK;uniform float uT;';
   const smat=(place='still',o={})=>new THREE.ShaderMaterial({uniforms:U,side:o.two?THREE.DoubleSide:THREE.FrontSide,extensions:{derivatives:true},
    vertexShader:`${attrs}\n#define SWAY ${(o.sway||0).toFixed(2)}\n#define FLAP ${(o.flap||7).toFixed(2)}\n#define BOBR ${(o.bobr||0).toFixed(3)}\n${PLACE[place]}\nvoid main(){vec3 w=place(position);vW=w;vN=turn(normal);vC=color${o.tint?'*iC':''};vK=aK;vO=${place==='still'?'w':place==='scatter'?'position*iP.w+iP.xyz*.37':'position*'+(o.tex||40).toFixed(1)};gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`.replace('uniform float uT;',o.tint?'uniform float uT;attribute vec3 iC;':'uniform float uT;'),fragmentShader:GL+SOLID(LAMP)});
@@ -176,8 +181,8 @@ const WORLD=(()=>{
   let neb=null;
   if(KIND===1&&!LO){ // the nebula is painted once into a cube map; afterwards it costs one read
    neb=new THREE.WebGLCubeRenderTarget(HI?1024:512,{magFilter:THREE.LinearFilter,minFilter:THREE.LinearFilter,generateMipmaps:false});
-   const s2=new THREE.Scene(),m=new THREE.Mesh(new THREE.BoxGeometry(10,10,10),new THREE.ShaderMaterial({side:THREE.BackSide,depthTest:false,vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 vD;${N3D}float f6(vec3 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+   const s2=new THREE.Scene(),m=new THREE.Mesh(new THREE.BoxGeometry(10,10,10),new THREE.ShaderMaterial({uniforms:{uN3:U.uN3},side:THREE.BackSide,depthTest:false,vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 vD;${N3G}float f6(vec3 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
      void main(){vec3 d=normalize(vD),w=vec3(f6(d*2.+3.),f6(d*2.+17.),f6(d*2.+31.))-.5;vec3 ax=normalize(vec3(-.28,.86,.42));float b=dot(d,ax)+.12;float band=exp(-b*b*7.);float n=f6(d*2.6+w*1.9),dk=f6(d*4.2+w*2.6+9.),m=f6(d*1.3+5.);
       vec3 c=mix(vec3(.10,.13,.42),vec3(.46,.17,.38),smoothstep(.36,.62,m));c=mix(c,vec3(.12,.42,.5),smoothstep(.5,.72,f6(d*1.8+40.))*.6);
       float e=smoothstep(.34,.86,n)*(.25+band*1.15);c*=e*1.35;c+=vec3(.95,.72,.52)*pow(max(0.,n-.38),2.)*band*2.2;c*=1.-.82*smoothstep(.44,.62,dk)*band;
@@ -186,7 +191,7 @@ const WORLD=(()=>{
 
   // ---------- planets: lit by the sun of the sky, with air around the edge ----------
   function planet(body,r,x,y,z,o={}){const u=Object.assign({uTilt:{value:o.tilt||0}},U),vs=`uniform float uTilt;varying vec3 vO,vN,vW;void main(){float c=cos(uTilt),s=sin(uTilt);vO=normalize(position);mat3 m=mat3(c,s,0.,-s,c,0.,0.,0.,1.);vN=m*vO;vec4 w=modelMatrix*vec4(m*position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-   const m=add(new THREE.SphereGeometry(r,LO?32:72,LO?20:44),new THREE.ShaderMaterial({uniforms:u,vertexShader:vs,fragmentShader:`uniform vec3 uSunD2;uniform float uT,uTilt;varying vec3 vO,vN,vW;${NOISE}${N3D}
+   const m=add(new THREE.SphereGeometry(r,LO?32:72,LO?20:44),new THREE.ShaderMaterial({uniforms:u,vertexShader:vs,fragmentShader:`uniform vec3 uSunD2;uniform float uT,uTilt;varying vec3 vO,vN,vW;${NOISE}${N3G}
     vec3 spin(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}
     void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vW),c,at_=vec3(.3),nightc=vec3(0.),uL=normalize(uSunD2+v*${KIND===7?'.95':'.2'});float k=dot(n,uL),spec=0.,sh=1.;${body}
      float day=smoothstep(-.16,.55,k),rim=pow(1.-max(dot(n,v),0.),2.6);c=c*(.035+1.05*day*sh)+nightc*(1.-smoothstep(-.2,.12,k));c+=vec3(1.,.9,.75)*spec*pow(max(dot(n,normalize(v+uSunD2)),0.),50.)*.5;c=mix(c,at_*(.1+1.1*smoothstep(-.35,.6,k)),rim*${(o.air??.7).toFixed(2)});gl_FragColor=vec4(c,1.);}`}),5);

@@ -7,3 +7,5 @@
 7. DONE Damage numbers have the colour of the player who dealt the damage
 8. DONE Phoenix works: you come back with 2 lives and 3 seconds of shield, so the next ball cannot knock you out again
 9. DONE Online guests see the right name when somebody is knocked out
+10. DONE Windows: the game no longer stands still for half a minute at the first start; it shows "Building the world" for a moment
+11. DONE Slow computers: graphics now step down by themselves, also when the picture is very slow

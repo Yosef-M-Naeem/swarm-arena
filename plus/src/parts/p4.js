@@ -56,9 +56,9 @@ const VFX=(()=>{
  const chip=gl=>{const g=GFX.guess(gl,phone());if(!au.q||au.n!==g.n){au={q:g.q,n:g.n,at:0,ok:0};saveAu();if(opt.quality==='auto')GFX.apply(opt,au.q)}};
  const down=()=>{const q=au.q==='high'?'med':'low';if(au.q==='low')return false;au.q=q;au.ok=1;dyn=1;saveAu();GFX.apply(opt,q);GFX.sync(opt);fresh();return true};
  // the measurement: a few whole frames, waited for; only once per computer, in the menu
- const bench=()=>{if(opt.quality!=='auto'||au.ok||playing||document.hidden||!view?.bench||benchN>3)return;benchN++;const ms=view.bench();if(ms>14.5&&au.q!=='low'){down();au.ok=0;setTimeout(bench,1200)}else{au.ok=1;saveAu()}};setTimeout(bench,2500);
- const pace=(dt,safe)=>{if(opt.quality!=='auto'||stuck||dt<=0||dt>.09||document.hidden)return;slowN++;slowT+=dt;if(slowT<4)return;const ms=slowT/slowN*1000,want=Math.max(16.7,1000/(+opt.fps||999));slowN=slowT=0;
-  if(before&&ms>before*.95){dyn=1;stuck=true;return} // a smaller picture did not help (the screen or the battery saver sets the pace): keep the good one
+ const bench=()=>{if(opt.quality!=='auto'||au.ok||playing||document.hidden||!view?.bench||benchN>3)return;if(!view.ready()){setTimeout(bench,600);return}benchN++;const ms=view.bench();if(ms>14.5&&au.q!=='low'){down();au.ok=0;setTimeout(bench,1200)}else{au.ok=1;saveAu()}};setTimeout(bench,2500);
+ const pace=(dt,safe)=>{if(opt.quality!=='auto'||stuck||dt<=0||document.hidden)return;if(dt>.09)safe=true;slowN++;slowT+=dt;if(slowT<(slowT/slowN>.06?1.5:4))return;const ms=slowT/slowN*1000,want=Math.max(16.7,1000/(+opt.fps||999));slowN=slowT=0;
+  if(before&&ms>before*.95){dyn=1;before=null;if(ms<45||!down())stuck=true;return} // a smaller picture did not help (the screen or the battery saver sets the pace): keep the good one
   before=null;if(ms<want*1.22)return;if(dyn>.75){before=ms;dyn=dyn>.9?.85:.7}else if(safe&&!down())stuck=true};
  const C0=C.slice(),CB=['#f0e442','#56b4e9','#009e73','#cc79a7','#e69f00','#d55e00','#0072b2','#dddddd'];
  const applyPal=()=>{const s=opt.palette==='cb'?CB:C0;for(let i=0;i<C.length;i++)C[i]=s[i%s.length]};applyPal();
@@ -129,6 +129,7 @@ function retroView(){
  const PC=C.map(h=>{const k=col(h),o={};k.getHSL(o);return k.setHSL(o.h,Math.min(o.s,.78),clamp(o.l,.52,.62))});
  const PCs=PC.map(k=>'#'+k.getHexString());
  const renderer=RENDERER??=new THREE.WebGLRenderer({canvas:stage,antialias:false,powerPreference:'high-performance'});VFX.chip(renderer.getContext());
+ renderer.debug.checkShaderErrors=!!window.GLCHK; // asking for errors would wait for every single shader
  const QT=VFX.tier(),QL=VFX.quality(),QK=QL==='low'?.35:QL==='med'?.65:1,RED=VFX.reduced(),LO=QL==='low',HI=QL==='high',RETRO=QT==='retro',WG2=renderer.capabilities.isWebGL2,LAMP=.6,SHD=!LO&&VFX.opt.shadow>0,CUBE=WG2&&!LO&&VFX.opt.refl>0,MIRR=CUBE&&HI;
  renderer.shadowMap.enabled=SHD;renderer.shadowMap.type=HI?THREE.PCFShadowMap:THREE.BasicShadowMap;renderer.autoClear=true;renderer.setClearColor(PAL.bg,1);
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,10,40000);
@@ -766,7 +767,7 @@ function retroView(){
  }
  const fxF={cam:camera,hemi,eyeL},WEBC=col(0xeef2e2),LIVES0=room.c.LIVES||6;let ultWas=false;
  function draw(dtv,red){
-  const nowS=performance.now()/1000,rdt=Math.min(.1,lastNow?nowS-lastNow:0);lastNow=nowS;
+  const nowS=performance.now()/1000,rdt=Math.min(.5,lastNow?nowS-lastNow:0);lastNow=nowS;
   const photo=VFX.photoOn,redM=VFX.reduced();
   dtv=photo?0:Math.max(0,dtv); // the first frame of a match can come with a clock that runs backwards
   T+=dtv;
@@ -933,7 +934,10 @@ function retroView(){
  function warm(){const vis=[];scene.traverse(o=>{if(!o.visible){vis.push(o);o.visible=true}});if(!size){fit();size='-'}renderer.setRenderTarget(PIC.rt);renderer.compile(scene,camera);for(const o of vis)o.visible=false;PIC.warm(RETRO);renderer.setRenderTarget(null)}
  const onePx=new Uint8Array(4),bench=()=>{const gl=renderer.getContext(),T=[];for(let i=0;i<6;i++){const t=performance.now();draw(.016,0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,onePx);T.push(performance.now()-t)}return T.sort((a,b)=>a-b)[2]};
  warm();
- return {bench,dbg:{PIC,renderer,scene,world,camera,mirR,envM,weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
+ // false while the graphics driver is still building shaders (the first start of a map on Windows takes seconds)
+ const psc=renderer.getContext().getExtension('KHR_parallel_shader_compile'),born=performance.now();let set=!psc;
+ const ready=()=>{if(set)return true;const gl=renderer.getContext();if(performance.now()-born<25e3)for(const p of renderer.info.programs)if(!p.built){if(gl.getProgramParameter(p.program,psc.COMPLETION_STATUS_KHR)===false)return false;p.built=1}return set=true};
+ return {bench,ready,dbg:{PIC,renderer,scene,world,camera,mirR,envM,weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
   ship:s=>{if(FPV.in&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseX:u=>project(0,PY,10)[0]+u*span(),
   mouseU:x=>(x-project(0,PY,10)[0])/span(),

@@ -106,7 +106,7 @@ const GFX=(()=>{
   const F=THREE.LinearFilter,TY=hdr?THREE.HalfFloatType:THREE.UnsignedByteType,mk=(t=THREE.UnsignedByteType)=>new THREE.WebGLRenderTarget(4,4,{minFilter:F,magFilter:F,depthBuffer:false,type:t});
   const cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),sc=new THREE.Scene(),quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));quad.frustumCulled=false;sc.add(quad);
   let S=null,ms=-1,w=4,h=4,ao=null,bl=null;const mats=[],O=()=>VFX.opt;
-  const mat=(f,u,x)=>{const m=new THREE.ShaderMaterial(Object.assign({uniforms:u,vertexShader:QV,fragmentShader:f,depthTest:false,depthWrite:false},x));mats.push(m);return m};
+  const mat=(f,u,x)=>{const m=new THREE.ShaderMaterial(Object.assign({uniforms:u,vertexShader:QV,fragmentShader:(renderer.capabilities.isWebGL2?'#undef texture2D\n#define texture2D(s,u) textureLod(s,u,0.)\n':'')+f,depthTest:false,depthWrite:false},x));mats.push(m);return m};
   const v2=(x=1,y=1)=>({value:new THREE.Vector2(x,y)}),U={tS:{value:null},tD:{value:null},tB:{value:null},tA:{value:null},uLow:v2(),uNF:v2(10,40000),uGr:v2(grade[0],grade[1]),uLift:{value:new THREE.Color(grade[2])},uGain:{value:new THREE.Color(grade[3])},uAir:{value:uAir},uInk:{value:ink},
    uHz:{value:0},uTime:{value:0},uFlash:{value:0},uFilter:{value:0},uBars:{value:0},uShim:{value:shim?1:0},uExp:{value:1},uBl:{value:0},uAo:{value:0},uSharp:{value:0},uAA:{value:0},uCon:{value:1},uLev:{value:30},
    uMB:{value:0},uIVP:{value:new THREE.Matrix4()},uPVP:{value:new THREE.Matrix4()},uMv:{value:Array.from({length:6},()=>new THREE.Vector4())},uMr:{value:new Float32Array(6)},uAsp:{value:1}};
