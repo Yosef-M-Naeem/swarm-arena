@@ -292,8 +292,20 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
   return DefWindowProcW(h, m, w, l);
 }
 
+// ---------- never fail in silence: say what happened and keep it in %LOCALAPPDATA%\\SwarmArena\\crash.txt ----------
+extern "C" ULONG _tls_index;
+static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
+  static LONG once; if (InterlockedExchange(&once, 1)) return EXCEPTION_EXECUTE_HANDLER;
+  auto *x = e->ExceptionRecord; auto *c = e->ContextRecord; auto **tls = (void **)__readgsqword(0x58);
+  wchar_t b[700], f[MAX_PATH]; swprintf(b, 700, L"Swarm Arena stopped. Please send a picture of this message.\n\ncode %08lX at %llX, address %llX\ntls %lu %p %p  rdx %llX rax %llX", x->ExceptionCode, (unsigned long long)((BYTE *)x->ExceptionAddress - (BYTE *)inst),
+    (unsigned long long)(x->NumberParameters > 1 ? x->ExceptionInformation[1] : 0), _tls_index, (void *)tls, tls ? tls[_tls_index & 1023] : nullptr, (unsigned long long)c->Rdx, (unsigned long long)c->Rax);
+  if (ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\SwarmArena\\crash.txt", f, MAX_PATH)) { HANDLE h = CreateFileW(f, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); if (h != INVALID_HANDLE_VALUE) { DWORD n; WriteFile(h, b, (DWORD)(wcslen(b) * 2), &n, nullptr); CloseHandle(h); } }
+  if (!GetEnvironmentVariableW(L"SWARM_TEST", nullptr, 0)) MessageBoxW(nullptr, b, TITLE, MB_OK | MB_ICONERROR);
+  return EXCEPTION_EXECUTE_HANDLER;
+}
+
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
-  inst = hi;
+  inst = hi; SetUnhandledExceptionFilter(crashed);
   HANDLE mx = CreateMutexW(nullptr, FALSE, L"Local\\SwarmArenaGame");
   if (mx && GetLastError() == ERROR_ALREADY_EXISTS) { // already open: bring that window to the front
     if (HWND o = FindWindowW(CLS, nullptr)) { if (IsIconic(o)) ShowWindow(o, SW_RESTORE); SetForegroundWindow(o); return 0; }

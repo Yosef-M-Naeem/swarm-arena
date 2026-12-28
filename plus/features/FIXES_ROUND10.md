@@ -9,3 +9,4 @@
 9. DONE Online guests see the right name when somebody is knocked out
 10. DONE Windows: the game no longer stands still for half a minute at the first start; it shows "Building the world" for a moment
 11. DONE Slow computers: graphics now step down by themselves, also when the picture is very slow
+12. DONE Windows app: it starts again (it crashed at once on real Windows), and it tells you when something goes wrong
