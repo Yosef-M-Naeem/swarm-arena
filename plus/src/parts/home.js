@@ -6,7 +6,7 @@ const HOME=(()=>{
   const base=hp?Math.min(1.5,Math.max(.9,w/400)):Math.min(1.75,Math.max(1,Math.min(w/1440,h/800)));
   let z=base*A.text;z=hp?Math.min(z,w/345):Math.min(z,Math.max(.88,h/425),Math.max(.88,w/840)); // never so big that the page would have to scroll
   document.documentElement.style.setProperty('--hz',z.toFixed(3));const H=h/z,W=w/z;
-  for(const [k,on] of Object.entries({hp,hs:!hp&&H<740,hxs:!hp&&H<560,hn:!hp&&W<1130}))for(const e of [main,$('fade')])e.classList.toggle(k,on)}
+  for(const [k,on] of Object.entries({hp,hs:!hp&&H<790,hxs:!hp&&H<560,hn:!hp&&W<1130}))for(const e of [main,$('fade')])e.classList.toggle(k,on)}
  addEventListener('resize',fit);addEventListener('plus-a11y',fit);
  // ---------- arena pictures: 64 x 36 pixels each, painted from the palette of the arena ----------
  const hex=n=>'#'+n.toString(16).padStart(6,'0');
@@ -42,6 +42,10 @@ const HOME=(()=>{
 const n=L.cls(g.ship).name;set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><span class="ldi">'+icon(t?.icon)+'</span><span class="shT"><small>Class</small><b>'+n+'</b></span>');lb.setAttribute('aria-label','Ship class: '+n+', '+(u?.name||'ultimate')+' and '+(t?.name||'tactical')+'. Change');lb.title=n+': '+(u?.name||'')+' + '+(t?.name||'')}
   if(T){const S=UIP.profile.S,fresh=!S.tut&&!S.matches;set(tb,pix('question')+'<span>TUTORIAL</span>');tb.classList.toggle('new',fresh);tb.title=fresh?'New here? Start with this':'Learn how to play'}}
  $('loadBtn').onclick=()=>LOADOUT.openPicker();$('tutBtn').onclick=()=>{ac??=new AudioContext();ac.resume();TUTOR.open()};
+ // ---------- the Windows app, for people who play in a browser on a computer (not inside the app itself, not on phones) ----------
+ {const x=$('getExe');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Download for Windows</span><small>.exe · 2 MB</small>';
+  x.hidden=!!window.chrome?.webview||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  x.onclick=()=>UIP.toast('star','DOWNLOADING','Open SwarmArena.exe. If Windows asks: More info, then Run anyway')}
  // ---------- value cards + match options dialog ----------
  const dlg=$('optDlg'),box=dlg.querySelector('.moBody');
  // rows that other parts add next to the players row belong in the dialog
