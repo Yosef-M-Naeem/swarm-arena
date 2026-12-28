@@ -9,7 +9,8 @@ html=$(realpath "${1:-$here/../index.html}")
 VERSION=${VERSION:-1.0.0.0}
 SDK=1.0.4443.33 SDK_SHA=a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b
 T=x86_64-w64-mingw32
-command -v $T-g++ >/dev/null || { echo "mingw-w64 is missing: apt-get install g++-mingw-w64-x86-64" >&2; exit 1; }
+CC=$T-gcc CXX=$T-g++; command -v $CXX-posix >/dev/null && CC=$CC-posix CXX=$CXX-posix # Ubuntu has two flavours; always the same one
+command -v $CXX >/dev/null || { echo "mingw-w64 is missing: apt-get install g++-mingw-w64-x86-64" >&2; exit 1; }
 [[ $VERSION =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "VERSION must look like 1.0.0.0" >&2; exit 1; }
 grep -q '</html>' "$html" || { echo "$html does not look like the finished game page" >&2; exit 1; }
 
@@ -28,11 +29,11 @@ cp "$here/icon.ico" "$tmp/" # made once with icon.py: other zlib versions pack i
 (cd "$tmp" && $T-windres -DVER_NUM="${VERSION//./,}" -DVER_STR="\\\"$VERSION\\\"" app.rc app.res.o)
 [ -f "$sdk/EventToken.h" ] || echo '#pragma once
 struct EventRegistrationToken { __int64 value; };' > "$sdk/EventToken.h" # the one Windows SDK header mingw lacks
-$T-gcc -c "$here/msvc_shim.S" -o "$tmp/shim.o"
-$T-g++ -std=c++17 -Os -Wall -Wextra -Wno-unknown-pragmas -Wno-cast-function-type -Wno-missing-field-initializers -Wno-array-bounds -fno-exceptions -fno-rtti -ffunction-sections -isystem "$sdk" -c "$here/main.cpp" -o "$tmp/main.o"
+$CC -c "$here/msvc_shim.S" -o "$tmp/shim.o"
+$CXX -std=c++17 -Os -Wall -Wextra -Wno-unknown-pragmas -Wno-cast-function-type -Wno-missing-field-initializers -Wno-array-bounds -fno-exceptions -fno-rtti -ffunction-sections -isystem "$sdk" -c "$here/main.cpp" -o "$tmp/main.o"
 $T-objcopy --wildcard --localize-symbol='IID_ICoreWebView2*' "$tmp/main.o" # the loader has its own copy of these constants
 mkdir -p "$here/dist"
-$T-g++ -municode -mwindows -static -s -Wl,--gc-sections,--no-insert-timestamp,--dynamicbase,--nxcompat,--high-entropy-va \
+$CXX -municode -mwindows -static -s -Wl,--gc-sections,--no-insert-timestamp,--dynamicbase,--nxcompat,--high-entropy-va \
   "$tmp/main.o" "$tmp/shim.o" "$tmp/app.res.o" "$sdk/WebView2LoaderStatic.lib" -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -ladvapi32 -lversion -luuid \
   -o "$tmp/SwarmArena.exe" 2> >(grep -v 'corrupt .drectve' >&2) # harmless note about linker options meant for Microsoft's linker
 
