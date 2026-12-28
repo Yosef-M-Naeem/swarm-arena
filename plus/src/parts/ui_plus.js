@@ -71,11 +71,12 @@ const UIP=(()=>{
   if(!playing||!M)return;let ch=false;
   for(const e of room.ev){const [k,x,y,s]=e;
    if(k==='h'){M.saves[s]=(M.saves[s]||0)+1;if(s===0){S.saves++;bump(1);ch=true;M.nums.push({x,y,t:clock,txt:'SAVE',col:UI.ink,small:1});}}
-   else if(k==='g'){const dmg=e[4]||0,part=+e[6]||0,last=e[5],shown=dmg+(part>.4?.5:0)||(part?'1/3':1);M.taken[s]+=dmg;if(last>=0&&last!==s){M.dealt[last]+=dmg;M.lastHit[s]=last}
-    M.nums.push({x,y,t:clock,txt:'-'+shown,col:last===0&&s!==0?UI.acc:C[s]||UI.ink});
+   else if(k==='g'){const dmg=e[4]||0,part=+e[6]||0,last=e[5],raw=e[7]??dmg+part,by=last>=0&&last!==s,shown=raw%1>.25&&raw%1<.4?(raw>1?Math.floor(raw)+' ':'')+'1/3':Math.round(raw*10)/10;M.taken[s]+=dmg;if(last>=0&&last!==s){M.dealt[last]+=dmg;M.lastHit[s]=last}
+    if(!(raw>.05)){continue} // blocked, or a ball that does no harm
+    M.nums.push({x,y,t:clock,txt:'-'+shown,col:by?C[last]:UI.ink}); // in the colour of whoever dealt it
     if(s===0){S.taken+=dmg;M.combo=0}else if(last===0){S.dealt+=dmg;bump(2);ch=true}
     feed(last>=0&&last!==s?who(last)+' <i>hits</i> '+who(s)+' −'+shown:who(s)+' <i>takes</i> −'+shown)}
-   else if(k==='boom'&&e[4]>0&&s>=0){const n=e[4];M.taken[s]+=n;M.nums.push({x,y,t:clock,txt:'-'+n,col:C[s]||UI.ink});if(s===0){S.taken+=n;M.combo=0}feed('<b>BOMB</b> <i>hits</i> '+who(s)+' −'+n)}
+   else if(k==='boom'&&e[4]>0&&s>=0){const n=e[4];M.taken[s]+=n;M.nums.push({x,y,t:clock,txt:'-'+n,col:e[5]>=0&&e[5]!==s?C[e[5]]:UI.ink});if(s===0){S.taken+=n;M.combo=0}feed('<b>BOMB</b> <i>hits</i> '+who(s)+' −'+n)}
    else if(k==='out'){M.outs.push(x);const by=M.lastHit[x];if(by>=0&&by!==x){M.kos[by]++;if(by===0){S.kos++;ch=true}}feed(who(x)+' <i>'+(x?'is':'are')+' out</i>'+(by>=0&&by!==x?' · '+who(by):''))}
    else if(k==='phoenix'){feed(who(s)+' <i>rises again</i>');if(s===0){S.phoenix++;ch=true}}
    else if(k==='bl'&&s===0){M.shots++;S.shots++;ch=true;}
@@ -241,8 +242,8 @@ const UIP=(()=>{
   '<li>'+pix('clock')+'<div><b>Sudden death</b><span>When one ball is left a fuse starts. Whoever touched it last when it blows loses a life.</span></div></li>'+
   '<li>'+pix('star')+'<div><b>Combos</b><span>Chain returns and hits without being scored on to build your combo. A goal against you resets it.</span></div></li>'+'<li>'+pix('star')+'<div><b>Map events</b><span>Every hit, save and goal by anyone fills the shared event bar. When it is full the map strikes back: volcano, black hole, sandstorm, deep freeze, hurricane, spider nest, meteor shower or the mafia roulette.</span></div></li><li>'+pix('bolt')+'<div><b>Ultimate</b><span>Hits, saves and goals fill the bar over your meter. When it is full press '+k('ult')+'. The charge is kept between rounds.</span></div></li>'+'<li>'+pix('target')+'<div><b>Tactical</b><span>Press '+k('tac')+'. It recharges by itself. Throws fly where you aim; without aiming they go to the rival ahead of you. Choose both under Ship or before a match.</span></div></li>'+'<li>'+pix('fire')+'<div><b>Items</b><span>Bomb, Freeze and Wide are kept until you use them (3 at most). Launch a bomb with '+k('bomb')+', use the others with '+k('item')+', or click the item buttons next to your meter. A bomb explodes after 5 seconds, or when it goes into a goal: the last rival who touched it loses 3 lives. If nobody touched it, you lose 1.</span></div></li></ol>'+LOADOUT.help()+ballLegend()+puLegend()}
  // balls: the ring colour tells the type, the ball itself has the colour of its last player
- const BALL_TXT={hot:'From a fully charged shot. One extra life of damage for 3 seconds',bomb:'Blinks red and white. Costs the last rival who touched it 3 lives',au:'Does no damage. Score with it and you steal 1 coin from that player, plus 200 points. Return it with your paddle for 100 points',hv:'Bigger and slower, hard to hold with the magnet',gi:'The boss ball. Takes almost all your lives in one hit',mi:'Small and fast. Three of them cost one life',sp:'Splits into three when a paddle returns it',gh:'Disappears for a moment, again and again',sl:'The magnet does not work on it',zz:'Changes direction by itself',md:'Return it with your paddle to get 1 life back',fb:'From the volcano',fr:'Freezes your paddle for 2 seconds if it scores',co:'Very fast',bu:'From the mafia',mr:'Big rock that bounces in low gravity'};
- function ballLegend(){const T=[['au'],['hot',{name:'Hot ball',col:0xf2622c,dmg:2}],['bomb',{name:'Bomb',col:0xd83a3a,dmg:3}],['gi'],['hv'],['mr'],['mi'],['md'],['sp'],['gh'],['sl'],['zz'],['fb'],['fr'],['co'],['bu']];
+ const BALL_TXT={hot:'From a fully charged shot. One extra life of damage for 3 seconds',bomb:'Blinks red and white. Costs the last rival who touched it 3 lives',au:'Does no damage. Score with it and you steal 1 coin from that player, plus 200 points. Return it with your paddle for 100 points',hv:'Bigger and slower, hard to hold with the magnet',gi:'Takes almost all your lives in one hit',mi:'Small and fast. Three of them cost one life',sp:'Splits into three when a paddle returns it',gh:'Disappears for a moment, again and again',sl:'The magnet does not work on it',zz:'Changes direction by itself',md:'Return it with your paddle to get 1 life back',fb:'Burns: takes 2 lives (1 from the volcano)',fr:'Freezes your ship for 2 seconds if it goes in',pt:'It ticks. Whoever touched it last when it blows loses 1 life',su:'Magnet a ball and shoot it at the same rival 3 times: the third shot becomes a super ball. Twice as big, twice the damage',co:'Very fast',bu:'From the mafia. Three of them cost one life. Knock them back into the mafia goal',mr:'Big rock that bounces in low gravity'};
+ function ballLegend(){const T=[['au'],['md'],['fr'],['pt'],['fb'],['co'],['gi',{...BALL_TYPES.gi,r:18}],['su',{...BALL_TYPES.su,r:18}],['hot',{name:'Hot ball',col:0xf2622c,dmg:2}],['bomb',{name:'Bomb',col:0xd83a3a,dmg:3}],['hv'],['mi'],['sp'],['gh'],['sl'],['zz'],['mr'],['bu']];
   const dm=d=>d===0?'no damage':d<1?'⅓ life':d===1?'1 life':d+' lives';
   return '<h3>What the ring around a ball means</h3><p class="hint">Balls with no ring are normal: 1 life. The ball itself has the colour of the player who touched it last.</p><ul class="puLeg balls">'+T.map(([k,x])=>{const d=x||BALL_TYPES[k],r=Math.max(6,Math.min(15,(d.r||10)*.8));return '<li><i class="bRing"><i style="width:'+2*r+'px;height:'+2*r+'px;border-color:#'+d.col.toString(16).padStart(6,'0')+'"></i></i><div><b>'+ue(d.name)+' <small>'+dm(d.dmg??1)+'</small></b><span>'+BALL_TXT[k]+'</span></div></li>'}).join('')+'</ul>'}
  // ---------- what's new (built from plus/features/*.md at build time) ----------
@@ -285,10 +286,10 @@ const UIP=(()=>{
  $('tabA11y').addEventListener('click',a11yRender);
  // ---------- pause menu ----------
  const pm=$('pauseMenu');
- pm.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.p;
+ pm.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.p;if(x==='cam'){CAMT.open();return}if(x==='view')setTimeout(()=>pm.querySelector('[data-p=cam]').hidden=!FPV.chase,0);
   if(b.dataset.em!=null){pause();SOC.emote(+b.dataset.em)}else if(x==='view'){pause();VFX.nextCam()}else if(x==='resume')pause();else if(x==='settings'){clearInput();panel.showModal()}else if(x==='help')show('help');else if(x==='quit'){$('exitRun').click()}else if(x==='photo'){pause();try{VFX.photo()}catch{}}else if(x==='replay'){pause();try{VFX.replay()}catch{}}};
- pm.querySelector('[data-p=settings]').insertAdjacentHTML('beforebegin','<button data-p="view">Change view</button>');pm.querySelector('small').insertAdjacentHTML('beforebegin','<div id="pmEmo" hidden>'+SOC.EMO.map((e,i)=>'<button data-em="'+i+'" aria-label="Emote '+e[0]+'">'+SOC.icon(i)+'</button>').join('')+'</div>');
- for(const b of pm.querySelectorAll('[data-p]'))b.insertAdjacentHTML('afterbegin',pix({resume:'play',view:'eye',settings:'gear',replay:'back',photo:'target',help:'question',quit:'x'}[b.dataset.p]));
+ pm.querySelector('[data-p=settings]').insertAdjacentHTML('beforebegin','<button data-p="view">Change view</button><button data-p="cam">Camera sliders</button>');pm.querySelector('small').insertAdjacentHTML('beforebegin','<div id="pmEmo" hidden>'+SOC.EMO.map((e,i)=>'<button data-em="'+i+'" aria-label="Emote '+e[0]+'">'+SOC.icon(i)+'</button>').join('')+'</div>');
+ for(const b of pm.querySelectorAll('[data-p]'))b.insertAdjacentHTML('afterbegin',pix({resume:'play',view:'eye',cam:'sl',settings:'gear',replay:'back',photo:'target',help:'question',quit:'x'}[b.dataset.p]));
  // the tutorial lives in tutor.js; this is its achievement
  const graduate=()=>{S.tut=1;save();checkAll()};
  // ---------- per-frame ----------
@@ -299,7 +300,7 @@ const UIP=(()=>{
   if(playing&&!wasPlaying){if(!TUTOR.on)newMatch(); /* lessons count for nothing */if(typeof CTL!=='undefined')CTL.resetToggle?.()}
   if(!playing&&wasPlaying){if(M&&!M.ended)S.quits++;M=null;feedEl.innerHTML='';checkAll();pm.hidden=true}
   wasPlaying=playing;
-  const showPm=playing&&(netMenu||paused&&!Net.role);if(pm.hidden===showPm){pm.hidden=!showPm;$('pmT').textContent=netMenu?'MENU':'PAUSED';for(const k of ['replay','photo'])pm.querySelector('[data-p='+k+']').hidden=netMenu;$('pmEmo').hidden=!netMenu;if(showPm)pm.querySelector('button').focus({preventScroll:true})}
+  const showPm=playing&&!CAMT.on&&(netMenu||paused&&!Net.role);if(pm.hidden===showPm){pm.hidden=!showPm;$('pmT').textContent=netMenu?'MENU':'PAUSED';for(const k of ['replay','photo'])pm.querySelector('[data-p='+k+']').hidden=netMenu;$('pmEmo').hidden=!netMenu;pm.querySelector('[data-p=cam]').hidden=!FPV.chase;if(showPm)pm.querySelector('button').focus({preventScroll:true})}
   if(!M)return;
   const run=!paused&&!panel.open&&!$('draft').open;
   if(run){M.t+=dt;S.time+=dt;M.st+=dt;M.comboT+=dt;if(M.comboT>5&&M.combo){M.combo=0}
@@ -313,7 +314,7 @@ const UIP=(()=>{
   if(typeof cardHud==='function'&&!COCKPIT.on()&&hud.you){const c=cardHud(),k=c.coin+'|'+(c.relics?.length||0);if(k!==purse){purse=k;purseT=clock}const a=room.ph==='inter'?1:Math.min(1,(purseT+3-clock)*2);
    if(a>0&&(c.coin||c.relics?.length)){const q=hud.you,t=String(c.coin),w=30*HUDZ+pxWidth(t,1.3)+(c.relics?.length?26*HUDZ+pxWidth(c.relics.length,1.3):0),y=q.y-30*HUDZ;g.globalAlpha=a;hplate(q.x,y,w,24*HUDZ);let x=q.x+14*HUDZ;hico('coin',x,y+12*HUDZ,14,UI.acc);ptext(t,x+=11*HUDZ,y+12*HUDZ,1.3,UI.ink,'left',false);if(c.relics?.length){x+=pxWidth(t,1.3)+16*HUDZ;hico('star',x,y+12*HUDZ,14,UI.mute);ptext(c.relics.length,x+11*HUDZ,y+12*HUDZ,1.3,UI.ink,'left',false)}g.globalAlpha=1}}
   M.nums=M.nums.filter(n=>clock-n.t<(rm?.8:1));
-  for(const n of M.nums){const t=clock-n.t,[x0,y0]=fieldPoint(n.x,n.y,30+(rm?0:t*60)),own=FPV.was&&n.y>room.c.PY-60&&Math.abs(n.x-room.P[0].u)<room.c.G,x=own?W/2:x0,y=own?H*.42:y0,pop=rm?1:1+Math.max(0,.16-t)*3;if(x<-99)continue;g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),(n.small?s*.68:s*1.15)*pop,n.col,'center',true)}
+  for(const n of M.nums){const t=clock-n.t,[x0,y0]=fieldPoint(n.x,n.y,30+(rm?0:t*60)),own=FPV.in&&n.y>room.c.PY-60&&Math.abs(n.x-room.P[0].u)<room.c.G,x=own?W/2:x0,y=own?H*.42:y0,pop=rm?1:1+Math.max(0,.16-t)*3;if(x<-99)continue;g.globalAlpha=Math.min(1,(1-t)*3);ptext(n.txt,x,y-(rm?0:t*26),(n.small?s*.68:s*1.15)*pop,n.col,'center',true)}
   g.globalAlpha=1;
   // combo: beside the arena, with the time that is left to keep it going
   if(M.combo>=3){const k=rm?1:1+Math.max(0,.35-(clock-(M.comboPop||0)))*1.2,x=W-(W<520?16:26),y=H*(W<=H?.62:hud.mob?.36:.5),hot=M.combo>=10,w=ptext('×'+M.combo,x,y,(W<520?2.4:3.6)*k,hot?UI.acc:UI.ink,'right');hcap('COMBO',x,y-(W<520?22:30)*HUDZ,UI.ink,'right',9,true);hbar(x-58*HUDZ,y+(W<520?17:25)*HUDZ,58*HUDZ,3,1-M.comboT/5,UI.acc,'#0b0e1899')}}

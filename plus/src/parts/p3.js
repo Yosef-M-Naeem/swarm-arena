@@ -226,7 +226,7 @@ function events(){
   if(k==='out'){note=names[x]+' OUT';until=clock+2;sound(120,.4,35);continue}
   if(k==='lv'){note=WAVES[x%4];until=clock+2;banner={t:clock,title:'ROUND '+String(x).padStart(2,'0'),sub:WAVES[x%4]+' WAVE',col:'#71f6ff'};sound(400,.4,880);continue}
   if(k==='rend'){banner={t:clock,title:'ROUND '+String(x).padStart(2,'0')+' CLEAR',sub:room.P[0].lives>0?'UPGRADE INCOMING':'',col:'#c0ff38'};[523,659,784,1046].forEach((f,i)=>setTimeout(()=>sound(f,.18,f*1.01,'square',.03),i*90));continue}
-  if(k==='phoenix'){note=names[s]+' REBORN';until=clock+2;sound(300,.6,1200,'triangle',.06)}
+  if(k==='phoenix'){note=s===0?'YOU ARE BACK · 2 LIVES':names[s]+' IS BACK · 2 LIVES';until=clock+2.6;sound(300,.6,1200,'triangle',.06)}
   let col=k==='boom'?'#ff253e':k==='wall'?'#ffffff':C[s]||'#b9edff',big=['bl','boom','g'].includes(k);
   if(k!=='clack'&&k!=='ld'&&!k.startsWith('mev'))effects.push({x,y,col,big,t:clock,burst:k==='boom'});
   arcadeImpact(k,x,s,e);

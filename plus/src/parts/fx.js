@@ -412,7 +412,7 @@ function make(o){
  function seatsFx(SP,live,dt,playing_){
   for(let i=0;i<N;i++){const p=SP[i],on=p.lives>0&&!p.disabled,c=PC[i],m=on&&!!p.mag;hits[i]+=dt;
    pull[i]+=((m?1:0)-pull[i])*Math.min(1,dt*(m?14:9));if(!m&&pull[i]<.02)pull[i]=0;const mu=MU.uM.value[i],[x,z]=toW(i,p.u,PY);
-   if(pull[i]>.02){const pu=!!p.pulse,rr=m?(pu?pulseRange(p):reach(p)):mu.z,q=m?Math.min(1,p.ch/(pu?pulseCharge(p):charge(p))):0,cc=pu?CR:c;mu.set(x,z,rr,pull[i]*(pu?.55+.45*q:1));MU.uC.value[i].set(cc.r,cc.g,cc.b,pu?1:0);
+   if(pull[i]>.02){const pu=!!p.pulse,rr=m?(pu?pulseRange(p):reach(p)):mu.z,q=m?Math.min(1,p.ch/(pu?pulseCharge(p):charge(p))):0,cc=pu&&i===0?CR:c;mu.set(x,z,rr,pull[i]*(pu?.55+.45*q:1));MU.uC.value[i].set(cc.r,cc.g,cc.b,pu?1:0);
     dec(DK.field,x,z,0,rr,0,pu?1:0,.72*pull[i],cc,.65,1.6,(i*tau/N)-Math.PI/2+(m&&!pu?(p.aim||0)*1.48:0),q);
     if(pu&&q>.05)dome(1,x,fl(x,z)+4,z,26+20*q+(q>=1&&!RED?1.5*Math.sin(T*5):0),.7,.25,.2+.5*q,cc,.7);magM.visible=true}
    else mu.w=0;
@@ -426,9 +426,9 @@ function make(o){
   for(let i=0;i<fSB.length;i++){const b=fSB[i];if(b.cap<0||b.cap===0&&FP)continue;const p=SP[b.cap];if(!p||!p.mag)continue;const [x,z]=toW(b.cap,p.u,PY-14);line(x,fl(x,z)+14,z,b.x,fl(b.x,b.y)+BR0,b.y,1.5,PC[b.cap],.75,2,5,.8,8)}}
  let fSB=[];
  // the aim line: thin flowing dashes to the wall it will reach, the first bounce fainter
- function aim(){const h=room.P[0];if(!(h.mag&&!h.pulse||MEV.isGun(room,0))||h.lives<=0)return;let x,y;if(FP){x=h.u;y=PY-36}else{x=h.u;y=PY-40;for(const b of room.balls)if(b.cap===0){x=b.x;y=b.y;break}}
-  let dx=Math.sin(h.aim*1.48),dy=-Math.cos(h.aim*1.48);const C_=room.c;for(let g=0;g<2;g++){const [u,v,ix]=Engine.rayHit(C_,x,y,dx,dy),lx=u*C_.cs[ix]+v*C_.sn[ix],ok=room.P[ix].lives>0&&Math.abs(lx)<C_.G,c=ok?PC[ix]:CR,L=Math.hypot(u-x,v-y);line(x,0,y,u,0,v,FP?1.1:1.5,c,g?.34:.85,3,0,.4,Math.max(4,Math.min(36,Math.ceil(L/26))),12);
-   if(ok){dec(DK.mark,u,v,0,13,0,0,g?.5:.95,c,.5,3);break}const nx=-C_.sn[ix],ny=C_.cs[ix],d=dx*nx+dy*ny;dx-=2*d*nx;dy-=2*d*ny;x=u-nx*2;y=v-ny*2}}
+ function aim(i){const h=room.P[i];if(!h||!(h.mag&&!h.pulse||MEV.isGun(room,i))||h.lives<=0||h.disabled)return;const me=i===0,C_=room.c;let x,y;if(FP&&me){x=h.u;y=PY-36}else{[x,y]=toW(i,h.u,PY-40);for(const b of room.balls)if(b.cap===i){x=b.x;y=b.y;break}}
+  let [dx,dy]=toW(i,Math.sin(h.aim*1.48),-Math.cos(h.aim*1.48));for(let g=0;g<2;g++){const [u,v,ix]=Engine.rayHit(C_,x,y,dx,dy),lx=u*C_.cs[ix]+v*C_.sn[ix],ok=room.P[ix].lives>0&&Math.abs(lx)<C_.G,c=me?ok?PC[ix]:CR:PC[i],L=Math.hypot(u-x,v-y);line(x,0,y,u,0,v,FP?1.1:me?1.5:1.2,c,(g?.34:.85)*(me?1:.62),3,0,.4,Math.max(4,Math.min(me?36:18,Math.ceil(L/(me?26:44)))),12);
+   if(ok){dec(DK.mark,u,v,0,me?13:10,0,0,(g?.5:.95)*(me?1:.7),c,.5,3);break}const nx=-C_.sn[ix],ny=C_.cs[ix],d=dx*nx+dy*ny;dx-=2*d*nx;dy-=2*d*ny;x=u-nx*2;y=v-ny*2}}
  const HK={vn:0,sd:1,dd:2,ic:3,gw:4},hzC={};
  function hazards(dt){let np=0;if(room.ph!=='lobby'&&playing)for(const h of room.hz||[]){const [x,y]=Engine.hzPos(room,h),gt=room.gt||0,k=room.mode==='practice'||room.mode==='daily'&&(room.tw||[]).includes('storm')?1:cl((gt-50)/15,0,1),a=.42+.5*k,c=hzC[h.k]??=new THREE.Color(HAZARDS[h.k]?.col||'#fff');
    if(h.k==='ip'){pillar(np++,x,y,h.r*1.05,50);dec(DK.frost,x,y,0,h.r*1.9,0,.3,.55*a,ICE,.2);continue}
@@ -441,7 +441,7 @@ function make(o){
   T+=dt;U.uT.value=T;amt=Q*cl(VFX.opt.parts??1,0,2)*(VFX.reduced()?.5:1);U.uSz.value=.6+.4*cl(VFX.opt.partSize??1,.2,3);FP=o.fp();U.uFp.value=FP?1:0;U.uPx.value=f.px;U.uEye.value.copy(f.eyeL);U.uWell.value.set(wl.x,wl.z,wl.k*o.WELL,o.WELLW);
   U.uSun.value.copy(o.sunD).transformDirection(f.cam.matrixWorldInverse);U.uLit.value.copy(sun.color).multiplyScalar(cl(sun.intensity*.85,.3,1.2));U.uAmb.value.copy(f.hemi.color).multiplyScalar(cl(f.hemi.intensity*.62,.25,.8));
   // immediate things (calls from other files since the last frame are already in the buffers)
-  fSB=f.SB;if(f.playing){balls(f.SB,f.live,dt);magM.visible=false;seatsFx(f.SP,f.live,dt);if(f.live)aim();hazards(dt);pickups()}else{magM.visible=false;balls(f.SB,f.live,dt);seatsFx(f.SP,f.live,dt)}
+  fSB=f.SB;if(f.playing){balls(f.SB,f.live,dt);magM.visible=false;seatsFx(f.SP,f.live,dt);if(f.live)for(let i=N;i--;)aim(i);hazards(dt);pickups()}else{magM.visible=false;balls(f.SB,f.live,dt);seatsFx(f.SP,f.live,dt)}
   const H8=MU.uM.value[8];if(wl.k>.02){H8.set(wl.x,wl.z,215,wl.k*(f.dir||1));MU.uC.value[8].set(1,.74,.46,2);magM.visible=true}else H8.w=0;
   for(const s of rings)if(s.t<s.d){s.t+=dt;const k=Math.min(1,s.t/s.d),e=1-(1-k)*(1-k)*(1-k),r=Math.max(5,s.r*e);dec(1,s.x,s.y,Math.max(0,r*.62-8),r+5,k,s.w,s.al,s.c,.8,s.z)}
   for(const s of marks)if(s.t<s.d){s.t+=dt;const k=s.t/s.d;dec(s.k,s.x,s.y,0,s.r,k,s.p,s.al*Math.min(1,s.t*12)*Math.min(1,(1-k)*3),s.c,s.k===DK.frost?.2:0,1)}

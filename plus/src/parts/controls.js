@@ -6,7 +6,7 @@ const CTL=(()=>{
  const GROUPS=[['Move',[['left','Left'],['right','Right'],['boost','Boost (hold)']]],
   ['Magnet and shot',[['mag','Magnet (hold)'],['fire','Fire / Pulse'],['aimL','Aim left'],['aimR','Aim right']]],
   ['Powers',[['tac','Tactical'],['ult','Ultimate'],['bomb','Bomb'],['item','Use item']]],
-  ['View',[['camMode','First person / Arena'],['cam','Camera height'],['lookU','Look up'],['lookD','Look down'],['photo','Photo mode'],['replay','Replay']]],
+  ['View',[['camMode','Arena / third / first person'],['cam','Camera height or sliders'],['lookU','Look up'],['lookD','Look down'],['photo','Photo mode'],['replay','Replay']]],
   ['Game',[['pause','Pause / Menu'],['emote','Emote'],['sound','Sound'],['music','Music']]]];
  const ACTIONS=GROUPS.flatMap(g=>g[1]),NAME=Object.fromEntries(ACTIONS),HOLD=['left','right','boost','mag','aimL','aimR','lookU','lookD'];
  const none=['',''],HIDE={pad:['aimL','aimR','lookU','lookD'],mouse:['left','right','aimL','aimR','lookU','lookD'],kbm:['lookU','lookD'],kb:[]}; // the stick or the mouse already does these
@@ -68,7 +68,7 @@ const CTL=(()=>{
  // ----- actions -----
  function musicToggle(){if(typeof musicVolume==='function'){const v=musicVolume();musicVolume(v>0?0:(typeof AUD!=='undefined'&&AUD.musicVol)||1)}}
  function edge(a){
-  if(a==='cam')return $('cam').click();if(a==='sound')return $('audio').click();if(a==='music')return musicToggle();if(a==='pause'){if(typeof LOCK!=='undefined'&&LOCK.byEsc&&performance.now()-LOCK.lost<350){LOCK.byEsc=false;return}return pause()}
+  if(a==='cam')return FPV.chase&&playing?CAMT.open():$('cam').click();if(a==='sound')return $('audio').click();if(a==='music')return musicToggle();if(a==='pause'){if(typeof LOCK!=='undefined'&&LOCK.byEsc&&performance.now()-LOCK.lost<350){LOCK.byEsc=false;return}return pause()}
   if(typeof VFX!=='undefined'){if(a==='camMode'){VFX.nextCam();return}
    if(a==='photo')return VFX.photo(true);if(a==='replay')return VFX.replay()}
   if(!playing||paused)return;if(a==='fire')keys.fireTap=true;if(a==='bomb')useBomb();if(a==='tac'&&typeof useTac==='function')useTac();if(a==='ult')useUlt();if(a==='item')ITEMS.next();if(a==='emote'&&typeof SOC!=='undefined')SOC.stepEmote()}

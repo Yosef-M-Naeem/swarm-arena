@@ -216,7 +216,7 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
      if(t.g.visible){const blink=p.twn<1.5&&want?.72+.28*Math.cos(T*12):1;t.g.position.set(t.x,fl(t.x,PY)+3+Math.sin(T*3)*1.5,PY);t.g.scale.set(width(p)*.9/55*t.k,t.k,t.k);t.g.traverse(o=>{if(o.isMesh)o.material.opacity=(.68+.12*Math.sin(T*3.2))*blink});
       for(const q of [-1,1]){const [X,Z]=toW(i,t.x+q*width(p)*.9*t.k,PY);put(glow,X,fl(X,Z)+13,Z,3,14*t.k,14*t.k,c.copy(PC[i]).lerp(INK,.35),-i*tau/N)}}}
     if(on&&p.swm>0){ // six motes circle the caller; every ball it leads pulls a short arrow
-     const k=ease(p.swm/.5);if(i||!FPV.was)for(let j=0;j<6;j++){const a=j/6*tau+T*3,[X,Z]=toW(i,p.u+Math.cos(a)*46,PY+Math.sin(a)*24);put(glow,X,fl(X,Z)+30+Math.sin(T*5+j)*4,Z,6*k,6*k,6*k,j%2?PC[i]:INK,a)}
+     const k=ease(p.swm/.5);if(i||!FPV.in)for(let j=0;j<6;j++){const a=j/6*tau+T*3,[X,Z]=toW(i,p.u+Math.cos(a)*46,PY+Math.sin(a)*24);put(glow,X,fl(X,Z)+30+Math.sin(T*5+j)*4,Z,6*k,6*k,6*k,j%2?PC[i]:INK,a)}
      for(const b of r.balls)if(b.last===i&&!b.z&&b.cap<0&&!LOADOUT.hid(b)){const v=Math.hypot(b.vx,b.vy)||1,dx=b.vx/v,dz=b.vy/v,ry=-Math.atan2(b.vy,b.vx);for(const q of [-1,1])for(let n=0;n<3;n++){const X=b.x-dx*(6+n*7)+dz*q*(5+n*5)+dx*12,Z=b.y-dz*(6+n*7)-dx*q*(5+n*5)+dz*12;put(glow,X,fl(X,Z)+3,Z,7*k,2,4*k,PC[i],ry+q*.6)}}}}
    for(const m of all){m.count=m.n;m.visible=m.n>0;if(m.n){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}}}
 };
@@ -279,7 +279,7 @@ setTimeout(()=>{
   else [57,64,69].forEach((m,j)=>[0,.14].forEach(o=>auVoice({w:'tri',f:auMtof(m+(o?12:0)),at:.12+j*.07+o,d:.6,v:.03*v,pan,rv:.45,must:1})));if(me)auSay(sw?'SWARM':'ULTIMATE',{at:.4,pitch:96,force:1})};
  for(const k of ['tac','ulx','twl','tfz'])AU_OWN.add(k);
  // ---------- short notes ----------
- const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='FROZEN';until=clock+1.5}else if(e[0]==='ulx'&&!(e[3]===0&&FPV.on()))rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
+ const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='FROZEN';until=clock+1.5}else if(e[0]==='ulx'&&!(e[3]===0&&FPV.in))rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
 
  // ---------- the ship choice: one panel, used in the lobby before a match and in its own window ----------
  const css=document.createElement('style');css.textContent=`

@@ -33,10 +33,16 @@ angle:['Camera height',32,90,1,35,'°','Low = 3D view, 90 = straight from above'
 fpHigh:['First person: view height',0,100,5,35,' %','Low = right behind your ship. High = you look down on it from above. Looking up or down in a match moves you around this height'],
 fpFov:['First person: field of view',55,100,1,74,'°','Higher = you see more around you'],
 fpSens:['First person: look speed',.3,3,.05,1,'×','How fast your head turns with the mouse or stick'],
+tpBack:['Distance',40,600,5,170,'','Back and forth: how far the camera sits behind your ship'],
+tpHigh:['Height',15,450,5,105,'','Up and down'],
+tpSide:['Left / right',-200,200,5,0,'','Moves the camera beside the ship'],
+tpTilt:['Tilt',-25,25,1,0,'°','Look a bit further up or down'],
+tpFov:['Field of view',45,110,1,68,'°','Higher = you see more around you'],
+tpLag:['Follow softness',0,100,5,25,' %','0 = glued to the ship. Higher = the camera glides after it'],
 pix:['Pixel size',1,6,1,1,' px','Bigger = more retro']};
 const TUNE=[['Rounds and waves','How many balls come, and when',['rounds','ballR','waveMax','wave','rate']],['Balls','How balls move',['speed','kick','bowlH']],['Paddle','How your ship moves',['move','boost']],
 ['Magnet and shot','Hold the magnet to catch balls, then fire them where you aim',['magRad','magCool','hold','power','cool']],['Pulse','A push without the magnet: throws every ball near you away, no aiming',['pulseRad','pulsePow','pulseHold','pulseCool']],
-['Map events','Volcano, hurricane, black hole and the others',['evRate','evDur','evMax']],['Ultimate and shop','',['ultDur','draftT']],['Picture','Only changes how it looks for you',['angle','fpHigh','fpFov','fpSens','pix']]];
+['Map events','Volcano, hurricane, black hole and the others',['evRate','evDur','evMax']],['Ultimate and shop','',['ultDur','draftT']],['Third-person camera','Behind your ship. Easiest to set during a match: press C',['tpBack','tpHigh','tpSide','tpTilt','tpFov','tpLag']],['Picture','Only changes how it looks for you',['angle','fpHigh','fpFov','fpSens','pix']]];
 let saved={};try{saved=JSON.parse(localStorage.swarmRetro2||'{}');if(localStorage.swarmTune!=='4'){saved={};localStorage.swarmTune='4'}}catch{} // new defaults replace the old saved values once
 function change(k,v){let a=defs[k];$(k).value=v;cfg[k]=+$(k).value;$(k+'Out').value=cfg[k]+a[5];try{localStorage.swarmRetro2=JSON.stringify(cfg)}catch{}}
 $('sliders').innerHTML=TUNE.map(([t,d,L],i)=>'<details class="tune"'+(i?'':' open')+'><summary>'+t+(d?'<small>'+d+'</small>':'')+'</summary>'+L.map(k=>{const [name,min,max,step,,,hint]=defs[k];return '<label><div class="row">'+name+'<output id="'+k+'Out"></output></div><small>'+hint+'</small><input id="'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"></label>'}).join('')+'</details>').join('');
@@ -74,7 +80,7 @@ const CARDS=[
  ['Inferno','Full-charge shots deal +1 damage',2,1,p=>p.m.dmg+=1],
  ['Stasis Field','Balls near your goal slow down 35%',2,7,p=>p.m.slow=1],
  ['Overclock','Cooldown −40% · move +15%',2,5,p=>{p.m.cool+=.4;p.m.speed+=.15}],
- ['Phoenix','Once: come back with 2 lives when knocked out',3,9,p=>p.m.phoenix=1],
+ ['Phoenix','Once: knocked out? Come back with 2 lives and 3 seconds of shield',3,9,p=>p.m.phoenix++],
  ['Fortress','Block the next 4 goals · +1 life',3,7,p=>{p.guard+=4;heal(p,1)}],
  ['Black Hole','Magnet reach +90',3,2,p=>p.m.reach+=90],
  ['Railgun','Aimed shots +50% speed · charge −50%',3,1,p=>{p.m.shot+=.5;p.m.charge+=.5}],
@@ -112,7 +118,7 @@ const CARDS=[
  ['Smart Missile','Every shot you fire is hot · aimed shots seek',4,12,p=>p.m.seek=1,{k:'evo',need:['Heat Seeker','Railgun']}],
  ['Event Horizon','Balls in your half crawl · magnet reach +40',4,12,p=>p.m.reach+=40,{k:'evo',need:['Black Hole','Stasis Field']}],
  ['Bastion','Every round starts with at least 3 shields',4,12,p=>p.guard=Math.max(p.guard,3),{k:'evo',need:['Aegis','Fortress']}],
- ['Firebird','Phoenix recharges every 3 rounds · +1 life',4,12,p=>{p.m.phoenix=1;heal(p,1)},{k:'evo',need:['Phoenix','Field Medic']}],
+ ['Firebird','Phoenix recharges every 3 rounds · +1 life',4,12,p=>{p.m.phoenix=Math.max(1,p.m.phoenix);heal(p,1)},{k:'evo',need:['Phoenix','Field Medic']}],
  ['Napalm','Bomb reload 20 s → 8 s · +1 hot damage',4,12,p=>p.m.dmg+=1,{k:'evo',need:['Hot Potato','Inferno']}],
  ['Perpetual Motion','Returns +20% · wall boosts doubled',4,12,p=>p.m.rico+=.2,{k:'evo',need:['Ricochet','Bank Shot']}],
  ['Hivemind','Held balls never slow you · reach +30',4,12,p=>p.m.reach+=30,{k:'evo',need:['Magnet Storm','Featherweight']}],

@@ -57,7 +57,7 @@ const n=L.cls(g.ship).name;set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><sp
  const card=(id,lab,val,tip)=>{const b=$(id);set(b,'<small>'+lab+'</small><b>'+ue(val)+'</b>');b.title=tip;b.setAttribute('aria-label',lab+': '+val+'. '+tip)};
  function sync(){if(playing)return;const c=RULES.cur(),m=RULES.modeInfo(),guest=Net.role==='client';
   for(const b of maps.children){const on=b.dataset.m===realm.value;b.setAttribute('aria-pressed',on);b.disabled=guest;if(on)$('mapName').textContent=b.title}
-  for(const b of $('seats').children){b.setAttribute('aria-pressed',b.classList.contains('active'));b.disabled=guest}for(const id of ['netBar','viewSeg'])for(const b of $(id).children)b.setAttribute('aria-pressed',b.classList.contains('on'));
+  for(const b of $('seats').children){b.setAttribute('aria-pressed',b.classList.contains('active'));b.disabled=guest}for(const b of $('netBar').children)b.setAttribute('aria-pressed',b.classList.contains('on'));FPV.seg();
   for(const b of $('modeGrid').children){const on=b.dataset.mode===c.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
   $('modeSay').textContent=rulesDesc();
   const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards'].filter(Boolean);

@@ -3,7 +3,7 @@
 // The hood is the honest part: it is your ship at its true size (same outline as the engine's hull), so a ball stops exactly where it touches it.
 const COCKPIT=(()=>{
  const HOOD=15,PT=Engine.HD,CW=22;let SILL=-19; // hood height above the floor, half depth of the ship, cabin half width, door top (lower when you sit higher)
- const NONE=()=>false,A={make,hides:NONE,panel:null,on:()=>FPV.was&&!!A.panel};
+ const NONE=()=>false,A={make,hides:NONE,panel:null,on:()=>FPV.in&&!!A.panel};
  // Screen layout. One unit (u) is a whole number of device pixels.
  function layout(){
   const touch=!$('mobile').hidden,land=W/H>=1,u0=Math.max((W<520?1.5:1.3)*d,H*d/675*2)*HUDZ,mr=touch?$('mobile').getBoundingClientRect():null,narrow=W*d*.97/280<u0||land&&mr&&W/2+140*u0/d>mr.left-6;

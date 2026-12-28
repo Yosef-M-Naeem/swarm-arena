@@ -6,14 +6,14 @@ const MAPEV={
  Glacier:{name:'DEEP FREEZE',col:'#9fdcf4',lines:['FROZEN BALLS ARE COMING','LET ONE IN AND YOUR PADDLE FREEZES FOR 2 SECONDS'],goal:'SCORE FROZEN BALLS TO FREEZE RIVALS',tick:'IT IS GETTING COLDER'},
  Space:{name:'BLACK HOLE',col:'#f2c48a',lines:['A BLACK HOLE CROSSES THE ARENA','IT BENDS EVERY BALL AND SLINGS THEM OUT 3X FASTER'],goal:'WATCH THE EVENT HORIZON',tick:'SPACE IS BENDING'},
  Desert:{name:'SANDSTORM',col:'#e0b070',lines:['A STORM CIRCLES THE ARENA','SAND BLOWS OVER PART OF THE MAP'],goal:'PLAY THROUGH THE STORM',tick:'THE WIND PICKS UP'},
- City:{name:'MAFIA',col:'#e8c45a',lines:['THE ROULETTE PICKS ONE PLAYER AS THE MAFIA','EVERYONE ELSE IS A COP · SHOOT HIS BULLETS BACK'],goal:'',tick:'SIRENS IN THE DISTANCE'},
+ City:{name:'MAFIA',col:'#e8c45a',lines:['THE ROULETTE PICKS ONE PLAYER AS THE MAFIA','NO WAVES, ONLY HIS BULLETS · KNOCK THEM BACK AT HIM'],goal:'',tick:'SIRENS IN THE DISTANCE'},
  Reef:{name:'HURRICANE',col:'#5ec8d8',lines:['THE WHOLE ARENA IS A SHIP IN A STORM','THE DECK TILTS WITH THE WIND AND EVERY BALL ROLLS DOWNHILL'],goal:'WATCH THE TILT',tick:'THE SEA IS RISING'},
  Jungle:{name:'SPIDER NEST',col:'#b8d890',lines:['WEBS CATCH BALLS · A FULL WEB BURSTS','HIT THE SPIDER TO END IT, OR THEY ALL LET GO AT ONCE'],goal:'HIT THE SPIDER',tick:'SOMETHING IS CRAWLING'},
  Moon:{name:'METEOR SHOWER',col:'#cfe8ff',lines:['FAST COMETS AND BIG MOON ROCKS FLY IN FROM SPACE','ROCKS DEAL 1.5 DAMAGE'],goal:'ROCKS DEAL 1.5 DAMAGE',tick:'COMETS ON THE RADAR'}};
 const MEV_ST=['idle','warn','spin','on'];
 const MEV=(()=>{
  const tau2=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),W=(r,s,x,y)=>Engine.toW(r.c,s,x,y),VR=74;
- const HR=44,sup=n=>1+Math.round(n*.15); // black hole radius; balls kept in play once a round's own waves are used up
+ const HPB=10,HPN=.3,HR=44,sup=n=>1+Math.round(n*.15); // black hole radius; balls kept in play once a round's own waves are used up
  const cap=()=>Math.max(2,+cfg.evMax||6),full=r=>r.me?.st==='on'&&r.balls.length>=cap(),half=()=>Math.ceil(cap()/2),dry=r=>r.wi>=r.waves.length&&!r.pour;
  // balls the next wave has to wait for: everything, except what an event brought in while that event runs
  const waveBalls=r=>r.me?.st==='on'?r.balls.reduce((a,b)=>a+(b.ev?0:1),0):r.balls.length;
@@ -46,7 +46,7 @@ const MEV=(()=>{
   if(b==='Volcano'){m.hp=m.hpm=Math.round((5+n*1.9)*L)}
   else if(b==='Glacier'){for(const q of r.balls)if(!q.bomb&&Math.random()<.5)q.t='fr'}
   else if(b==='Desert'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1}
-  else if(b==='City'){m.boss=r.P[m.list[m.win]].lives>0?m.list[m.win]:al[Math.floor(Math.random()*n)];m.lit=m.boss;m.hp=m.hpm=Math.max(3,Math.round((7-n*.4)*L));wide(r,m.boss,true);r.P[m.boss].shd=0;m.gt=1.2}
+  else if(b==='City'){m.boss=r.P[m.list[m.win]].lives>0?m.list[m.win]:al[Math.floor(Math.random()*n)];m.lit=m.boss;m.hp=m.hpm=Math.max(4,Math.round((HPB-n*HPN)*L));wide(r,m.boss,true);r.P[m.boss].shd=0;m.gt=1.2;r.balls=[];r.pu=[]} // the floor is cleared: from here on there are only his bullets
   else if(b==='Reef'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1;m.sw=0}
   else if(b==='Jungle'){const k=r.N<=4?3:4,a0=Math.random()*tau2;m.webs=Array.from({length:k},(_,i)=>({x:Math.cos(a0+i/k*tau2)*225,y:Math.sin(a0+i/k*tau2)*225,r:46,n:0,off:0}));m.hp=m.hpm=Math.round((3.5+n*.5)*L);m.spd={x:0,y:0,to:0,st:0}}
   else if(b==='Space'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1;m.spd=hole(m,0)}
@@ -62,7 +62,8 @@ const MEV=(()=>{
    else if(b==='City'&&m.boss>=0){const p=r.P[m.boss];wide(r,m.boss,false);
     if(code){p.lives=Math.max(1,p.lives-2);r.P.forEach((q,i)=>{if(i!==m.boss&&q.lives>0)q.score+=120});if(s>=0)r.P[s].score+=100}else{p.lives=Math.min(9,p.lives+1);p.score+=250;s=m.boss}}
    else if(b==='Jungle'){m.webs.forEach((w,i)=>letGo(r,w,i));if(code&&s>=0){r.P[s].guard++;r.P[s].score+=200}}
-   for(const q of r.balls)if(['fr','co','bu','mr','fb'].includes(q.t))q.t=0}
+   if(b==='City')for(const q of r.balls)q.dead=true;
+   for(const q of r.balls)if(q.ev&&['fr','co','mr','fb'].includes(q.t))q.t=0}
   const boss=m.boss;reset(r);m.bar=0;m.xp=xpOf(r);if(!r.pour)r.spT=Math.max(r.spT,2.2);ev(r,'meve',0,0,s,code);if(boss>=0)m.lastBoss=boss}
  function tick(r,dt){
   const m=r.me;if(!m||r.mode==='potato')return;const c=r.c,b=r.biome,al=alive(r),n=al.length;
@@ -93,8 +94,8 @@ const MEV=(()=>{
    supply(r,dt,sup(n))}
  }
  const c0=r=>r.c.base(r.lv)*.9;
- // waves keep coming during events; only the volcano (it stands where the bowl was) and the roulette pause them
- const hold=r=>live(r)&&(r.me.st==='spin'||r.biome==='Volcano');
+ // waves keep coming during events; only the volcano (it stands where the bowl was) and the mafia pause them
+ const hold=r=>live(r)&&(r.me.st==='spin'||r.biome==='Volcano'||is(r,'City'));
  const type=r=>is(r,'Glacier')?(Math.random()<.65?'fr':0):is(r,'Moon')&&Math.random()<.5?'mr':0;
  // bouncing off a round thing in the arena; true when the ball was moving into it
  function round(b,x,y,rad,k=1.1){const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy)||1;if(d>=rad)return 0;const nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny;b.x=x+nx*rad;b.y=y+ny*rad;if(vn>=0)return 1;b.vx-=2*vn*nx;b.vy-=2*vn*ny;b.vx*=k;b.vy*=k;return 2}
@@ -118,11 +119,12 @@ const MEV=(()=>{
   return false}
  // a ball crosses seat s's goal line: returns the damage it does
  function goal(r,s,b,dmg,x,y){
-  const m=r.me;if(!m||m.st!=='on')return dmg;const p=r.P[s];
-  if(r.biome==='Glacier'&&b.t==='fr'&&dmg>p.guard&&!(p.fx.icd>0)){p.fx.ice=2;p.fx.icd=5;ev(r,'mevf',R(x),R(y),s)}
+  const m=r.me,p=r.P[s];
+  if(b.t==='fr'&&dmg>p.guard&&!(p.fx.icd>0)){p.fx.ice=2;p.fx.icd=5;ev(r,'mevf',R(x),R(y),s)}
+  if(!m||m.st!=='on')return dmg;
   if(r.biome==='City'){const K=b.last;
-   if(s===m.boss){if(dmg>0){m.hp--;if(K>=0&&K!==s){r.P[K].score+=60;Engine.ultGain(r.P[K],.06)}ev(r,'mevh',R(x),R(y),K,m.hp);if(m.hp<=0)finish(r,1,K===s?-1:K)}return 0}
-   if(K>=0&&K!==m.boss&&K!==s)return 0} // cops do not hurt cops
+   if(s===m.boss){if(K>=0&&K!==s){m.hp--;{r.P[K].score+=60;Engine.ultGain(r.P[K],.06)}ev(r,'mevh',R(x),R(y),K,m.hp);if(m.hp<=0)finish(r,1,K)}return 0}
+   return K===m.boss?1/3:0} // only a bullet straight from the mafia hurts, and three of them make one life
   return dmg}
  const isGun=(r,s)=>is(r,'City')&&r.me.boss===s&&r.P[s]?.lives>0;
  // the mafia's magnet and fire buttons are a tommy gun: hold to shoot, no ammo, no cooldown
@@ -132,8 +134,9 @@ const MEV=(()=>{
   m.gt=(m.gt||0)-dt;
   if(r.seats[s]&&(p.mag&&p.pulse||p.alt&&!p.pull&&!(p.pc>0)))return false; // the normal pulse still works, magnet = tommy gun
   p.mag=p.pulse=false;p.ch=0;p.cd=0;
-  if(p.pull&&m.gt<=0&&count(r,'bu')<Math.min(1.4+cops*.45,half())&&!full(r)){m.gt=.3+.6/cops;const th=p.aim*1.4+rnd(-.05,.05),[x,y]=W(r,s,p.u+Math.sin(th)*20,c.PY-34),[dx,dy]=W(r,s,Math.sin(th),-Math.cos(th)),sp=c.base(r.lv)*1.75;
-   put(r,{x,y,vx:dx*sp,vy:dy*sp,last:s,t:'bu',bolt:.35});ev(r,'mevg',R(x),R(y),s)}
+  if(p.pull&&m.gt<=0){m.gt=.2+.5/cops; // no ball limit for him: with very many bullets around, the oldest one goes
+   if(r.balls.length>=36)r.balls.shift();const th=p.aim*1.4+rnd(-.05,.05),[x,y]=W(r,s,p.u+Math.sin(th)*20,c.PY-34),[dx,dy]=W(r,s,Math.sin(th),-Math.cos(th)),sp=c.base(r.lv)*2.7;
+   put(r,{x,y,vx:dx*sp,vy:dy*sp,last:s,t:'bu',bolt:1.2});ev(r,'mevg',R(x),R(y),s)}
   return true}
  // how far a paddle really moves this step
  function move(r,s,d,dt){const p=r.P[s];if(p.fx?.ice>0){p.mv=0;return 0}
@@ -157,7 +160,7 @@ function mevKeyHint(){const b=(CTL.binds().mag||[]).filter(Boolean).pop();return
 function mevUiEvent(e){
  const k=e[0],i=MEV.info(room),s=e[3];
  if(k==='mevw')mevBan={t:clock,d:4.4,small:'WARNING · MAP EVENT',name:i.name,lines:i.lines,col:i.col,foot:Math.round(cfg.evDur)+' SECONDS'};
- else if(k==='mevs'&&room.biome==='City'){const me=s===0;mevBan={t:clock,d:3,small:me?'THE ROULETTE CHOSE YOU':names[s]+' IS THE MAFIA',name:me?'YOU ARE THE MAFIA':'YOU ARE A COP',lines:me?['HOLD '+mevKeyHint()+' TO FIRE · ENDLESS BALLS · PULSE STILL WORKS','NO ULTIMATE, NO ITEMS · SURVIVE FOR +1 LIFE']:['SEND HIS BULLETS INTO HIS GOAL TO BUST HIM','COPS CANNOT HURT EACH OTHER'],col:me?i.col:'#7fa8e8'}}
+ else if(k==='mevs'&&room.biome==='City'){const me=s===0;mevBan={t:clock,d:3,small:me?'THE ROULETTE CHOSE YOU':names[s]+' IS THE MAFIA',name:me?'YOU ARE THE MAFIA':'YOU ARE A COP',lines:me?['HOLD '+mevKeyHint()+' TO FIRE · FAST, ENDLESS BULLETS','3 HITS TAKE A LIFE · SURVIVE FOR +1 LIFE']:['KNOCK HIS BULLETS INTO HIS GOAL TO BUST HIM','3 HITS COST YOU A LIFE · NOTHING ELSE HURTS'],col:me?i.col:'#7fa8e8'}}
  else if(k==='mevp'){note=i.tick;until=clock+2}
  else if(k==='meve'){const b=room.biome,c=e[4];mevBan=null;
   mevRes={t:clock,col:i.col,txt:b==='City'?(c?'MAFIA BUSTED':'THE MAFIA GOT AWAY'):b==='Volcano'?(c?'VOLCANO DESTROYED':'THE VOLCANO SINKS AWAY'):b==='Jungle'?(c?'SPIDER BEATEN':'THE WEBS LET GO'):i.name+' OVER',

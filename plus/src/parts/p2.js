@@ -58,14 +58,14 @@ const BALL_TYPES={
  hv:{name:'Heavy',r:13,spd:.82,dmg:2,grip:.4,mass:2.5,col:0x6a6e7e,em:.04},
  sp:{name:'Splitter',col:0x7cc6d6,em:.18},
  gh:{name:'Ghost',col:0xc4cbe6,em:.35},
- au:{name:'Golden',col:0xe8b83c,em:.4,dmg:0},
+ au:{name:'Money ball',ic:'coin',col:0xe8b83c,em:.4,dmg:0},
  sl:{name:'Slick',col:0x9bd88a,em:.15,nomag:1},
  zz:{name:'Zigzag',col:0xd08ac8,em:.18},
  mi:{name:'Mini',r:6,spd:1.22,dmg:1/3,col:0xf2efe6,em:.25},
- md:{name:'Medic',col:0x6fd89e,em:.3},
- gi:{name:'Giant',r:28,spd:.62,dmg:5,grip:.12,mass:6,col:0xa84a3c,em:.12},
+ md:{name:'Health ball',ic:'heart',col:0x6fd89e,em:.3},
+ gi:{name:'Boss ball',ic:'skull',r:28,spd:.62,dmg:5,grip:.12,mass:6,col:0xa84a3c,em:.12},
  // map-event balls (mapev.js)
- fb:{name:'Fireball',r:12,spd:1.05,col:0xf07a30,em:.6},fr:{name:'Frozen',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Bullet',r:7,spd:1.3,col:0xe8c45a,em:.5},mr:{name:'Moon rock',r:17,spd:.7,dmg:2,grip:.6,mass:2.4,col:0x9a9aa0,em:.06}};
+ fb:{name:'Fireball',ic:'fire',r:12,spd:1.05,dmg:2,col:0xf07a30,em:.6},fr:{name:'Freeze ball',ic:'snow',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',ic:'bolt',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Mafia bullet',r:7,spd:2,dmg:1/3,col:0xe8c45a,em:.5},pt:{name:'Hot potato',ic:'bomb',r:11,col:0xe8743a,em:.35},su:{name:'Super ball',ic:'star',r:20,spd:1.1,dmg:2,grip:.6,mass:4,col:0xf6e27a,em:.55},mr:{name:'Moon rock',r:17,spd:.7,dmg:2,grip:.6,mass:2.4,col:0x9a9aa0,em:.06}};
 const BT_KEYS=Object.keys(BALL_TYPES),LV_BY=Object.fromEntries(BOT_LEVELS.map(l=>[l.id,l]));
 // Every ball has the same fields from birth: the browser can then run the ball code at full speed. New per-ball fields go in here (0 / -1 / null = not set).
 const BALL0={x:.5,y:.5,z:.5,vx:.5,vy:.5,vz:.5,hot:.5,bolt:.5,surge:.5,seek:.5,cz:.5,spn:.5,bomb:.5,xd:.5,tx:.5,ty:.5,zt:.5,ht:.5,hcd:.5,wcd:.5};
@@ -128,7 +128,7 @@ const Engine = (() => {
     return best;
   }
   const newP = c => ({ m:newMods(),taken:new Set(),picks:0,guard:0,reload:0,aim:0,disabled:false,u: 0, tu: 0, vu: 0, lives: c.LIVES, score: 0, pulse:false, mag: false, pull:false, alt:false, fire:false, fast: false, ch: 0, cd: 0, held:0, name: 'BOT', bt: 0,
-    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, ultk:'shield', tack:null, tc:0, tacQ:null, twn:0, twu:0, swm:0, dsh:0, dtx:0, pw:0, v0:0, rt:0, ml:0, shE:-9, bw:false, mv:0, inv:[], chip:0, st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
+    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, ultk:'shield', tack:null, tc:0, tacQ:null, twn:0, twu:0, swm:0, dsh:0, dtx:0, pw:0, v0:0, rt:0, ml:0, shE:-9, bw:false, mv:0, inv:[], chip:0, gr:0, sut:-1, sun:0, st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
   function mkRoom(code, N) {
     const c = CFGS[N];
     return { code, N, c, clients: new Set(), seats: Array(N).fill(null), P: Array.from({ length: N }, () => newP(c)),
@@ -242,7 +242,21 @@ const Engine = (() => {
 
   // mode: 'shot' = aimed power shot (pulse pressed while magnet held), 'minor' = magnet released without pulse, 'radial' = pulse on its own
   function shoot(r, s, mode) {
-    const q = trigger(r, s, mode); for (const b of r.balls) fling(r, b, s, q); return q;
+    const q = trigger(r, s, mode), had = mode === 'shot' ? r.balls.filter(b => b.cap === s && !b.bomb && b.t !== 'gi' && b.t !== 'su' && !(b.z > 0)) : 0;
+    for (const b of r.balls) fling(r, b, s, q); if (had.length) superShot(r, s, q, had); return q;
+  }
+  // Three aimed shots at the same rival: the third one turns a ball into a super ball (2x as big, 2x the damage).
+  function aimedAt(r, s, th) {
+    const c = r.c; let [x, y] = toW(c, s, r.P[s].u, c.PY), [dx, dy] = toW(c, s, Math.sin(th), -Math.cos(th));
+    for (let k = 0; k < 2; k++) { const [hx, hy, i] = rayHit(c, x, y, dx, dy); if (i !== s && r.P[i].lives > 0 && Math.abs(hx * c.cs[i] + hy * c.sn[i]) < c.G) return mates(r, i, s) ? -1 : i;
+      const nx = -c.sn[i], ny = c.cs[i], q = dx * nx + dy * ny; dx -= 2 * q * nx; dy -= 2 * q * ny; x = hx - nx * 2; y = hy - ny * 2; }
+    return -1;
+  }
+  function superShot(r, s, q, had) {
+    const p = r.P[s], v = aimedAt(r, s, q.theta); if (v < 0 || MEV.is(r, 'City')) return;
+    p.sun = p.sut === v ? p.sun + 1 : 1; p.sut = v; const b = had.find(b => !b.t) || had[0];
+    if (p.sun >= 3) { p.sun = 0; b.t = 'su'; clear(r, b); }
+    r.ev.push(['su', Math.round(b.x), Math.round(b.y), s, p.sun || 3, v]);
   }
   function trigger(r, s, mode) {
     const c = r.c, p = r.P[s], radial = mode === 'radial', q = Math.min(1, p.ch / (radial ? pulseCharge(p) : charge(p)));
@@ -330,9 +344,9 @@ const Engine = (() => {
   function pickType(r, kind) {
     if (kind && kind !== 'pot') return kind;
     if (!r.opt.types) return 0;
-    const pr = r.mode === 'practice' ? .5 : r.lv < 2 ? 0 : Math.min(.4, .1 + .06 * (r.lv - 2));
+    const pr = r.mode === 'practice' ? .5 : r.lv < 2 ? (r.spawned > 3 ? .22 : 0) : Math.min(.55, .3 + .04 * (r.lv - 2));
     if (Math.random() >= pr) return 0;
-    const pool = ['hv', 'hv', 'sp', 'sp', 'gh', 'au', 'sl', 'sl', 'zz', 'zz', 'mi', 'md'];
+    const pool = ['au', 'au', 'au', 'md', 'md', 'fr', 'fr', 'fr', 'pt', 'pt', 'fb', 'fb', 'fb', 'co', 'co', 'co', 'hv', 'sp', 'gh', 'sl', 'zz', 'mi'];
     if (twist(r, 'ghosts')) pool.push('gh', 'gh', 'gh', 'gh'); if (twist(r, 'heavy')) pool.push('hv', 'hv', 'hv', 'hv');
     if (r.mode === 'king') pool.push('au', 'au');
     return pool[Math.floor(Math.random() * pool.length)];
@@ -346,10 +360,15 @@ const Engine = (() => {
     const o = r.P[b.last]; if (!(o?.lives > 0)) return 0;
     const n = bombDmg(b, b.last), K = b.by >= 0 && b.by !== b.last && !mates(r, b.by, b.last) ? r.P[b.by] : null;
     if (r.mode === 'king') { o.score = Math.max(0, o.score - 150 * n); if (K) K.score += 100 * n; return 0; }
-    if (r.mode === 'practice' && r.seats[b.last]) return 0;
+    if (r.mode === 'practice' && r.seats[b.last] || o.gr > 0 || MEV.is(r, 'City')) return 0;
     o.lives = Math.max(0, o.lives - n); o.cb = 0; if (K) { K.score += 50 * n; ultGain(K, .08); }
-    if (!o.lives) { if (o.m.phoenix) { o.m.phoenix = 0; o.lives = 2; r.ev.push(['phoenix', b.x, b.y, b.last]); } else { r.ev.push(['out', b.last]); if (K) { K.st.ko++; r.ev.push(['ko', Math.round(b.x), Math.round(b.y), b.by, b.last]); } } }
+    if (!o.lives) { if (!rise(r, b.last, b.x, b.y)) { r.ev.push(['out', b.last]); if (K) { K.st.ko++; r.ev.push(['ko', Math.round(b.x), Math.round(b.y), b.by, b.last]); } } }
     return n;
+  }
+  // knocked out: true = Phoenix brings the player back with 2 lives and a shield, so the next ball cannot undo it
+  function rise(r, s, x, y) {
+    const p = r.P[s]; if (!(p.m.phoenix > 0)) return false;
+    p.m.phoenix--; p.lives = 2; p.chip = 0; p.gr = 3; if (!MEV.isGun(r, s)) p.shd = Math.max(p.shd || 0, 3); r.ev.push(['phoenix', x, y, s]); return true;
   }
   const mult = p => 1 + Math.min(4, Math.floor(p.cb / 6));
   function tmp(p, k, t, on) { if (!(p.fx[k] > 0)) on(); p.fx[k] = Math.max(p.fx[k] || 0, t); }
@@ -434,6 +453,7 @@ const Engine = (() => {
       if (!play) { p.mag = p.pulse = p.fire = p.ultQ = false; p.ch = 0; continue; }
       if (p.ultQ) { p.ultQ = false; if (p.ult >= 1 && !MEV.isGun(r, s)) ultimate(r, s); }
       if (p.shd > 0) p.shd = Math.max(0, p.shd - dt);
+      if (p.gr > 0) p.gr -= dt;
       LOADOUT.seat(r, s, dt);
       if (MEV.gun(r, s, dt)) { p.fire = false; continue; }
       if (p.mag && !p.pulse) {          // magnet held: pull balls in, charge the shot, aim
@@ -482,7 +502,7 @@ const Engine = (() => {
       const s = tg[k % tg.length], [gx, gy] = toW(c, s, rnd(-.55, .55) * c.G, c.A);
       const a = Math.atan2(gy, gx) + rnd(-.05, .05), ca = Math.cos(a), sa = Math.sin(a), t = MEV.type(r) || pickType(r, P.kind);
       const nb = mkBall({ id: r.nid++, x: ca * c.BOWL * .55, y: sa * c.BOWL * .55, z: c.BOWLZ, vz: 90 + rnd(-25, 25), vx: ca * sp, vy: sa * sp, t });
-      if (P.kind === 'pot') nb.bomb = Math.max(6, rnd(10, 13) - r.lv * .5);
+      if (P.kind === 'pot' || t === 'pt') nb.bomb = Math.max(6, rnd(10, 13) - r.lv * .5);
       r.balls.push(nb);
       r.spawned++; P.k++; P.t = .55 / ((cfg.rate || 1) * (.6 + .4 * warm)) * (P.kind === 'mi' ? .3 : 1);
       if (P.k >= P.n) { r.pour = null; r.spT = r.wi < r.waves.length ? 1.4 / pace : 0; if (r.wi < r.waves.length) nextAim(r); }
@@ -497,12 +517,12 @@ const Engine = (() => {
       if(b.last>=0 && r.P[b.last].lives>0){
         const v=r.P[b.last];
         if (r.mode === 'king') { v.score = Math.max(0, v.score - 200); }
-        else if(v.m.phoenix){v.m.phoenix=0;v.lives=2;r.ev.push(['phoenix',b.x,b.y,b.last])}else{v.lives=0;r.ev.push(['out',b.last])}
+        else if(!rise(r,b.last,b.x,b.y)){v.lives=0;r.ev.push(['out',b.last])}
         r.ev.push(['boom',b.x,b.y,b.last]);r.balls=[];
       }else r.fuse=r.solo=0;
     }
     // pick-ups: one every ~14 s (6 s in Practice) after the calm opening, at most 2 on the floor, each lasts 16 s
-    if (r.opt.pickups && r.mode !== 'potato' && (r.gt > 40 || r.mode === 'practice')) {
+    if (r.opt.pickups && r.mode !== 'potato' && !MEV.is(r, 'City') && (r.gt > 40 || r.mode === 'practice')) {
       r.puT -= dt * (twist(r, 'bounty') ? 2 : 1);
       if (r.puT <= 0 && r.pu.length < 2) {
         r.puT = r.mode === 'practice' ? 6 : rnd(11, 17);
@@ -517,9 +537,10 @@ const Engine = (() => {
   }
   // ---- one ball ----
   function ball(r, b) {
+      if (b.dead) return;
       const dt = DT, ty = BT(b), br = ty.r || r.c.BR, bsb = bs * (ty.spd || 1);
       if (b.z > 0) { b.vz = (b.vz || 0) - (b.t === 'mr' ? 520 : 1500) * dt; b.z += b.vz * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.z <= 0) { b.z = 0; b.vz = 0; r.ev.push(['ld', Math.round(b.x), Math.round(b.y)]); } return; }
-      if(b.bomb && (b.bomb-=dt)<=0){r.ev.push(['boom',b.x,b.y,b.last,blast(r,b)]);b.dead=true;return}
+      if(b.bomb && (b.bomb-=dt)<=0){r.ev.push(['boom',b.x,b.y,b.last,blast(r,b),b.by]);b.dead=true;return}
       if (MEV.ball(r, b, br, dt)) return;
       if(b.bolt>0)b.bolt-=dt;
       if(b.surge>0)b.surge-=dt;
@@ -645,12 +666,12 @@ const Engine = (() => {
           if (alive && Math.abs(lx) < G) {
             if (ly >= A) {
               const [wx, wy] = toW(c, s, lx, A), sc = b.last >= 0 && b.last !== s && !mates(r, b.last, s) ? b.last : -1, K = sc >= 0 ? r.P[sc] : null;
-              let dmg = b.hot > 0 ? (ty.dmg ?? 1) + 1 + (b.xd || 0) : (ty.dmg ?? 1);
+              let dmg = b.t === 'fb' && MEV.is(r, 'Volcano') ? 1 : ty.dmg ?? 1; if (b.hot > 0) dmg += (1 + (b.xd || 0)) * (b.t === 'su' ? 2 : 1);
               if (b.bomb) { dmg = bombDmg(b, s); if (b.bd) r.ev.push(['boom', b.x, b.y, s, 0]); }
               if (b.t === 'gi') dmg = Math.min(dmg, Math.max(1, (p.ml || c.LIVES) - 1)); // a boss ball takes all but one of a full set of lives
               if (b.t === 'au') { if (K) { trick(r, sc, 5, 200, wx, wy); if (p.m.coin > 0) { p.m.coin--; cxCoin(r, sc, 1); } } dmg = 0; }
-              dmg = MEV.goal(r, s, b, dmg, wx, wy);
-              let chip = dmg % 1; if (chip > .01) { dmg = Math.floor(dmg); p.chip = (p.chip || 0) + chip; if (p.chip > .99) { p.chip = Math.max(0, p.chip - 1); if (p.chip < .02) p.chip = 0; dmg++; } } else chip = 0; // parts of a life add up: three mini balls = one life
+              if (p.gr > 0) dmg = 0; dmg = MEV.goal(r, s, b, dmg, wx, wy); if (p.gr > 0) dmg = 0;
+              const raw = dmg; let chip = dmg % 1; if (chip > .01) { dmg = Math.floor(dmg); p.chip = (p.chip || 0) + chip; if (p.chip > .99) { p.chip = Math.max(0, p.chip - 1); if (p.chip < .02) p.chip = 0; dmg++; } } else chip = 0; // parts of a life add up: three mini balls = one life
               let blocked=Math.min(p.guard,dmg);p.guard-=blocked;dmg-=blocked;
               if (r.mode === 'practice' && r.seats[s]) { if (dmg || chip) r.miss++; dmg = 0; p.chip = 0; }
               if (r.mode === 'king' && dmg) {
@@ -667,8 +688,8 @@ const Engine = (() => {
                   if (r.gt - K.lg < 2) trick(r, sc, 3, 75, wx, wy); K.lg = r.gt;
                   p.nem = sc; }
                 if (b.prev >= 0 && b.prev !== s && b.prev !== b.last && r.P[b.prev]) r.P[b.prev].score += 20; }
-              r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last, +chip.toFixed(2)]);
-              if (p.lives <= 0) { if (p.m.phoenix) { p.m.phoenix = 0; p.lives = 2; r.ev.push(['phoenix', wx, wy, s]); } else { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
+              r.ev.push(['g', Math.round(wx), Math.round(wy), s, dmg, b.last, +chip.toFixed(2), r.mode === 'practice' && r.seats[s] ? 0 : +Math.max(0, raw - blocked).toFixed(2)]);
+              if (p.lives <= 0) { if (!rise(r, s, wx, wy)) { r.ev.push(['out', s]); if (K) { K.st.ko++; trick(r, sc, 4, 250, wx, wy); r.ev.push(['ko', Math.round(wx), Math.round(wy), sc, s]); } } }
               b.dead = true; break;
             }
           } else { if (plank(c, b, br)) r.ev.push(['wall',b.x,b.y,s,0]); ch = true; }
@@ -758,7 +779,7 @@ const RULES_COL={};
 function RULES_LOOK(b){const t=BALL_TYPES[b.t];if(!t)return null;const c=RULES_COL[b.t]??=new THREE.Color(t.col);return [c,t.em??.15,b.t!=='gh'||Engine.ghostVis(room,b),(t.r||10)/10]}
 const RP=[];// floating popups {x,y,t,txt,col,big}
 function rulesPop(x,y,txt,col,big){if(!isFinite(x)||!isFinite(y))return;const k=RP.filter(o=>clock-o.t<.5&&Math.hypot(o.x-x,o.y-y)<160).length;RP.push({x,y,t:clock,txt,col:col||'#ece7da',big,k});if(RP.length>14)RP.shift()}
-const BANNER_SW={mi:['SWARM WAVE','NINE MINI BALLS · 1/3 DAMAGE EACH','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','A GIANT BALL · 3 DAMAGE','#e0614f']};
+const BANNER_SW={mi:['SWARM WAVE','NINE MINI BALLS · 1/3 DAMAGE EACH','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','ONE HIT TAKES ALL BUT ONE LIFE','#e0614f']};
 let rulesResult=null;
 function rulesEvents(){
  for(const e of room.ev){const [k,x,y,s]=e;
@@ -767,6 +788,8 @@ function rulesEvents(){
   else if(k==='pg'){const q=PICKUPS[PU_KEYS[e[4]]];if(q){rulesPop(x,y,q.name+'!',C[s]||q.col,s===0);if(s===0&&playing){note=q.name.toUpperCase()+(q.name==='Freeze'?' · RIVALS SLOWED':'');until=clock+1.6}}}
   else if(k==='tr')rulesPop(x,y,TRICKS[e[4]]+' +'+e[5],C[s],s===0);
   else if(k==='cb')rulesPop(x,y,'x'+e[4]+' COMBO',C[s],s===0);
+  else if(k==='ld'&&playing){let q=null;for(const b of room.balls)if(b.t&&BALL_TYPES[b.t].ic&&!b.ev&&b.t!=='gi'&&Math.hypot(b.x-x,b.y-y)<14)q=BALL_TYPES[b.t];if(q)rulesPop(x,y,q.name.toUpperCase(),'#'+q.col.toString(16).padStart(6,'0'))}
+  else if(k==='su'){if(e[4]>=3)rulesPop(x,y,'SUPER BALL!',C[s],true);else if(s===0)rulesPop(x,y,'SUPER '+e[4]+'/3 · '+names[e[5]],C[s])}
   else if(k==='sp')rulesPop(x,y,'SPLIT','#7cc6d6');
   else if(k==='rsp')rulesPop(x,y,names[s]+' IS BACK',C[s]);
   else if(k==='ls'&&playing){if(s===0){note='LAST STAND · PADDLE +25%';until=clock+2.2}else rulesPop(x,y,'LAST STAND',C[s])}
@@ -791,7 +814,7 @@ function rulesStatus(){
  else if(m==='team'){const a=room.P.filter(q=>q.team===0&&q.lives>0).length,b=room.P.filter(q=>q.team===1&&q.lives>0).length;t='TEAMS · '+(p.team===0?'YOU':'')+' A '+a+'  VS  B '+b+(p.team===1?' YOU':'')}
  else if(m==='daily')t='DAILY · '+(room.tw||[]).map(k=>(DAILY_TWISTS.find(d=>d[0]===k)||[,''])[1]).join(' · ');
  if(p.cb>=6)t+=(t?'   ':'')+'COMBO x'+(1+Math.min(4,Math.floor(p.cb/6)));
- if(p.fx?.fz>0)t+=(t?'   ':'')+'FROZEN';
+ if(p.fx?.fz>0)t+=(t?'   ':'')+'FROZEN';if(p.m.phoenix>0)t+=(t?'   ':'')+'PHOENIX READY';
  return t.toUpperCase()
 }
 function rulesOverlay(){

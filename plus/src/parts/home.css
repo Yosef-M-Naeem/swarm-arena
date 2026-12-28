@@ -32,7 +32,7 @@ h1{position:relative;margin:0 0 2px;width:clamp(196px,(100dvh/var(--hz) - 612px)
 #maps button:hover{opacity:1;transform:translateY(-2px)}#maps button[aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 3px #07080e}
 #maps button[aria-pressed=true]::after{content:'';position:absolute;right:5px;top:5px;width:8px;height:8px;background:var(--acc);box-shadow:0 0 0 2px #07080e}#maps button:disabled{cursor:default}#maps button:disabled:not([aria-pressed=true]){opacity:.35}
 #maps span{position:absolute;left:0;right:0;bottom:0;padding:9px 6px 4px;font-size:9px;font-weight:600;letter-spacing:.033em;text-align:left;text-transform:uppercase;color:#fff;background:linear-gradient(0deg,#05060be0,#05060b00);white-space:nowrap}
-.hRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.42fr);gap:12px}#viewSeg button{letter-spacing:.042em}
+.hRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.62fr);gap:10px}#viewSeg button{letter-spacing:0;padding-inline:5px;font-size:11px;white-space:nowrap}#seats button{padding-inline:4px}
 #seats.locked{opacity:.45;pointer-events:none}#seats.locked button{pointer-events:none}
 .hCards{display:grid;grid-template-columns:1.75fr 1.25fr .85fr 1.15fr;gap:6px}
 .hCards button{display:flex;flex-direction:column;justify-content:center;gap:3px;height:46px;padding:0 9px;text-align:left;border:1px solid var(--line2);border-radius:var(--rad);background:var(--card);transition:border-color .15s,background .15s;min-width:0}

@@ -64,7 +64,7 @@ const VFX=(()=>{
  const applyPal=()=>{const s=opt.palette==='cb'?CB:C0;for(let i=0;i<C.length;i++)C[i]=s[i%s.length]};applyPal();
  const REBUILD=['palette','paddle','ball'];
  const yn=[[1,'On'],[0,'Off']];
- const FIELDS=[['cam','Camera mode',[['fixed','Fixed'],['first','First person'],['follow','Follow action'],['orbit','Cinematic']]],
+ const FIELDS=[['cam','Camera mode',[['fixed','Fixed'],['chase','Third person'],['first','First person'],['follow','Follow action'],['orbit','Cinematic']]],
   ['paddle','Your ship',SKINS.paddle.map(s=>[s.id,s.name])],['ball','Ball skin',SKINS.ball.map(s=>[s.id,s.name])],['palette','Player colours',[['normal','Standard'],['cb','Colour-blind safe']]],
   ['motion','Reduced motion',[['auto','Follow system'],['on','On'],['off','Off']]],['hitstop','Hit-stop on goals',yn],['cycle','Day / night cycle',yn],['weather','Weather',yn],['replay','Goal replays',yn]];
  let mounted=null,toastT=0;
@@ -80,15 +80,16 @@ const VFX=(()=>{
  const sync=()=>GFX.sync(opt);
  function mount(host){mounted=host;GFX.ui(host,FIELDS,opt,(k,v)=>api.set(k,v))}
  const api={opt,SKINS,reduced,quality,tier,chip,pace,get dyn(){return dyn},toast,mount,photoOn:false,photoCam:{yaw:0,pitch:0,zoom:1},filter:0,wantShot:false,replayReq:false,
-  set(k,v){if(!(k in D))return;const s0=sig();opt[k]=typeof D[k]==='number'?+v:v;
+  set(k,v){if(!(k in D))return;if(k==='cam'&&Net.role==='client'&&Net.cam){toast('The host picks the view');FPV.seg();return}
+   if(k==='cam'&&v!=='first'&&v!=='chase')api.arenaCam=v;const s0=sig();opt[k]=typeof D[k]==='number'?+v:v;
    if(k in GFX.S&&!opt.own.includes(k))opt.own.push(k); // set by hand: automatic steps leave it alone
    if(k==='quality'){opt.own=opt.own.filter(x=>!GFX.MACHINE.includes(x));dyn=1;stuck=false;before=null;GFX.apply(opt,tier());const px=v==='retro'?3:v!=='auto'&&cfg.pix>1||s0.startsWith('retro')?1:0;if(px)change('pix',px)}
    try{localStorage.swarmVfx=JSON.stringify(opt)}catch{}if(sig()!==s0)fresh();
-   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&playing)touchLayout();if(k==='cam'&&v==='first'&&playing){FPV.reset();LOCK.want();FPV.tip()}$('viewSeg')?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='first')===(opt.cam==='first')));sync()},
+   if(k==='palette'){applyPal();try{cache=''}catch{}}if(REBUILD.includes(k)){sceneKey='';ensureView()}if(k==='paddle')SHIP.publish();if(k==='cam'&&playing)touchLayout();if(k==='cam'){FPV.fresh();if(Net.role==='host')netLobby()}sync()},
   photo(on=!api.photoOn){if(!view)return;api.photoOn=on;document.body.classList.toggle('vfxPhoto',on);api.photoCam={yaw:0,pitch:0,zoom:1};
    if(playing&&!Net.role){if(on&&!paused){paused=true;api.pp=true}else if(!on&&api.pp){paused=false;api.pp=false}}
    const h=el('vfxHint');h.hidden=!on;NAV.photoHint(h)},
-  nextCam(){let n='first';if(opt.cam==='first')n=api.arenaCam||'fixed';else api.arenaCam=opt.cam;api.set('cam',n);toast('Camera: '+{fixed:'Fixed',first:'First person',follow:'Follow action',orbit:'Cinematic'}[n])},
+  nextCam(){if(Net.role==='client'&&Net.cam)return toast('The host picks the view');const n=opt.cam==='first'?api.arenaCam||'fixed':opt.cam==='chase'?'first':'chase';api.set('cam',n);toast(n==='chase'?'Third person · '+(CTL.label((CTL.binds().cam||[]).filter(Boolean)[0]||'')||'C')+' = camera sliders':'Camera: '+{fixed:'Fixed',first:'First person',follow:'Follow action',orbit:'Cinematic'}[n])},
   replay(){api.replayReq=true}};
  setTimeout(()=>{if(!mounted&&$('gfxPane'))mount($('gfxPane'))},0);
  // new biomes in the arena picker (the realm select lives in the UI markup)
@@ -575,13 +576,13 @@ function retroView(){
   for(const f of flr){f.t+=dt;if(f.t<f.dur)add(f.x,f.y,f.z,f.r,f.k*(1-f.t/f.dur)**2,f.c)}
   for(const b of SB){if(MEV.hidden(room,b.x,b.y))continue;const y=fl(b.x,b.y)+BR+(b.z||0)+8;if(b.bomb)add(b.x,y,b.y,130,.75+.2*Math.sin(T*4),Kd83a3a);else if(b.t==='fb'||b.t==='co')add(b.x,y,b.y,130,.7,b.t==='co'?K9cc8ff:Kf09040);else if(b.hot>0)add(b.x,y,b.y,105,.8,Kf09040)}
   for(let i=0;i<N;i++){const p=SP[i];if(p.lives<=0||p.disabled)continue;const [x,z]=toW(i,p.u,PY),y=fl(p.u,PY)+14;
-   if(i===0&&FPV.was){if(room.P[0].shd>0)add(x,y,z,shieldR(p)*1.5,.12,PC[0]);continue} // from the cockpit your own lamp would only blind you
+   if(i===0&&FPV.in){if(room.P[0].shd>0)add(x,y,z,shieldR(p)*1.5,.12,PC[0]);continue} // from the cockpit your own lamp would only blind you
   if(room.P[i].shd>0)add(x,y,z,shieldR(p)*1.5,.55,PC[i]);else if(p.mag)add(x,y,z,Math.min(220,(p.pulse?pulseRange(p):reach(p))*1.25),.3+.45*Math.min(1,p.ch/charge(p)),p.pulse?Kf4f0e6:PC[i]);else if(p.ult>=1)add(x,y,z,90,.3,PC[i])}
   if(volc&&volc.visible)add(0,volcY+130,0,380,.95,Kf09040);
   if(wl.k>.02)add(wl.x,20,wl.z,250,.6*wl.k,Kf09040);
   L.sort((a,b)=>b.w-a.w);for(let i=0;i<LN;i++){const o=L[i];if(o){litU.uLt.value[i].set(o.x,o.y,o.z,o.r);litU.uLtC.value[i].copy(o.c).multiply(o.c).multiplyScalar(o.k*1.3*VFX.opt.light)}else litU.uLtC.value[i].setScalar(0)}}
  // ---------- effects: particles, trails, rings, domes, weather, event models (fx.js) ----------
- const fxs=FX.make({world,renderer,PC,PAL,KIND,N,A,RIM,PY,BR,BOWL,WELL,WELLW,fl,toW,wl,QL,RED,sun,sunD:SUND,evc:MAPEV[BIOME]?.col,fp:()=>FPV.was,eye:FPV.eye,bowl:()=>BOWLZ,aimAll:()=>aimAll()}),jet=fxs.jets(pods,bowl,col(PAL.a).lerp(col(0xffffff),.35));
+ const fxs=FX.make({world,renderer,PC,PAL,KIND,N,A,RIM,PY,BR,BOWL,WELL,WELLW,fl,toW,wl,QL,RED,sun,sunD:SUND,evc:MAPEV[BIOME]?.col,fp:()=>FPV.in,eye:FPV.eye,bowl:()=>BOWLZ,aimAll:()=>aimAll()}),jet=fxs.jets(pods,bowl,col(PAL.a).lerp(col(0xffffff),.35));
  // ---------- victory podium: the last ship standing rises on a voxel pillar in the middle ----------
  const pod=new THREE.Group();pod.visible=false;world.add(pod);
  for(const [w,h,y,m] of [[90,20,-10,hullDark],[74,24,-32,hull],[60,22,-55,hullLight]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),m);b.position.y=y;b.castShadow=b.receiveShadow=true;pod.add(b)}
@@ -632,7 +633,7 @@ function retroView(){
 
  // ---------- camera fit ----------
  const vec=new THREE.Vector3(),vecM=new THREE.Matrix4();
- function project(x,y,h){if(FPV.was&&COCKPIT.hides(x,y,h))return [-9999,-9999];vec.set(x,h,y).applyMatrix4(world.matrixWorld);if(FPV.was){vec.applyMatrix4(camera.matrixWorldInverse);if(vec.z>-12)return [-9999,-9999];FPV.px=H/(2*Math.tan(camera.fov*Math.PI/360)*-vec.z);vec.applyMatrix4(camera.projectionMatrix)}else vec.project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
+ function project(x,y,h){if(FPV.in&&COCKPIT.hides(x,y,h))return [-9999,-9999];vec.set(x,h,y).applyMatrix4(world.matrixWorld);if(FPV.was){vec.applyMatrix4(camera.matrixWorldInverse);if(vec.z>-12)return [-9999,-9999];FPV.px=H/(2*Math.tan(camera.fov*Math.PI/360)*-vec.z);vec.applyMatrix4(camera.projectionMatrix)}else vec.project(camera);return [(1+vec.x)*W/2,(1-vec.y)*H/2]}
  let size='',camPos=new THREE.Vector3(),look=new THREE.Vector3();
  function fit(){
   world.quaternion.identity();world.position.set(0,0,0);world.updateMatrixWorld(true);
@@ -745,7 +746,7 @@ function retroView(){
   for(let i=0;i<N;i++){const p=SP[i];
    // frozen, mafia, cops
    const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1}
-   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.was);if(boss)dd.hat.position.set(p.u,y+21+Math.sin(T*3)*1.2,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.was);if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(RED?.8:.42+.58*(.5+.5*Math.sin(T*6+j*Math.PI)))}})
+   if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.in);if(boss)dd.hat.position.set(p.u,y+21+Math.sin(T*3)*1.2,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.in);if(cop){b.position.set(p.u+(j?9:-9),y+26,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(RED?.8:.42+.58*(.5+.5*Math.sin(T*6+j*Math.PI)))}})
     if(m.st==='spin')floorU.uAim.value[i]=m.lit===i?1:floorU.uAim.value[i]*.9;else if(boss)floorU.uAim.value[i]=Math.max(floorU.uAim.value[i],.7)}}
   // roulette wheel on the bowl's lamps points at the lit seat
   if(KIND===6&&m.st==='spin'&&m.lit>=0){const [lx,lz]=toW(m.lit,0,A),la=Math.atan2(lz,lx);for(let j=0;j<TEETH;j++){const a=j/TEETH*tau,near=Math.max(0,Math.cos(angD(a,la)));lamps.setColorAt(j,tc.copy(PC[m.lit]).multiplyScalar(near>.9?1.2:.18))}lamps.instanceColor.needsUpdate=true;tiltD=la;tiltM=.22}
@@ -909,13 +910,13 @@ function retroView(){
   if(photo){const c=VFX.photoCam;vec.copy(camera.position).sub(look2);sph.setFromVector3(vec);sph.theta+=c.yaw;sph.phi=clamp(sph.phi+c.pitch,.08,1.45);sph.radius*=c.zoom;camera.position.copy(look2).add(vec.setFromSpherical(sph));camera.up.set(0,1,0)}
   if(shake>0&&VFX.opt.shake&&!redM&&!photo){const k=shake*8*VFX.opt.shake;camera.position.add(vec.set((Math.random()-.5)*k,(Math.random()-.5)*k,(Math.random()-.5)*k))}
   camera.lookAt(look2);camera.updateMatrixWorld();
-  const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,redM?0:shake*VFX.opt.shake,redM,world),cock.update(rdt,dayV,redM,VFX.opt.shake);else if(FPV.was){cock.hide();camera.near=10;camera.rotation.order='XYZ';fit()}
-  FPV.was=fpNow;if(fpNow){seats[0].ship.visible=seats[0].field.visible=deco[0].ice.visible=false;if(deco[0].hat){deco[0].hat.visible=false;for(const o of deco[0].sr)o.visible=false}}
+  const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,redM?0:shake*VFX.opt.shake,redM,world);const inNow=fpNow&&!FPV.chase;if(inNow)cock.update(rdt,dayV,redM,VFX.opt.shake);else if(FPV.was){cock.hide();if(!fpNow){camera.near=10;camera.rotation.order='XYZ';fit()}}
+  FPV.was=fpNow;if(inNow){seats[0].ship.visible=seats[0].field.visible=deco[0].ice.visible=false;if(deco[0].hat){deco[0].hat.visible=false;for(const o of deco[0].sr)o.visible=false}}
   world.updateMatrixWorld(true);eyeL.copy(camera.position).applyMatrix4(vecM.copy(world.matrixWorld).invert());
   fxF.SB=SB;fxF.SP=SP;fxF.live=!F&&dtv>0;fxF.playing=playing;fxF.px=finalU.uLow.value.y*.5*camera.projectionMatrix.elements[5];fxF.dir=room.me?.dir||1;fxs.frame(photo?0:rp?rdt*rp.sp:dtv,fxF);
   WLD.seen(camera);
 
-  picture(rdt,SB);if(fpNow)cock.overlay(camera);
+  picture(rdt,SB);if(inNow)cock.overlay(camera);
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
  const cock=COCKPIT.make({mat:voxNew,vox:f=>voxMesh(voxF(23,5,7,f,110/23,4.5,5,{...shipPal(PC[0]),q:{c:PC[0].clone().multiplyScalar(.4)}}),null,false),world,renderer,PC,PAL,fl,sun,low:LO,shipFn:SHIP.vox(SHIP.of(0)),body:SHIP.of(0)});
@@ -933,7 +934,7 @@ function retroView(){
  const onePx=new Uint8Array(4),bench=()=>{const gl=renderer.getContext(),T=[];for(let i=0;i<6;i++){const t=performance.now();draw(.016,0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,onePx);T.push(performance.now()-t)}return T.sort((a,b)=>a-b)[2]};
  warm();
  return {bench,dbg:{PIC,renderer,scene,world,camera,mirR,envM,weather(on=1){wxOn=on;wxNext=T+40;wxI=on},time(t){T=t}},dispose,height:fl,project,draw,fx,span,frozen:()=>!!(rp||VFX.photoOn),replaying:()=>!!rp,
-  ship:s=>{if(FPV.was&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
+  ship:s=>{if(FPV.in&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseX:u=>project(0,PY,10)[0]+u*span(),
   mouseU:x=>(x-project(0,PY,10)[0])/span(),
   label:s=>{const [x,z]=toW(s,0,A+92);const q=project(x,z,FPV.was?78:40);if(FPV.was)q[1]-=16;return q},
@@ -959,5 +960,6 @@ function worldOverlay(){
     const [sx,sy]=view.ship(i),z=Math.max(13,scale*17),cw=z+5,cy=sy+Math.max(24,scale*34);
     for(let j=0;j<inv.length;j++){const cx=sx+(j-(inv.length-1)/2)*(cw+3);g.globalAlpha=.85;g.fillStyle='#0b0e18';rrect(cx-cw/2,cy-cw/2,cw,cw,5);g.fill();g.globalAlpha=1;iconDraw(inv[j],g,cx,cy,z/8.4)}}
    g.globalAlpha=1;
+   if(playing)for(const b of room.balls){const ic=b.t&&BALL_TYPES[b.t].ic;if(!ic||b.bomb||b.z>60||b.cap===0||MEV.hidden(room,b.x,b.y)||LOADOUT.hid(b))continue;const t=BALL_TYPES[b.t],r=t.r||10,[x,y]=view.project(b.x,b.y,view.height(b.x,b.y)+r*2.1+16);if(x<-99||x>W+20)continue;const z=Math.max(11,Math.min(26,(FPV.was?FPV.px:scale)*19));g.globalAlpha=.9;g.fillStyle='#0b0d15';g.beginPath();g.arc(x,y,z*.68,0,tau);g.fill();VEC.draw(g,ic,x,y,z,'#'+t.col.toString(16).padStart(6,'0'));g.globalAlpha=1}
    for(let b of room.balls)if(b.bomb){let [x,y]=view.project(b.x,b.y,view.height(b.x,b.y)+42);ptext(Math.ceil(b.bomb),x,y,1.9,'#ffb4a6')}
 }

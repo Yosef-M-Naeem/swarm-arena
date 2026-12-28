@@ -37,7 +37,7 @@ function paintField(){
  g.restore()
 }
 // 3D view: only the name of the goal the aim line reaches (the line itself is drawn by fx.js)
-function aimName(){const h=room.P[0];if(FPV.was||!(h.mag&&!h.pulse||MEV.isGun(room,0))||h.lives<=0)return;
+function aimName(){const h=room.P[0];if(FPV.in||!(h.mag&&!h.pulse||MEV.isGun(room,0))||h.lives<=0)return;
  let [x,y]=aimOrigin(h),dx=sin(h.aim*1.48),dy=-cos(h.aim*1.48);const c=room.c;
  for(let i=0;i<2;i++){const [u,v,ix]=Engine.rayHit(c,x,y,dx,dy);if(room.P[ix].lives>0&&Math.abs(u*c.cs[ix]+v*c.sn[ix])<c.G){const b=fieldPoint(u,v,14);ptext(names[ix],b[0],b[1]-20,W<520?1:1.5,C[ix],'center');return}
   const nx=-c.sn[ix],ny=c.cs[ix],q=dx*nx+dy*ny;dx-=2*q*nx;dy-=2*q*ny;x=u-nx*2;y=v-ny*2}}
@@ -127,7 +127,7 @@ function frame(now){
   if(FPV.was)FPV.hud();TUTOR.draw();
   hopper();youMeter();mevHud();UIP.draw();
  }
- if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role)ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)} // solo: the DOM pause menu (ui_plus.js) shows the options
+ if(paused&&!CAMT.on){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role)ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)} // solo: the DOM pause menu (ui_plus.js) shows the options
  }
 // The browser stops animation frames in a hidden tab, which used to freeze everyone when the host switched tabs. A worker clock keeps the host going.
 function loop(t){requestAnimationFrame(loop);if(GFX.skip(t))return;frame(t);GFX.count(t)}

@@ -114,7 +114,7 @@ function netLeave(){
  try{Net.link?.close()}catch{}
  RULES.remote=null;
  clearTimeout(Net.joinT);clearTimeout(Net.hostGoneT);
- Object.assign(Net,{role:null,link:null,code:'',seat:null,mine:{},humans:{},assign:{},refuse:{},nicks:{},hostSeen:false,lastLob:'',hostGoneT:0});
+ Object.assign(Net,{role:null,link:null,code:'',seat:null,mine:{},humans:{},assign:{},refuse:{},nicks:{},hostSeen:false,lastLob:'',hostGoneT:0,cam:null});FPV.seg();
  colPick.want=colPick.mine!=null?{0:colPick.mine}:{};
  room.seats=room.seats.map(()=>null);applyIdentity();renderLobby()
 }
@@ -147,7 +147,7 @@ function seatOrder(){const N=room.N;return [...Array(N).keys()].filter(i=>i&&!(c
 function netLobby(){
  Net.ships=Object.fromEntries(Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic']));
  Net.humans={0:myNick()};for(const [id,s] of Object.entries(Net.assign))Net.humans[s]=Net.nicks[id]||'P'+(s+1);
- netSet({lob:{n:count,th:themeKey(),hu:Object.entries(Net.humans).map(([s,n])=>[+s,n]),co:Object.entries(colPick.want).map(([s,i])=>[+s,i]),sh:[[0,SHIP.mine()],...Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic'])],ru:RULES.pack(),as:Object.entries(Net.assign),no:Object.entries(Net.refuse)}});
+ netSet({lob:{cam:FPV.want()?FPV.mode():'fixed',n:count,th:themeKey(),hu:Object.entries(Net.humans).map(([s,n])=>[+s,n]),co:Object.entries(colPick.want).map(([s,i])=>[+s,i]),sh:[[0,SHIP.mine()],...Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic'])],ru:RULES.pack(),as:Object.entries(Net.assign),no:Object.entries(Net.refuse)}});
  applyIdentity();renderLobby()
 }
 function netReseat(){
@@ -230,7 +230,7 @@ function guestPeers(list){
  const no=(lob.no||[]).find(x=>x[0]===Net.myId);if(no){netLeave();setStatus(String(no[1]).slice(0,120));return}
  if(host.st.v!==NETV){netLeave();setStatus(NETV_TXT);return}
  const key=JSON.stringify(lob);
- if(key!==Net.lastLob){Net.lastLob=key;RULES.remote=RULES.unpack(lob.ru);rulesMenuSync();
+ if(key!==Net.lastLob){Net.lastLob=key;{const m=FPV.mode();Net.cam=['first','chase'].includes(lob.cam)?lob.cam:'fixed';if(FPV.mode()!==m)FPV.fresh();FPV.seg()}RULES.remote=RULES.unpack(lob.ru);rulesMenuSync();
   const as=(lob.as||[]).find(x=>x[0]===Net.myId),seat=as?+as[1]:null;
   if(!playing){if(lob.th!==themeKey()&&PALETTES[lob.th]){$('realm').value=lob.th;sceneKey=''}if(lob.n!==count&&[2,4,6,8].includes(lob.n))selectCount(lob.n,true)}
   Net.humans=Object.fromEntries((lob.hu||[]).map(([s,n])=>[s,cleanNick(n)]));colPick.want=Object.fromEntries((lob.co||[]).filter(x=>Array.isArray(x)).map(([s,i])=>[+s,+i]));
@@ -270,7 +270,7 @@ function applySnap(m,E){
   if(k==='out'||k==='use')e[1]=R(e[1]);
   if(k==='ko')e[4]=R(e[4]);
   else if(k==='wave'){if(e[3]!=null)e[3]-=my*2*Math.PI/N}
-  else if(k!=='lv'&&k!=='rend'&&k!=='use'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g')e[5]=R(e[5])}
+  else if(k!=='lv'&&k!=='rend'&&k!=='use'&&k!=='out'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g'||k==='su'||k==='boom'&&e[5]!=null)e[5]=R(e[5])}
   room.ev.push(e)}
  if(m.ph==='over'){$('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';mode(false);renderLobby()}
 }
