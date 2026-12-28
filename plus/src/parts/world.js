@@ -99,7 +99,7 @@ const WORLD=(()=>{
  function make(X){
   const {scene,room,PAL,LK,KIND,N,A,QL,LO,RED,LAMP,NOISE,SUNP,SUND,SH,sun,hemi,camera,col,renderer}=X;sd=77+KIND*991;
   const HI=QL==='high',DT=LO?.45:HI?1:.72,GY=[-640,-1500,-430,-250,-440,-92,-1500,-330][KIND];
-  const N3G=renderer.capabilities.isWebGL2?N3T:N3D,U={uN3:{value:n3Pic()},uT:{value:0},uDay:{value:1},uDanger:{value:0},uFP:{value:0},uGy:{value:GY},uHazeK:{value:1},uSunW:{value:new THREE.Vector3(0,1,0)},uSunD2:{value:new THREE.Vector3(0,1,0)},uSunC:{value:col(PAL.sun)},uAmbS:{value:col(PAL.hemiS)},uAmbG:{value:col(PAL.hemiG)},
+  const N3G=renderer.capabilities.isWebGL2?N3T:N3D,U={uN3:{value:n3Pic()},uT:{value:0},uDay:{value:1},uDanger:{value:0},uFP:{value:0},uGy:{value:GY},uHazeK:{value:1},uStorm:{value:0},uBolt:{value:new THREE.Vector3()},uSunW:{value:new THREE.Vector3(0,1,0)},uSunD2:{value:new THREE.Vector3(0,1,0)},uSunC:{value:col(PAL.sun)},uAmbS:{value:col(PAL.hemiS)},uAmbG:{value:col(PAL.hemiG)},
    uHor:{value:col(PAL.hor)},uTop:{value:col(PAL.top)},uHaze:{value:col(PAL.haze??PAL.bg)},uVeil:{value:new THREE.Vector3(1500,GY+260,0)},uCamF:{value:new THREE.Vector3(0,0,-1)},uSh:{value:SH},uA:{value:A},uPx:{value:700},
    uAir:{value:new THREE.Vector4(...[[1/9500,1/5200,420,1],[1/9e6,1e-7,1,1],[1/12500,1/9000,300,1],[1/15000,1/9000,200,1],[1/9000,1/5200,420,.9],[1/15000,1/14000,90,1],[1/11500,1/5200,1050,.9],[1/9e6,1e-7,1,1]][KIND])}};
   const GL=COMMON(NOISE,N3G),life=[],TW=RED?.4:1; // reduced motion: the world moves slowly
@@ -146,7 +146,7 @@ const WORLD=(()=>{
 
   // ---------- sky ----------
   const CL=[[.52,.5],[0,0],[.3,.46],[.3,.5],[.8,.4],[.62,.5],[.6,.46],[0,0]][KIND]; // clouds: how much, how strong
-  const skyU={uDanger:U.uDanger,uFlash:{value:0},uT:U.uT,uDay:U.uDay,uTop:U.uTop,uHor:U.uHor,uBot:{value:col(PAL.bot)},uAcc:{value:col(PAL.a)},uSunC:U.uSunC,uSunD:U.uSunD2,uMoonD:{value:new THREE.Vector3(0,-1,0)},uNight:{value:0},uNeb:{value:null}};
+  const skyU={uDanger:U.uDanger,uFlash:{value:0},uT:U.uT,uDay:U.uDay,uTop:U.uTop,uHor:U.uHor,uBot:{value:col(PAL.bot)},uAcc:{value:col(PAL.a)},uSunC:U.uSunC,uSunD:U.uSunD2,uMoonD:{value:new THREE.Vector3(0,-1,0)},uNight:{value:0},uNeb:{value:null},uN3:U.uN3,uStorm:U.uStorm,uBolt:U.uBolt};
   const SKYK=[``,
    `if(LOWQ<.5)c+=textureCube(uNeb,vec3(-d.x,d.yz)).rgb;`,``,
    // glacier: slow northern lights
@@ -157,7 +157,7 @@ const WORLD=(()=>{
    `c+=uHor*.3*exp(-abs(y)*16.);`,``][KIND];
   const sky=new THREE.Mesh(new THREE.SphereGeometry(20000,32,16),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,transparent:true,blending:THREE.NoBlending,extensions:{derivatives:true},
    vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
-   fragmentShader:`#define LOWQ ${LO?'1.':'0.'}\n#define AUR ${LO?1:3}\nuniform float uDanger,uFlash,uT,uDay,uNight;uniform vec3 uTop,uHor,uBot,uAcc,uSunC,uSunD,uMoonD;uniform samplerCube uNeb;varying vec3 vD;${NOISE}
+   fragmentShader:`#define LOWQ ${LO?'1.':'0.'}\n#define AUR ${LO?1:3}\nuniform float uDanger,uFlash,uT,uDay,uNight;uniform vec3 uTop,uHor,uBot,uAcc,uSunC,uSunD,uMoonD;uniform samplerCube uNeb;varying vec3 vD;${NOISE}${KIND===5?'uniform float uStorm;uniform vec3 uBolt;'+STORM.NZ(renderer.capabilities.isWebGL2):''}
    float fb5(vec2 p){float s=0.,a=.5;for(int i=0;i<${LO?2:HI?5:4};i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
    void main(){vec3 d=normalize(vD);float y=d.y,al=1.,h=1.-abs(y);vec2 q=d.xz/max(length(d.xz),1e-4);
     vec3 c=y>0.?mix(uHor,uTop,1.-exp(-y*3.4)):mix(uHor,uBot,1.-exp(y*5.));float s=max(dot(d,uSunD),0.),lum=step(.0001,${KIND===1||KIND===7?'0.':'1.'});
@@ -169,6 +169,7 @@ const WORLD=(()=>{
     ${CL[0]?`if(y>-.01){float yy=y+.075;vec2 cp=d.xz/yy*${KIND===2?'vec2(.35,.9)':'vec2(.62,.86)'}+vec2(uT*.0045,uT*.002);float n=fb5(cp),cov=${(1-CL[0]).toFixed(2)};float den=smoothstep(cov*.62+.2,cov*.62+.34,n);
       if(den>.003){float n2=${LO?'n':'fb5(cp-uSunD.xz*.22)'};float li=clamp((n-n2)*3.2+.52,0.,1.);vec3 lo=mix(uHor*.72,uTop*.8+.12*uHor,.45)${KIND===4?'*vec3(.62,.5,.5)+vec3(.2,.06,.015)*exp(-y*6.)':''},hi=mix(uHor*1.1,uSunC,.62)*mix(.42,1.08,uDay)${KIND===4?'*vec3(.5,.36,.32)':''};hi+=uSunC*pow(s,8.)*.35;${KIND===6?'hi=mix(hi,vec3(1.,.56,.38),.45)*(.6+.55*uDay);':''}
        c=mix(c,mix(lo,hi,li),den*smoothstep(-.005,.1,y)*(1.-sun_*.4)*${(CL[1]*1.7).toFixed(2)});}}`:''}
+    ${KIND===5?STORM.SKY:''}
     if(sun_>.5)al=${LAMP};
     c=mix(c,c*.6+vec3(.2,.03,.04),uDanger*.45*pow(h,2.));c+=uFlash*uAcc*pow(h,4.)*.2;gl_FragColor=vec4(c,al);}`}));
   sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);

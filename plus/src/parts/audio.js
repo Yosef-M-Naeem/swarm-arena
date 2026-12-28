@@ -437,6 +437,7 @@ const EV_SFX={
  mevn(x){auVoice({w:'tri',f:auMtof(57),f2:auMtof(45),gl:.12,d:.14,v:.035,lp:1500,pan:auPanX(x)})},
  mevb(x){const pan=auPanX(x);[64,69,74].forEach((m,j)=>auVoice({w:'p12',f:auMtof(m),at:j*.03,d:.08,v:.02,lp:4000,pan}))},
  mevx(x,s){if(!auRate('mevx',.06))return;const pan=auPanX(x);auVoice({w:'sine',f:52,f2:240,gl:.16,a:.01,d:.3,v:.13,pan,must:1});auVoice({w:'noise',a:.04,d:.45,v:.035,bp:400,bp2:3600,gl:.3,pan,rv:.5});[81,88].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),f2:auMtof(m+7),gl:.3,at:.06+j*.05,d:.4,v:.014,pan,rv:.6,ec:.3}))},
+ mevk(x){STORM.sfx.wave(x)},mevu(x){STORM.sfx.sling(x)},
  mevc(x){auVoice({w:'noise',a:.25,d:.6,v:.022,bp:900,bp2:4200,gl:.7,pan:auPanX(x),rv:.4})},
  use(x,s,e){const me=e?.[1]===0,v=me?1:.4,k=e?.[2];
   if(k==='bomb'){auVoice({w:'p25',f:auMtof(52),f2:auMtof(40),gl:.15,d:.18,v:.05*v,lp:1800,must:me});auVoice({w:'noise',d:.12,v:.02*v,bp:2500,must:me})}

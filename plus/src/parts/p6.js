@@ -275,7 +275,7 @@ function applySnap(m,E){
  if(m.ph==='over'){$('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';mode(false);renderLobby()}
 }
 // Guest-side ball motion between snapshots; my own returns and solid walls show at once
-function guestBall(b,dt){const c=room.c;for(let left=dt;left>1e-4;left-=.008){const h=Math.min(.008,left);if(Math.hypot(b.x,b.y)>=A+8)return;if(b.spn)Engine.curve(b,h);b.x+=b.vx*h;b.y+=b.vy*h;Engine.clear(room,b,true);
+function guestBall(b,dt){const c=room.c;for(let left=dt;left>1e-4;left-=.008){const h=Math.min(.008,left);if(Math.hypot(b.x,b.y)>=A+8)return;if(STORM.guestBall(b,h))continue;if(b.spn)Engine.curve(b,h);b.x+=b.vx*h;b.y+=b.vy*h;Engine.clear(room,b,true);
   for(let s=0;s<room.N;s++){if(room.P[s].lives>0)continue;const ly=-b.x*c.sn[s]+b.y*c.cs[s],vn=-b.vx*c.sn[s]+b.vy*c.cs[s];if(ly>c.A-10&&vn>0){b.vx+=2*vn*c.sn[s];b.vy-=2*vn*c.cs[s]}}}}
 function guestPaddles(dt){for(let i=1;i<room.N;i++){const p=room.P[i];if(p.nu==null)continue;p.nu+=(p.vu||0)*dt*.6;p.u+=(p.nu-p.u)*(1-Math.exp(-dt*22))}}
 function netClientTick(dt){
@@ -283,7 +283,7 @@ function netClientTick(dt){
  const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=LOADOUT.move(room,0,MEV.move(room,0,Engine.glide(p,tg,mx,dt),dt),dt);
  if(p.lives>0){const u0=p.u;p.u=Math.max(-lim,Math.min(lim,p.u+mv));p.vu=(p.u-u0)/Math.max(dt,1e-3);if(!mv||Math.abs(p.u)>=lim)p.v0=p.vu}
  if(p.fire){Net.fireN++;p.fire=false}
- guestPaddles(dt);const k=1-Math.exp(-dt*13);
+ guestPaddles(dt);STORM.guest(dt);const k=1-Math.exp(-dt*13);
  for(const b of room.balls){
   if(b.z>0){b.vz=(b.vz||0)-(b.t==='mr'?520:1500)*dt;b.z=Math.max(0,b.z+b.vz*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;continue}
   if(b.ox||b.oy){b.x-=b.ox*k;b.y-=b.oy*k;b.ox*=1-k;b.oy*=1-k}if(b.cz>0)b.cz-=dt;

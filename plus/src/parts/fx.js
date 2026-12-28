@@ -257,20 +257,20 @@ function make(o){
  const stars=Array.from({length:6},()=>({t:9,x:0,y:0,z:0,a:0,b:0,c:0}));let sti=0;const starC=new THREE.Color(0xfff4e0);
  function far(x,y,z,a,b,c){Object.assign(stars[sti=(sti+1)%6],{t:0,x,y,z,a,b,c})}
  // ---------- 7. sandstorm: sheets of dust sliding over each other, billows and grit inside the same wedge as before ----------
- const LIM=.34; // cos of half the wedge: the same number MEV.hidden uses
+ const LIM=STORM.LIM,HA=Math.acos(LIM)+.035; // cos of half the wedge: the same number MEV.hidden uses
  let storm=null;
- if(KIND===2){const g=new THREE.InstancedBufferGeometry(),s=new THREE.CircleGeometry(A+58,40,-1.26,2.52);const P=[];{const nr=5,na=36;for(let j=0;j<=nr;j++)for(let i=0;i<=na;i++)P.push(j/nr,(i/na*2-1)*1.27,0);const X=[];for(let j=0;j<nr;j++)for(let i=0;i<na;i++){const a=j*(na+1)+i;X.push(a,a+1,a+na+1,a+1,a+na+2,a+na+1)}g.setIndex(X)}s.dispose();
+ if(KIND===2){const g=new THREE.InstancedBufferGeometry(),s=new THREE.CircleGeometry(A+58,3);const P=[];{const nr=5,na=36;for(let j=0;j<=nr;j++)for(let i=0;i<=na;i++)P.push(j/nr,(i/na*2-1)*HA,0);const X=[];for(let j=0;j<nr;j++)for(let i=0;i<na;i++){const a=j*(na+1)+i;X.push(a,a+1,a+na+1,a+1,a+na+2,a+na+1)}g.setIndex(X)}s.dispose();
   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));const LY=QL==='low'?3:6,la=new Float32Array(LY);for(let i=0;i<LY;i++)la[i]=(i+.5)/LY;g.setAttribute('ly',new THREE.InstancedBufferAttribute(la,1));
   const u={uK:{value:0},uAng:{value:0},uDir:{value:1},uFlow:{value:0},uC1:{value:new THREE.Color(0xe6bf86)},uC2:{value:new THREE.Color(0xa8733f)}};
   const m=mesh(g,mat(`attribute float ly;uniform float uAng,uK;varying vec2 vP;varying float vL,vA_,vR;varying vec3 vW;${FLG}void main(){float r=mix(36.,${(A+58).toFixed(1)},position.x),a=uAng+position.y;vec2 p=vec2(cos(a),sin(a))*r;vP=p;vL=ly;vA_=position.y;vR=r;vec4 w=modelMatrix*vec4(p.x,min(fl(p),20.)+10.+ly*100.,p.y,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
    `uniform float uT,uK,uDir,uFlow,uFp;uniform vec3 uC1,uC2,uLit,uAmb;varying vec2 vP;varying float vL,vA_,vR;varying vec3 vW;${NZ}void main(){float w=uFlow*(.8+vL*.7)*uDir;vec2 q=mat2(cos(w),sin(w),-sin(w),cos(w))*vP;float a=atan(q.y,q.x),lr=log(vR);vec2 s=vec2(cos(a+lr*.5),sin(a+lr*.5));
-     float n=fb(q*.011+vL*7.+.6*fb(q*.02+vL*3.)),st=n1(vec2(vR*.075+vL*9.,dot(s,vec2(3.,5.))*2.6))*.6+n1(vec2(vR*.17+vL*4.,s.x*9.+s.y*6.))*.4,e=smoothstep(1.26,1.1,abs(vA_)+.16*(n-.45))*smoothstep(36.,80.,vR)*smoothstep(${(A+58).toFixed(1)},${(A+18).toFixed(1)},vR+n*20.);
+     float n=fb(q*.011+vL*7.+.6*fb(q*.02+vL*3.)),st=n1(vec2(vR*.075+vL*9.,dot(s,vec2(3.,5.))*2.6))*.6+n1(vec2(vR*.17+vL*4.,s.x*9.+s.y*6.))*.4,e=smoothstep(${HA.toFixed(3)},${(HA-.15).toFixed(3)},abs(vA_)+.16*(n-.45))*smoothstep(36.,80.,vR)*smoothstep(${(A+58).toFixed(1)},${(A+18).toFixed(1)},vR+n*20.);
      float o=e*uK*(.1+.23*smoothstep(.28,.72,n*.75+st*.35))*${(6/LY).toFixed(2)};vec3 V=normalize(cameraPosition-vW);o*=smoothstep(.03,.3,abs(V.y));vec3 c=mix(uC2,uC1,clamp(n*1.1+st*.4-.1+vL*.15,0.,1.))*(uAmb*.6+uLit*.72);gl_FragColor=vec4(c*o,o);}`,u,{side:THREE.DoubleSide}),2);m.visible=false;
   const bil=air({n:64,box:A+60,y0:6,y1:120,size:78,pic:2,col:0xe0b67e,col2:0xb98650,alpha:.26,glow:0,sway:16,vel:[0,0,0]},2.1),grit=air({n:900,box:A+60,y0:3,y1:150,size:1,pic:0,col:0xfae6c4,col2:0xc89458,alpha:.8,glow:.1,sway:9,vel:[0,0,0]},2.2);
   storm={m,u,k:0,step(k,ang,dir,dt){m.visible=k>.02;u.uK.value=k;u.uAng.value=ang;u.uDir.value=dir;u.uFlow.value+=dt*.55*(RED?.5:1);for(const a of [bil,grit]){a.set(k>.02?k:0);a.u.uSec.value.set(ang,LIM-.02,1);const v=a===bil?70:240;a.u.uVel.value.set(-Math.sin(ang)*dir*v,-6,Math.cos(ang)*dir*v);a.u.uP.value.w=a===grit?.03:0}}}}
  // hurricane: rain and spray thrown the way the deck tips
  const gust=KIND===5?air({n:900,box:A+120,y0:2,y1:260,size:.8,pic:1,col:0xe4f6fa,alpha:.42,glow:.4,sway:0,stretch:.02,vel:[0,-700,0]}):null,mist=KIND===5?air({n:46,box:A+60,y0:4,y1:70,size:62,pic:2,col:0xe8f6f8,alpha:.1,glow:.2,sway:12,vel:[0,0,0]}):null;
- function rainWind(on,x,z){if(!gust)return;const k=on?1:0;gust.set(k*Math.min(1,amt/Q));mist.set(k);if(on){gust.u.uVel.value.set(x*760,-620,z*760);mist.u.uVel.value.set(x*300,0,z*300)}}
+ function rainWind(on,x,z){if(!gust)return;const k=+on;gust.set(k*Math.min(1,amt/Q));mist.set(k);if(on){gust.u.uVel.value.set(x*760,-620,z*760);mist.u.uVel.value.set(x*300,0,z*300)}}
  // ---------- 8. models for the map events ----------
  // ice: clear facets with a bright rim. unit width; frozen paddles stretch it, pillars stand it up
  const iceMat=mat(`varying vec3 vW,vL;void main(){vL=position;vec4 p=vec4(position,1.);
@@ -388,7 +388,7 @@ function make(o){
    // corners between two frames come from the engine's own short memory
    if(live&&b.trail&&!z&&s.ck>=0)for(let j=Math.max(0,b.trail.length-8);j<b.trail.length-1;j++){const t=b.trail[j];if(t[2]>s.ck+.004)push(s,t[0],fl(t[0],t[1])+BR0,t[1],T-Math.max(0,clock-t[2]))}
    s.ck=live?clock:-1;push(s,b.x,h,b.y,T);s.x=b.x;s.y=b.y;
-   if(b.web||b.cap===0&&FP||MEV.hidden(room,b.x,b.y))continue;
+   if(b.web>0&&b.web<9||b.cap===0&&FP||MEV.hidden(room,b.x,b.y))continue;
    const sp=Math.hypot(b.vx||0,b.vy||0),R0=(BALL_TYPES[q]?.r||10)/10*BR0,m=cl((sp-140)/420,0,1);
    if(b.t==='gh'&&!Engine.ghostVis(room,b))continue;
    if(q==='co')ribbon(s,b.x,h,b.y,.62,R0*1.05,.86,.95,1,.66,1,.9,o_.r*.6+.2,o_.g*.6+.25,o_.b*.6+.4);
@@ -453,7 +453,7 @@ function make(o){
   partM.visible=T<pEnd;if(!partM.visible&&!wrap)pi=pTop=0;if(wrap){lo=0;hi=PN-1}if(hi>=0){const u=pb.updateRange;if(u.count!==-1){lo=Math.min(lo,u.offset/ST);hi=Math.max(hi,(u.offset+u.count)/ST-1)}u.offset=lo*ST;u.count=(hi-lo+1)*ST;pb.needsUpdate=true}pg.instanceCount=wrap||full?PN:Math.max(1,pTop);if(wrap){full=true}wrap=false;lo=PN;hi=-1;if(!partM.visible&&full){full=false;pi=pTop=0}
  }
  let full=false;
- const api_={burst,emit,ring,shell,trail,smoke,event,frame,weather,far,storm,rainWind,jets,volcano,spider,hatG,sirenG,iceA,iceMat,stat:{d:0,g:0,r:0},DK,amount:()=>amt,
+ const api_={burst,emit,ring,shell,trail,smoke,event,frame,weather,far,storm,rainWind,kit:{mesh,mat,air,quadG,FLG,PXG,SPF},jets,volcano,spider,hatG,sirenG,iceA,iceMat,stat:{d:0,g:0,r:0},DK,amount:()=>amt,
   scorch:(x,y,r=60,life=10)=>mark(DK.scorch,x,y,r,life,.8,0),frost:(x,y,r=80,life=5,col=ICE)=>mark(DK.frost,x,y,r,life,.8,col),
   // for one frame (call again every frame): a dome, a floor picture, a line. Heights here are above the floor
   dome:(x,y,z,r,o=NO)=>{setCol(o.col);dome(o.kind==='shield'?0:o.kind==='wave'?1:2,x,fl(x,y)+z,y,r,o.flat??1,o.k??0,o.alpha??1,tcc,o.glow??.5)},

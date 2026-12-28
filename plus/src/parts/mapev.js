@@ -5,9 +5,9 @@ const MAPEV={
  Volcano:{name:'ERUPTION',col:'#f07a3a',lines:['A VOLCANO RISES IN THE MIDDLE','KNOCK ITS FIREBALLS BACK INTO IT TO DESTROY IT'],goal:'HIT THE VOLCANO WITH FIREBALLS',tick:'THE GROUND IS SHAKING'},
  Glacier:{name:'DEEP FREEZE',col:'#9fdcf4',lines:['FROZEN BALLS ARE COMING','LET ONE IN AND YOUR PADDLE FREEZES FOR 2 SECONDS'],goal:'SCORE FROZEN BALLS TO FREEZE RIVALS',tick:'IT IS GETTING COLDER'},
  Space:{name:'BLACK HOLE',col:'#f2c48a',lines:['A BLACK HOLE CROSSES THE ARENA','IT BENDS EVERY BALL AND SLINGS THEM OUT 3X FASTER'],goal:'WATCH THE EVENT HORIZON',tick:'SPACE IS BENDING'},
- Desert:{name:'SANDSTORM',col:'#e0b070',lines:['A STORM CIRCLES THE ARENA','SAND BLOWS OVER PART OF THE MAP'],goal:'PLAY THROUGH THE STORM',tick:'THE WIND PICKS UP'},
+ Desert:{name:'TWIN TORNADOES',col:'#e0b070',lines:['TWO TORNADOES WANDER OVER THE SAND','THEY SUCK BALLS IN AND SLING THEM AT SOMEBODY'],goal:'WATCH FOR SLUNG BALLS',tick:'THE WIND PICKS UP'},
  City:{name:'MAFIA',col:'#e8c45a',lines:['THE ROULETTE PICKS ONE PLAYER AS THE MAFIA','NO WAVES, ONLY HIS BULLETS · KNOCK THEM BACK AT HIM'],goal:'',tick:'SIRENS IN THE DISTANCE'},
- Reef:{name:'HURRICANE',col:'#5ec8d8',lines:['THE WHOLE ARENA IS A SHIP IN A STORM','THE DECK TILTS WITH THE WIND AND EVERY BALL ROLLS DOWNHILL'],goal:'WATCH THE TILT',tick:'THE SEA IS RISING'},
+ Reef:{name:'HURRICANE',col:'#5ec8d8',lines:['BIG WAVES BREAK OVER THE DECK AND WASH THE BALLS ALONG','WIND AND THE TILTING DECK PUSH EVERY BALL'],goal:'WATCH THE WAVES AND THE TILT',tick:'THE SEA IS RISING'},
  Jungle:{name:'SPIDER NEST',col:'#b8d890',lines:['WEBS CATCH BALLS · A FULL WEB BURSTS','HIT THE SPIDER TO END IT, OR THEY ALL LET GO AT ONCE'],goal:'HIT THE SPIDER',tick:'SOMETHING IS CRAWLING'},
  Moon:{name:'METEOR SHOWER',col:'#cfe8ff',lines:['FAST COMETS AND BIG MOON ROCKS FLY IN FROM SPACE','ROCKS DEAL 1.5 DAMAGE'],goal:'ROCKS DEAL 1.5 DAMAGE',tick:'COMETS ON THE RADAR'}};
 const MEV_ST=['idle','warn','spin','on'];
@@ -26,7 +26,7 @@ const MEV=(()=>{
  const live=r=>!!r.me&&r.me.st!=='idle';
  const ev=(r,...e)=>r.ev.push(e),R=Math.round;
  const xpOf=r=>r.P.reduce((a,p)=>a+p.st.hits+p.st.saves*2+p.st.gf*3,0);
- const free=r=>r.balls.reduce((a,b)=>a+(b.web?0:1),0),count=(r,t)=>r.balls.reduce((a,b)=>a+(b.t===t?1:0),0);
+ const free=r=>r.balls.reduce((a,b)=>a+(b.web>0&&b.web<9?0:1),0),count=(r,t)=>r.balls.reduce((a,b)=>a+(b.t===t?1:0),0);
  const nextSeat=(r)=>{const al=alive(r);if(!al.length)return 0;r.me.rs=((r.me.rs??Math.floor(Math.random()*al.length))+1+Math.floor(Math.random()*2))%al.length;return al[r.me.rs]};
  function put(r,o){r.balls.push(mkBall({id:r.nid++,ev:1,...o}))}
  // a ball from the bowl (or the volcano's mouth) toward a living player
@@ -45,9 +45,9 @@ const MEV=(()=>{
   m.st='on';m.t=m.dur=Math.max(30,Math.min(60,+cfg.evDur||40));m.sp=0;m.by={};const L=m.dur/40;
   if(b==='Volcano'){m.hp=m.hpm=Math.round((5+n*1.9)*L)}
   else if(b==='Glacier'){for(const q of r.balls)if(!q.bomb&&Math.random()<.5)q.t='fr'}
-  else if(b==='Desert'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1}
+  else if(b==='Desert'){STORM.start(r);m.ang=m.a0+Math.PI/2}
   else if(b==='City'){m.boss=r.P[m.list[m.win]].lives>0?m.list[m.win]:al[Math.floor(Math.random()*n)];m.lit=m.boss;m.hp=m.hpm=Math.max(4,Math.round((HPB-n*HPN)*L));wide(r,m.boss,true);r.P[m.boss].shd=0;m.gt=1.2;r.balls=[];r.pu=[]} // the floor is cleared: from here on there are only his bullets
-  else if(b==='Reef'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1;m.sw=0}
+  else if(b==='Reef')STORM.start(r)
   else if(b==='Jungle'){const k=r.N<=4?3:4,a0=Math.random()*tau2;m.webs=Array.from({length:k},(_,i)=>({x:Math.cos(a0+i/k*tau2)*225,y:Math.sin(a0+i/k*tau2)*225,r:46,n:0,off:0}));m.hp=m.hpm=Math.round((3.5+n*.5)*L);m.spd={x:0,y:0,to:0,st:0}}
   else if(b==='Space'){m.ang=Math.random()*tau2;m.dir=Math.random()<.5?1:-1;m.spd=hole(m,0)}
   else if(b==='Moon')for(const q of r.balls)if(!q.bomb&&Math.random()<.5)q.t='mr';
@@ -85,9 +85,9 @@ const MEV=(()=>{
   else if(b==='Space'){const S=m.spd=hole(m,m.dur-m.t);if(m.t>1.5&&dry(r)&&!full(r)&&free(r)<sup(n)&&(m.sp-=dt)<=0){m.sp=1.3;const s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy-S.y,gx-S.x),sp=c.base(r.lv)*1.1;put(r,{x:S.x+Math.cos(a)*(HR+12),y:S.y+Math.sin(a)*(HR+12),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,cz:1.5,hcd:.8});ev(r,'mevx',R(S.x),R(S.y),-1)}}
   else if(b==='Moon'){if((m.sp-=dt)<=0&&!full(r)&&r.balls.reduce((a,b)=>a+(b.ev?1:0),0)<Math.min(sup(n)+1,half())){m.sp=rnd(1.4,2.4);const rock=Math.random()<.5,a=Math.random()*tau2,o=a+Math.PI+rnd(-.3,.3),D=c.A*1.95;
     put(r,{x:Math.cos(a)*D,y:Math.sin(a)*D,z:300,vz:rock?0:450,vx:Math.cos(o)*(rock?640:800),vy:Math.sin(o)*(rock?640:800),t:rock?'mr':'co',surge:rock?0:1.4});ev(r,'mevc',R(Math.cos(a)*D),R(Math.sin(a)*D),-1)}}
-  else if(b==='Desert'){m.ang+=m.dir*dt*tau2/16;supply(r,dt,sup(n))}
+  else if(b==='Desert'){STORM.tick(r);m.ang+=m.dir*dt*tau2/16;supply(r,dt,sup(n))}
   else if(b==='City'){if(r.P[m.boss].lives<=0)finish(r,1,-1)}
-  else if(b==='Reef'){m.ang+=m.dir*dt*.33;m.sw=Math.sin((m.dur-m.t)*1.05)*Math.min(1,(m.dur-m.t)/3);supply(r,dt,sup(n))}
+  else if(b==='Reef'){STORM.tick(r);supply(r,dt,sup(n))}
   else if(b==='Jungle'){
    m.webs.forEach((w,i)=>{if(w.off>0){w.off-=dt;return}if(w.n>=3&&(w.pop=(w.pop??.7)-dt)<=0){w.pop=null;letGo(r,w,i);w.off=7}});
    const S=m.spd;if(S.st>0)S.st-=dt;else{const w=m.webs[S.to],dx=w.x-S.x,dy=w.y-S.y,d=Math.hypot(dx,dy);if(d<8)S.to=(S.to+1+Math.floor(Math.random()*(m.webs.length-1)))%m.webs.length;else{S.x+=dx/d*95*dt;S.y+=dy/d*95*dt;S.a=Math.atan2(dy,dx)}}
@@ -110,8 +110,8 @@ const MEV=(()=>{
    const S=m.spd;if(!S||b.bomb)return false;if(b.hcd>0)b.hcd-=dt;const dx=S.x-b.x,dy=S.y-b.y,d=Math.hypot(dx,dy)||1;
    if(d<HR+br&&!(b.hcd>0)){const a=Math.atan2(b.vy,b.vx)+(Math.random()<.5?-1:1)*rnd(.6,1.9),sp=Math.min(1250,c0(r)*3);b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;b.x=S.x+Math.cos(a)*(HR+br+2);b.y=S.y+Math.sin(a)*(HR+br+2);b.surge=1.1;b.cz=2.6;b.hcd=1;b.hot=0;b.cap=-1;ev(r,'mevx',R(b.x),R(b.y),b.last)}
    else if(d<230&&!(b.hcd>0)){const f=Math.min(1500,1.3e7/(d*d))*dt;b.vx+=dx/d*f;b.vy+=dy/d*f}}
-  else if(k==='Desert'){const d=Math.hypot(b.x,b.y)||1;if(hidden(r,b.x,b.y)){b.vx+=-b.y/d*m.dir*110*dt;b.vy+=b.x/d*m.dir*110*dt}}
-  else if(k==='Reef'){b.vx+=Math.cos(m.ang)*m.sw*300*dt;b.vy+=Math.sin(m.ang)*m.sw*300*dt}
+  else if(k==='Desert'){const d=Math.hypot(b.x,b.y)||1;if(hidden(r,b.x,b.y)){b.vx+=-b.y/d*m.dir*110*dt;b.vy+=b.x/d*m.dir*110*dt}return STORM.ball(r,b,dt)}
+  else if(k==='Reef')return STORM.ball(r,b,dt)
   else if(k==='Jungle'){
    if(b.web){const w=m.webs[b.web-1];b.cap=-1;b.vx=b.vy=0;const a=b.id*2.4,tx=w.x+Math.cos(a)*17,ty=w.y+Math.sin(a)*17;b.x+=(tx-b.x)*Math.min(1,dt*9);b.y+=(ty-b.y)*Math.min(1,dt*9);return true}
    if(b.wcd>0)b.wcd-=dt;else if(!b.bomb)for(let i=0;i<m.webs.length;i++){const w=m.webs[i];if(w.off>0||w.n>=3||Math.hypot(b.x-w.x,b.y-w.y)>w.r)continue;b.web=i+1;w.n++;w.pop=null;b.cap=-1;b.hot=0;b.bolt=0;ev(r,'mevn',R(b.x),R(b.y),b.last);return true}
@@ -142,14 +142,14 @@ const MEV=(()=>{
  function move(r,s,d,dt){const p=r.P[s];if(p.fx?.ice>0){p.mv=0;return 0}
   if(isGun(r,s))return d*1.2;
   return d}
- const hidden=(r,x,y)=>is(r,'Desert')&&Math.hypot(x,y)>40&&Math.cos(Math.atan2(y,x)-r.me.ang)>.34;
+ const hidden=(r,x,y)=>is(r,'Desert')&&Math.hypot(x,y)>40&&Math.cos(Math.atan2(y,x)-r.me.ang)>STORM.LIM;
  const blind=(r,s,b)=>{if(!hidden(r,b.x,b.y))return false;const [x,y]=W(r,s,r.P[s].u,r.c.PY);return Math.hypot(b.x-x,b.y-y)>280}; // bots cannot see through sand either
  const target=(r,s)=>is(r,'Volcano')?[0,0]:is(r,'City')&&r.me.boss!==s?W(r,r.me.boss,rnd(-.6,.6)*r.c.G,r.c.A):is(r,'Jungle')&&Math.random()<.4?[r.me.spd.x,r.me.spd.y]:null;
  // ---- online: compact, world positions and seats are turned into the guest's view ----
- function pack(r){const m=r.me;if(!m)return 0;return [MEV_ST.indexOf(m.st),r3(m.bar),r1(m.t),r1(m.dur),r3(m.ang||0),r3(m.sw||0),m.hp|0,m.hpm|0,m.boss,m.lit,m.spd?[R(m.spd.x),R(m.spd.y),r3(m.spd.a||0),m.spd.st>0?1:0]:0,m.webs.map(w=>[R(w.x),R(w.y),w.off>0?1:0,w.n]),m.dir||1]}
+ function pack(r){const m=r.me;if(!m)return 0;return [MEV_ST.indexOf(m.st),r3(m.bar),r1(m.t),r1(m.dur),r3(m.ang||0),r3(m.sw||0),m.hp|0,m.hpm|0,m.boss,m.lit,m.spd?[R(m.spd.x),R(m.spd.y),r3(m.spd.a||0),m.spd.st>0?1:0]:0,m.webs.map(w=>[R(w.x),R(w.y),w.off>0?1:0,w.n]),m.dir||1,STORM.pack(r)]}
  function unpack(r,a,my,Rr){if(!Array.isArray(a))return;const m=r.me||(r.me=fresh()),rot=my*tau2/r.N,L=(x,y)=>Engine.toL(r.c,my,x,y);
   m.st=MEV_ST[a[0]]||'idle';m.bar=a[1];m.t=a[2];m.dur=a[3];m.ang=a[4]-rot;m.sw=a[5];m.hp=a[6];m.hpm=a[7];m.boss=Rr(a[8]);m.lit=Rr(a[9]);m.dir=a[12];
-  if(a[10]){const [x,y]=L(a[10][0],a[10][1]);m.spd={x,y,a:a[10][2]-rot,st:a[10][3]}}else m.spd=null;m.webs=(a[11]||[]).map(w=>{const [x,y]=L(w[0],w[1]);return {x,y,r:46,off:w[2],n:w[3]}});m.up=Math.min(1,(m.dur-m.t)/1.6)}
+  if(a[10]){const [x,y]=L(a[10][0],a[10][1]);m.spd={x,y,a:a[10][2]-rot,st:a[10][3]}}else m.spd=null;m.webs=(a[11]||[]).map(w=>{const [x,y]=L(w[0],w[1]);return {x,y,r:46,off:w[2],n:w[3]}});m.up=Math.min(1,(m.dur-m.t)/1.6);STORM.unpack(r,a[13],rot)}
  return {full,waveBalls,tick,ball,goal,gun,isGun,move,hold,type,live,is,hidden,blind,target,reset,force,info,pack,unpack,alive,VR,
   HR,trail:b=>b.t==='co'?70:b.cz>0?56:b.t==='mr'?30:16,life:b=>b.t==='co'?.7:b.cz>0?.55:b.t==='mr'?.28:.11}
 })();
