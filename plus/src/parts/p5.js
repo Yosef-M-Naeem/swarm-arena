@@ -39,14 +39,15 @@ function paintField(){
 // 3D view: only the name of the goal the aim line reaches (the line itself is drawn by fx.js)
 function aimName(){const h=room.P[0];if(FPV.in||!(h.mag&&!h.pulse||MEV.isGun(room,0))||h.lives<=0)return;
  let [x,y]=aimOrigin(h),dx=sin(h.aim*1.48),dy=-cos(h.aim*1.48);const c=room.c;
- for(let i=0;i<2;i++){const [u,v,ix]=Engine.rayHit(c,x,y,dx,dy);if(room.P[ix].lives>0&&Math.abs(u*c.cs[ix]+v*c.sn[ix])<c.G){const b=fieldPoint(u,v,14);ptext(names[ix],b[0],b[1]-20,W<520?1:1.5,C[ix],'center');return}
+ for(let i=0;i<2;i++){const [u,v,ix]=Engine.rayHit(c,x,y,dx,dy);if(room.P[ix].lives>0&&Math.abs(u*c.cs[ix]+v*c.sn[ix])<c.G){const b=fieldPoint(u,v,14);stext(names[ix],b[0],b[1]-20,W<520?1:1.5,C[ix]);return}
   const nx=-c.sn[ix],ny=c.cs[ix],q=dx*nx+dy*ny;dx-=2*q*nx;dy-=2*q*ny;x=u-nx*2;y=v-ny*2}}
 function pixelRing(x,y,r,c,w){const n=Math.max(8,Math.floor(r/5));g.fillStyle=c;for(let i=0;i<n;i++){const a=i/n*tau;g.fillRect(Math.round(x+Math.cos(a)*r-w/2),Math.round(y+Math.sin(a)*r*squashFx-w/2),w,w)}}
 let squashFx=.6;
 const BUILT=document.createElement('div');BUILT.id='built';BUILT.hidden=true;BUILT.setAttribute('role','status');BUILT.textContent='Building the world…';document.body.append(BUILT);
 function frame(now){
  syncFields();
- let rdt=Math.min(.1,(now-last)/1000);last=now;
+ let rdt=Math.max(0,Math.min(.1,(now-last)/1000));last=now; // never below 0: a frame stamped before the world was built would hold the balls still for that long
+
  const built=!view||view.ready();if(BUILT.hidden!==built)BUILT.hidden=built;
  const run=(built||!!Net.role)&&!paused&&(!panel.open||Net.role==='host')&&!$('draft').open,guest=Net.role==='client'&&playing;
  if(guest){if(run)input(rdt);else room.P[0].fire=false;netClientTick(rdt);UIP.ev();events()}

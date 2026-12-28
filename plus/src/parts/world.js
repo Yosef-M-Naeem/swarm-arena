@@ -217,7 +217,7 @@ const WORLD=(()=>{
    skyU.uMoonD.value.set(.42,mix(-.1,.24,ss(.2,.7,o.night)),-.86).normalize();
    U.uSunC.value.copy(sun.color).multiplyScalar(moon||KIND===1?1:mix(.3,1,o.day)*(KIND===6?1.3:1.08));const am=KIND===1?.5:moon?.3:mix(.36,.62,o.day);U.uAmbS.value.copy(hemi.color).lerp(U.uTop.value,KIND===6?.42:.24).multiplyScalar(am*1.12);U.uAmbG.value.copy(hemi.groundColor).multiplyScalar(am*1.1);
    if(stars){stars.material.uniforms.uAmt.value=(PAL.stars===1?1:Math.max(PAL.stars||0,o.night*1.3)*SN*1.6)*(1+o.flash*.4);stars.rotation.y=T*TW*.0035;stars.visible=stars.material.uniforms.uAmt.value>.03}
-   const w=VFX.opt.world??1;for(const l of life){const k=Math.min(1,w*(l[3]?.7:1)),n=Math.round(l[1]*k);l[2].visible=n>0;if(l[3])l[0].setDrawRange(0,n);else l[0].instanceCount=n}
+   const w=VFX.opt.world??1;for(const l of life){const k=Math.min(1,w*(l[3]?.7:1))*(l[3]?o.thin??1:1),n=Math.round(l[1]*k);l[2].visible=n>0;if(l[3])l[0].setDrawRange(0,n);else l[0].instanceCount=n}
    for(const f of G.tick)f(T*TW,o);AD.tick(T*TW,o)}
   // after the camera of this frame is known
   function seen(cam){sky.position.copy(cam.position);if(stars)stars.position.copy(cam.position);cam.getWorldDirection(F);U.uCamF.value.copy(F);U.uVeil.value.x=Math.max(300,-cam.position.dot(F));U.uPx.value=pxH*cam.projectionMatrix.elements[5]*.5;AD.frame(cam)}
