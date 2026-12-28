@@ -170,31 +170,6 @@ function retroView(){
 
  // ---------- voxel builder: function -> merged boxes, hidden faces culled, vertex colours ----------
  const NB=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
- function voxF(X,Y,Z,f,sx,sy,sz,palette){
-  const solid={p:[],n:[],c:[],k:[]},glow={p:[],n:[],c:[]};
-  const grid=new Map(),at=(x,y,z)=>grid.get(x+','+y+','+z);
-  for(let x=0;x<X;x++)for(let y=0;y<Y;y++)for(let z=0;z<Z;z++){const ch=f(x-(X-1)/2,y,z);if(palette[ch])grid.set(x+','+y+','+z,ch)}
-  const B=Math.min(sx,sy,sz)*(LO||RETRO?0:.17),H=[sx/2,sy/2,sz/2],AX=[[1,2],[1,2],[0,2],[0,2],[0,1],[0,1]];
-  for(const [k,ch] of grid){
-   const [x,y,z]=k.split(',').map(Number),spec=palette[ch],t=spec.glow?glow:solid,cc=spec.c,C0=[(x-(X-1)/2)*sx,y*sy,(z-(Z-1)/2)*sz],K=spec.m||0;
-   const same=(a,b,c)=>{const n=at(a,b,c);return n&&!palette[n].glow===!spec.glow},put=(p,n,k)=>{t.p.push(p[0],p[1],p[2]);t.n.push(n[0],n[1],n[2]);t.c.push(cc.r*k,cc.g*k,cc.b*k);t.k?.push(K)};
-   const tri=(a,b,c,n,k)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];if((u[1]*v[2]-u[2]*v[1])*n[0]+(u[2]*v[0]-u[0]*v[2])*n[1]+(u[0]*v[1]-u[1]*v[0])*n[2]<0)[b,c]=[c,b];put(a,n,k);put(b,n,k);put(c,n,k)};
-   // corner of face fI on side (su, sv): pulled in along every free edge, so the bevel has room
-   const open=NB.map(o=>!same(x+o[0],y+o[1],z+o[2])),side=(a,s)=>a*2+(s<0?1:0),corner=(fI,su,sv)=>{const [u,v]=AX[fI],p=[...C0],a=fI>>1;p[a]+=(fI%2?-1:1)*H[a];p[u]+=su*(H[u]-(open[side(u,su)]?B:0));p[v]+=sv*(H[v]-(open[side(v,sv)]?B:0));return p};
-   for(let fI=0;fI<6;fI++){if(!open[fI])continue;const o=NB[fI],[u,v]=AX[fI],e=[0,0,0],f2=[0,0,0],q=[];
-    for(const [su,sv] of [[-1,-1],[1,-1],[1,1],[-1,1]]){let k=1; // baked: corners are darker
-     if(!spec.glow){e[u]=su;f2[v]=sv;const a=at(x+o[0]+e[0],y+o[1]+e[1],z+o[2]+e[2])?1:0,b=at(x+o[0]+f2[0],y+o[1]+f2[1],z+o[2]+f2[2])?1:0,d=at(x+o[0]+e[0]+f2[0],y+o[1]+e[1]+f2[1],z+o[2]+e[2]+f2[2])?1:0;k=a&&b?.6:1-.13*(a+b+d)}q.push([corner(fI,su,sv),k])}
-    const T=(a,b,c)=>{const n=o,A=[q[a][0],q[b][0],q[c][0]],k=[q[a][1],q[b][1],q[c][1]],m=[A[1][0]-A[0][0],A[1][1]-A[0][1],A[1][2]-A[0][2]],w=[A[2][0]-A[0][0],A[2][1]-A[0][1],A[2][2]-A[0][2]],i=(m[1]*w[2]-m[2]*w[1])*n[0]+(m[2]*w[0]-m[0]*w[2])*n[1]+(m[0]*w[1]-m[1]*w[0])*n[2]<0?[0,2,1]:[0,1,2];for(const j of i)put(A[j],n,k[j])};
-    T(0,1,2);T(0,2,3);if(!B)continue;
-    // bevels: one strip along every free edge, shared by two faces; the lower face number draws it
-    for(const [w,o2] of [[u,v],[v,u]])for(const s of [-1,1]){const g2=side(w,s);if(!open[g2]||g2<fI)continue;const c=(f,r)=>{const [a,b]=AX[f],q1=f===fI?[w,s]:[fI>>1,fI%2?-1:1];return corner(f,a===o2?r:q1[1],b===o2?r:q1[1])},n=[0,0,0];n[fI>>1]=(fI%2?-1:1)*.7071;n[w]=s*.7071;
-     const a=c(fI,-1),b=c(fI,1),d=c(g2,-1),f=c(g2,1);tri(a,b,f,n,1.04);tri(a,f,d,n,1.04);
-     for(const r of [-1,1]){const g3=side(o2,r);if(open[g3]){if(g3>g2){const m=[...n];m[o2]=r*.7071;const c3=(()=>{const [a,b]=AX[g3],V=ax=>ax===(fI>>1)?(fI%2?-1:1):s;return corner(g3,V(a),V(b))})();tri(r<0?a:b,r<0?d:f,c3,m,1.04)}}
-      else{const w2=NB[g3],free=f=>!same(x+w2[0]+NB[f][0],y+w2[1]+NB[f][1],z+w2[2]+NB[f][2]);if(free(fI)&&free(g2))continue;const m=[0,0,0];m[o2]=r;const V=[...C0];V[fI>>1]+=(fI%2?-1:1)*H[fI>>1];V[w]+=s*H[w];V[o2]+=r*H[o2];tri(r<0?a:b,r<0?d:f,V,m.map(q=>-q),.6);tri(r<0?a:b,r<0?d:f,V,m,.6)}}}}
-  }
-  const mk=d=>{if(!d.p.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(d.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(d.n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(d.c,3));if(d.k)g.setAttribute('aK',new THREE.Float32BufferAttribute(d.k,1));return g};
-  return {solid:mk(solid),glow:mk(glow)};
- }
  // Every solid material: reflections of the surroundings, an optional clear coat (define COAT), local lamp light, light on the edges you
  // look along, and air between you and the far landscape. RIM (the platform) adds panel seams, dirt running down and light from the goals.
  // KINDS (voxel models): attribute aK = 0 paint, 1 rubber, 2 glass, 3 metal.
@@ -250,7 +225,6 @@ function retroView(){
  const voxNew=()=>{const m=fxMat(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:0}));m.defines.KINDS=1;return m},voxMat=voxNew();
  const lampMat=o=>new THREE.MeshBasicMaterial(Object.assign({opacity:LAMP},o)); // a real light: it glows softly in the final picture
  const voxGlow=lampMat({vertexColors:true});
- function voxMesh(v,parent,shadow=true){const g=new THREE.Group();if(v.solid){const m=new THREE.Mesh(v.solid,voxMat);m.castShadow=shadow;g.add(m)}if(v.glow)g.add(new THREE.Mesh(v.glow,voxGlow));parent?.add(g);return g}
 
  // ---------- station platform: outlines [distance out, height] swept around the polygon, every edge bevelled ----------
  function prism(L){
@@ -411,42 +385,12 @@ function retroView(){
  world.add(pips);
 
  // ---------- the paddle ship: 23 x 7 voxels, white hull, seat-coloured wings, cockpit, engines ----------
- const shipF=(x,y,z)=>{const ax=Math.abs(x);
-  if(y===0)return (ax<=10&&z>=1&&z<=5)||(ax<=11&&z>=2&&z<=4)?'k':'';
-  if(y===1){if(z===0)return ax<=9?'w':'';
-   if(z===6)return ax<=4?(ax===2?'e':'k'):(ax===7?'e':ax<=8&&ax>=6?'k':'');
-   if(ax<=4)return 'w';if(ax<=11&&!(ax===11&&(z<2||z>4)))return ax===5?'k':'p';return ''}
-  if(y===2){if(z===0)return ax<=8?'l':'';
-   if(ax<=1&&z>=1&&z<=3)return 'c';if(ax<=3&&z>=1&&z<=5)return 'w';
-   if(ax>=9&&ax<=10&&z>=3&&z<=5)return 'p';if(ax>=6&&ax<=8&&z>=2&&z<=4)return 'd';return ''}
-  if(y===3){if(ax===0&&z>=2&&z<=3)return 'c';if(ax===10&&z>=4&&z<=5)return 'd';if(ax===0&&z>=4&&z<=5)return 'd';return ''}
-  return ''};
- // paddle skins (SKINS.paddle): same 23x7 footprint so the hitbox reads identically
- const SHIPS={classic:shipF,
-  shuttle:(x,y,z)=>{const ax=Math.abs(x);
-   if(y===0)return ax<=9&&z>=1&&z<=5?'k':'';
-   if(y===1){if(z===0)return ax<=6?'w':'';if(z===6)return ax<=3?(ax===2?'e':'k'):'';return ax<=10&&!(ax===10&&(z<2||z>4))?(ax>=8?'p':'w'):''}
-   if(y===2){if(ax<=2&&z>=1&&z<=3)return 'c';if(ax<=5&&z>=1&&z<=5)return 'w';if(ax>=9&&ax<=10&&z>=2&&z<=5)return 'p';return ''}
-   if(y===3)return ax===0&&z>=3&&z<=6?'p':ax<=1&&z===2?'c':'';
-   if(y===4)return ax===0&&z>=4&&z<=6?'d':'';return ''},
-  hover:(x,y,z)=>{const ax=Math.abs(x);
-   if(y===0)return ax<=11&&z>=1&&z<=5?(ax>=9?'d':'k'):'';
-   if(y===1)return ax<=11&&!(ax===11&&(z===0||z===6))?(z===3||ax>=9?'p':'w'):'';
-   if(y===2)return ax<=1&&z>=2&&z<=4?'c':ax>=9&&ax<=10&&z>=2&&z<=4?'e':'';return ''},
-  retro:(x,y,z)=>{const ax=Math.abs(x);if(y>2||ax>11||z<2||z>4)return '';return ax>=10?'p':y===2?'l':'w'},
-  hauler:(x,y,z)=>{const ax=Math.abs(x);
-   if(y===0)return ax<=11&&z>=1&&z<=5?'k':'';
-   if(y===1){if(ax>11)return '';if(z===6)return ax===3||ax===8?'e':ax<=10?'k':'';return ax===11||z===0?'d':'p'}
-   if(y===2){if(ax<=1&&z>=1&&z<=3)return 'c';return ((ax>=3&&ax<=5)||(ax>=7&&ax<=10))&&z>=2&&z<=5?'w':''}
-   if(y===3)return ax>=3&&ax<=4&&z>=3&&z<=4?'l':ax>=8&&ax<=9&&z>=2&&z<=3?'l':'';return ''}};
- const shipPal=sc=>({w:{c:col(0xecebe6)},l:{c:col(0xc8c8cc)},k:{c:col(0x2a2c38),m:1},p:{c:sc},d:{c:sc.clone().multiplyScalar(.62)},c:{c:col(0x1c3454),m:2},g:{c:col(0x9ea3b2),m:3},s:{c:sc.clone().multiplyScalar(.95).lerp(col(0xffffff),.26)},e:{c:sc.clone().lerp(col(0xffffff),.45),glow:1}});
  const seats=[];
  const GSEG=12,gateGeo=new THREE.BoxGeometry(1,3,3),wallG=GFX.join([[BX(2*G-8,46,26,3),M4(0,0,A+13)],...[-2,-1,0,1,2].map(j=>[BX(2*G*.17,30,5,2),M4(j*G*.385,-1,A-1)])]),fieldGeo=new THREE.PlaneGeometry(1,1);
  const NIL=new THREE.Matrix4().makeScale(0,0,0),sockM=[],fieldI=(()=>{const g=fieldGeo.clone();g.setAttribute('iC',new THREE.InstancedBufferAttribute(new Float32Array(N*4),4));const o=new THREE.InstancedMesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,vertexShader:'attribute vec4 iC;varying vec4 v;void main(){v=iC;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'varying vec4 v;void main(){gl_FragColor=v;}'}),N);o.frustumCulled=false;world.add(o);return o})(),
   setF=(j,c,a)=>{const q=fieldI.geometry.attributes.iC.array;j*=4;q[j]=c.r;q[j+1]=c.g;q[j+2]=c.b;q[j+3]=a},segI=new THREE.InstancedMesh(BX(2*G/GSEG-1.6,5.4,4.6,1.7,LO?1:2),lampMat(),N*GSEG),sockI=new THREE.InstancedMesh(BX(2*G,1.2,6.4,.5,1),part(0xffffff,.3,.5),N);segI.frustumCulled=sockI.frustumCulled=false;world.add(segI,sockI);
  for(let s=0;s<N;s++){
   const g=new THREE.Group();g.rotation.y=-s*TH;world.add(g);const sc=PC[s];
-  const pal=shipPal(sc);
   const ship=HULL.make(SHIP.of(s),sc,voxMat,voxGlow);g.add(ship);
   const gateM=new THREE.MeshBasicMaterial({color:sc});const gate=new THREE.Mesh(gateGeo,gateM);gate.scale.set(2*G,1,1);gate.position.set(0,fl(0,A)+2,A);g.add(gate);gate.scale.y=.001;
   // goal strip as 12 bricks that crack off as lives drop and pop back when healed
