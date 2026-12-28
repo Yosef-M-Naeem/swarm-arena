@@ -48,23 +48,23 @@ const COCKPIT=(()=>{
   for(let i=0;i<n*n;i++){const v=Math.round((.95+.1*(a[i]-.5))*255);I.data.set([v,v,v,255],i*4)}x.putImageData(I,0,0);
   const T=new THREE.CanvasTexture(t);T.wrapS=T.wrapT=THREE.RepeatWrapping;T.minFilter=THREE.LinearMipmapLinearFilter;T.magFilter=THREE.LinearFilter;return T}
 
- // body = ship class id. make(env): one cockpit per arena view. env: sun (the key light), low (low quality: no light patches), world (arena group), renderer, PC (seat colours), PAL (arena palette), shipFn (voxel design of your ship), fl (floor height), vox(f) (the ship as a bevelled model), mat() (a new lacquer / metal / glass material for it)
- function make({world,renderer,PC,PAL,shipFn,body,fl,sun,low,vox,mat}){
+ // body = ship class id or design string. make(env): one cockpit per arena view. env: sun (the key light), low (low quality: no light patches), world (arena group), renderer, PC (seat colours), PAL (arena palette), fl (floor height), mat() (a new lacquer / metal / glass material for it)
+ function make({world,renderer,PC,PAL,body,fl,sun,low,mat}){
   const gl=renderer.getContext(),me=PC[0].clone(),hex=k=>'#'+k.getHexString(),mix=(a,b,t)=>new THREE.Color(a).lerp(new THREE.Color(b),t);
   const D0='#141722',D1='#232736',D2='#30354a',D3='#434960',IV='#c9c4b4',LEA='#503a2e',LE2='#6a4d3a',BR='#a8864c',T1=hex(me),T2=hex(me.clone().multiplyScalar(.6)),T3=hex(me.clone().multiplyScalar(.36));
   const ship=new THREE.Group();ship.visible=false;world.add(ship);
   const cab=new THREE.Group();ship.add(cab); // sways a little; the hood does not
   const tex=grain(),sunU={uSun:{value:new THREE.Vector3(-.5,.8,.2)},uSunC:{value:new THREE.Color(1,1,1)},uGlass:{value:new THREE.Vector4(14.5,17,-16,6)}},cabM=(low?m=>m:sunlit)(new THREE.MeshBasicMaterial({vertexColors:true,map:tex}),sunU),hoodM=mat(),neckM=new THREE.MeshBasicMaterial({vertexColors:true,map:tex});
   // The cockpit always wins against the world outside (it is closer than anything), without clearing the depth picture the outline pass needs.
-  const near=o=>{o.frustumCulled=false;o.renderOrder=-5; /* first: what the cabin covers is never shaded */o.onBeforeRender=()=>gl.depthRange(0,.01);o.onAfterRender=()=>gl.depthRange(0,1);return o};
+  const near=o=>{o.frustumCulled=false;o.renderOrder=-5; /* first: what the cabin covers is never shaded */o.onBeforeRender=()=>gl.depthRange(0,.2);o.onAfterRender=()=>gl.depthRange(0,1);return o};
   let cabin=null,panel=null,key='',L=null,geo=null;
 
   // ---------- hood: the top view of your own ship design, stretched to the exact catching width ----------
   // The same bevelled model as seen from outside, only lower, with a rounded bumper right on the surface balls touch.
-  const hood=(()=>{const g=new THREE.Group(),cw=110/23,cz=5,HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
-   const out=(x,z)=>{const X=(x-11)*cw,Z=(z-3)*cz;return z<3&&Math.hypot(Math.max(0,Math.abs(X)-55+HR),Math.max(0,-Z-PT+HR))>HR};
-   const top=vox((x,y,z)=>out(x+11,z)?'':HULL.has(body)?(y===0?'q':''):shipFn(x,y,z)||(y===0?'q':''));top.scale.y=.36;top.position.y=-2.6;g.add(top);
-   if(HULL.has(body)){const q=HULL.build(body,me);for(const k of ['solid','glow']){const h=new THREE.Mesh(q[k],hoodM);h.position.y=-7;h.scale.y=.8;g.add(h)}}
+  const hood=(()=>{const g=new THREE.Group(),glowM=new THREE.MeshBasicMaterial({vertexColors:true}),HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
+   // a flat dark deck with the outline of the engine's hull, and your ship on it, lowered so that you can see over it
+   const dk=HULL.kit(me),ol=[[-55,PT]];for(let j=0;j<=6;j++){const a=j/12*Math.PI;ol.push([-55+HR-Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR])}for(let j=6;j>=0;j--){const a=j/12*Math.PI;ol.push([55-HR+Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR])}ol.push([55,PT]);dk.plate(ol,-4.8,-3.7,.5,'q');g.add(new THREE.Mesh(dk.geo().solid,hoodM));
+   const q=HULL.build(body,me);q.solid.computeBoundingBox();const hs=Math.min(.62,12/q.solid.boundingBox.max.y);for(const k of ['solid','glow']){const h=new THREE.Mesh(q[k],k==='glow'?glowM:hoodM);h.position.y=-5;h.scale.y=hs;g.add(h)}
    // bumper: a rounded bar around the front, swept along the outline
    const path=[],R2=[];path.push([-55,PT,-1,0]);for(let j=0;j<=10;j++){const a=j/10*Math.PI/2;path.push([-55+HR-Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR,-Math.cos(a),-Math.sin(a)])}for(let j=10;j>=0;j--){const a=j/10*Math.PI/2;path.push([55-HR+Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR,Math.cos(a),-Math.sin(a)])}path.push([55,PT,1,0]);
    for(let j=0;j<=12;j++){const a=j/12*Math.PI*2,q=v=>Math.sign(v)*Math.pow(Math.abs(v),.6);R2.push([-1.5+1.5*q(Math.cos(a)),-.4+2.3*q(Math.sin(a)),Math.cos(a),Math.sin(a)])}

@@ -124,7 +124,7 @@ const GFX=(()=>{
    void main(){vec2 uv=vUv,px=1./uLow;float rz=1.,d=9e4;${depth?'rz=texture2D(tD,uv).r;d=lz(rz);if(uShim>.5&&d>2200.)uv.x+=sin(uv.y*230.+uTime*3.)*.0007*smoothstep(2200.,5000.,d);':''}
     vec4 t0=texture2D(tS,uv);vec3 c=t0.rgb;${lampK}
     vec2 v=vec2(0.);
-    ${depth?`if(uMB>0.){if(rz>.0102){vec4 w=uIVP*vec4(vUv*2.-1.,rz*2.-1.,1.);w=uPVP*vec4(w.xyz/w.w,1.);v=(vUv-(w.xy/w.w*.5+.5));
+    ${depth?`if(uMB>0.){if(rz>.2002){vec4 w=uIVP*vec4(vUv*2.-1.,rz*2.-1.,1.);w=uPVP*vec4(w.xyz/w.w,1.);v=(vUv-(w.xy/w.w*.5+.5));
       for(int i=0;i<6;i++){vec4 q=uMv[i];float r=uMr[i];if(r<=0.)continue;vec2 k=vec2(uAsp,1.),e=(vUv-q.xy)*k,b=q.zw*k*.5;float l=dot(b,b),s=clamp(dot(e,b)/max(l,1e-9),-1.,1.);if(length(e-b*s)<r)v=q.zw;}}
      v*=uMB;float m=length(v);if(m>.03)v*=.03/m;}
     if(dot(v*uLow,v*uLow)>2.2){float j=ign(gl_FragCoord.xy)-.5;vec3 s=c;for(int i=0;i<8;i++)s+=T_(uv+v*((float(i)+.5+j*.9)/8.-.5));c=s/9.;}else`:''}
@@ -132,7 +132,7 @@ const GFX=(()=>{
      if(uSharp>0.&&eg<.99){vec3 a=T_(uv+vec2(px.x,0.)),b=T_(uv-vec2(px.x,0.)),e=T_(uv+vec2(0.,px.y)),f=T_(uv-vec2(0.,px.y)),lo=min(min(a,b),min(e,f)),hi=max(max(a,b),max(e,f));c=clamp(c+(c*4.-a-b-e-f)*.11*uSharp*(1.-eg),min(lo,c),max(hi,c));}}
     c*=c;c*=1.+lamp*.55;
     ${depth?`if(uAo>0.)c*=mix(1.,pow(texture2D(tA,vUv).r,uAo*1.5),(1.-lamp)*(1.-smoothstep(1800.,3200.,d)));
-    if(uHz>0.&&t0.a>.02&&rz>.0102)c=mix(c,uAir*uAir,uHz*(uNF.x<${near1}.?.8*smoothstep(300.,1500.,d)*(1.-smoothstep(2600.,4200.,d)):.1));`:''}
+    if(uHz>0.&&t0.a>.02&&rz>.2002)c=mix(c,uAir*uAir,uHz*(uNF.x<${near1}.?.8*smoothstep(300.,1500.,d)*(1.-smoothstep(2600.,4200.,d)):.1));`:''}
     if(uBl>0.)c+=texture2D(tB,vUv).rgb*uBl;
     ${GRADE}
     vec2 q=vUv-.5;c*=1.-dot(q,q)*.32;c+=uFlash*vec3(.9,.92,1.);float hatch=ign(gl_FragCoord.xy);
@@ -156,7 +156,7 @@ const GFX=(()=>{
   // corner shade: half size, 8 depth reads on a turned spiral, then an even 4 x 4 blur that keeps edges
   const aU={tD:U.tD,uNF:U.uNF,uPx:v2(),uPj:{value:new THREE.Vector4()}},shade=depth?mat(`${DEP}uniform vec2 uPx;uniform vec4 uPj;varying vec2 vUv;
     vec3 P(vec2 u){float z=lin(u);return vec3((u*2.-1.+uPj.zw)*uPj.xy*z,-z);}
-    void main(){float rz=texture2D(tD,vUv).r;vec3 p=P(vUv);float d=-p.z;if(d>3200.||rz<.0102){gl_FragColor=vec4(1.,fract(d*vec2(1./4096.,1./16.)),1.);return;}
+    void main(){float rz=texture2D(tD,vUv).r;vec3 p=P(vUv);float d=-p.z;if(d>3200.||rz<.2002){gl_FragColor=vec4(1.,fract(d*vec2(1./4096.,1./16.)),1.);return;}
      vec3 a=P(vUv+vec2(uPx.x,0.))-p,a2=p-P(vUv-vec2(uPx.x,0.)),b=P(vUv+vec2(0.,uPx.y))-p,b2=p-P(vUv-vec2(0.,uPx.y));a=abs(a.z)<abs(a2.z)?a:a2;b=abs(b.z)<abs(b2.z)?b:b2;vec3 n=normalize(cross(a,b));
      vec2 g=mod(floor(gl_FragCoord.xy),4.);float t=(g.x+g.y*4.)*2.4,o=0.,R=mix(16.,34.,smoothstep(100.,900.,d)),s=min(R/(d*uPj.y*2.),.14);
      for(int i=0;i<8;i++){float f=(float(i)+.6)/8.,q=t+float(i)*2.4;vec3 v=P(vUv+vec2(cos(q)*uPj.y/uPj.x,sin(q))*s*f)-p;float l=dot(v,v);o+=max(0.,dot(v,n)-.02*d*.05-.4)/(sqrt(l)+1.)*(1.-smoothstep(R*R*.4,R*R*2.2,l));}
