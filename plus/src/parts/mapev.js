@@ -3,12 +3,12 @@
 // State: room.me = {st:'idle'|'warn'|'spin'|'on', bar 0..1, t seconds left, dur, ...event data}
 const MAPEV={
  Volcano:{name:'ERUPTION',col:'#f07a3a',lines:['A VOLCANO RISES IN THE MIDDLE','KNOCK ITS FIREBALLS BACK INTO IT TO DESTROY IT'],goal:'HIT THE VOLCANO WITH FIREBALLS',tick:'THE GROUND IS SHAKING'},
- Glacier:{name:'DEEP FREEZE',col:'#9fdcf4',lines:['FROZEN BALLS ARE COMING','LET ONE IN AND YOUR PADDLE FREEZES FOR 2 SECONDS'],goal:'SCORE FROZEN BALLS TO FREEZE RIVALS',tick:'IT IS GETTING COLDER'},
+ Glacier:{name:'DEEP FREEZE',col:'#9fdcf4',lines:['A FROZEN BALL IN YOUR GOAL FREEZES YOU FOR 2 SECONDS','ICE PILLARS SHOOT UP WHERE THE FLOOR CRACKS'],goal:'WATCH THE CRACKS · FREEZE RIVALS',tick:'IT IS GETTING COLDER'},
  Space:{name:'BLACK HOLE',col:'#f2c48a',lines:['A BLACK HOLE CROSSES THE ARENA','IT BENDS EVERY BALL AND SLINGS THEM OUT 3X FASTER'],goal:'WATCH THE EVENT HORIZON',tick:'SPACE IS BENDING'},
  Desert:{name:'SANDSTORM',col:'#e0b070',lines:['A STORM CIRCLES THE ARENA','SAND BLOWS OVER PART OF THE MAP'],goal:'PLAY THROUGH THE STORM',tick:'THE WIND PICKS UP'},
  City:{name:'MAFIA',col:'#e8c45a',lines:['THE ROULETTE PICKS ONE PLAYER AS THE MAFIA','NO WAVES, ONLY HIS BULLETS · KNOCK THEM BACK AT HIM'],goal:'',tick:'SIRENS IN THE DISTANCE'},
  Reef:{name:'HURRICANE',col:'#5ec8d8',lines:['THE WHOLE ARENA IS A SHIP IN A STORM','THE DECK TILTS WITH THE WIND AND EVERY BALL ROLLS DOWNHILL'],goal:'WATCH THE TILT',tick:'THE SEA IS RISING'},
- Jungle:{name:'SPIDER NEST',col:'#b8d890',lines:['WEBS CATCH BALLS · A FULL WEB BURSTS','HIT THE SPIDER TO END IT, OR THEY ALL LET GO AT ONCE'],goal:'HIT THE SPIDER',tick:'SOMETHING IS CRAWLING'},
+ Jungle:{name:'SPIDER NEST',col:'#b8d890',lines:['WEBS AND LITTLE SPIDERS TAKE BALLS · HIT THE BIG SPIDER TO END IT','ROOTS BLOCK THE WAY · FLOWERS THROW BALLS IN THE AIR'],goal:'HIT THE SPIDER',tick:'SOMETHING IS CRAWLING'},
  Moon:{name:'METEOR SHOWER',col:'#cfe8ff',lines:['FAST COMETS AND BIG MOON ROCKS FLY IN FROM SPACE','ROCKS DEAL 1.5 DAMAGE'],goal:'ROCKS DEAL 1.5 DAMAGE',tick:'COMETS ON THE RADAR'}};
 const MEV_ST=['idle','warn','spin','on'];
 const MEV=(()=>{
@@ -35,7 +35,7 @@ const MEV=(()=>{
  function supply(r,dt,min,t=0){const m=r.me;if(dry(r)&&!full(r)&&free(r)<min&&!r.pour&&(m.sp-=dt)<=0){m.sp=1.4;lob(r,t,r.c.BOWLZ,90)}}
  function wide(r,s,on){const p=r.P[s];if(p&&!!p.bw!==on){p.bw=on;p.m.width+=on?.5:-.5}}
  function reset(r){if(!r.me)r.me=fresh();const m=r.me;r.P.forEach((p,i)=>{wide(r,i,false);p.fx.ice=0;p.mv=0});for(const b of r.balls)b.web=0;
-  Object.assign(m,{st:'idle',t:0,sp:0,boss:-1,lit:-1,webs:[],spd:null,hp:0});}
+  Object.assign(m,{st:'idle',t:0,sp:0,boss:-1,lit:-1,webs:[],spd:null,hp:0,wild:null});}
  function warn(r){const m=r.me;m.st='warn';m.t=m.dur=4.6;ev(r,'mevw',0,0,-1)}
  function force(r){if(!r.me||r.ph!=='play')return false;if(live(r))return false;m0(r);warn(r);return true}
  const m0=r=>{r.me.bar=1};
@@ -81,7 +81,7 @@ const MEV=(()=>{
   if(m.t<=0){finish(r,0,-1);return}
   if(b==='Volcano'){m.up=Math.min(1,(m.dur-m.t)/1.6);
    if(m.up>=1&&(m.sp-=dt)<=0&&count(r,'fb')<1+Math.ceil(n*.35)&&!full(r)){m.sp=Math.max(.75,2.1-.14*n);lob(r,'fb',150,430,1.05);ev(r,'mevv',0,0,-1)}}
-  else if(b==='Glacier')supply(r,dt,sup(n),'fr');
+  else if(b==='Glacier'){supply(r,dt,sup(n),'fr');WILD.tick(r,dt)}
   else if(b==='Space'){const S=m.spd=hole(m,m.dur-m.t);if(m.t>1.5&&dry(r)&&!full(r)&&free(r)<sup(n)&&(m.sp-=dt)<=0){m.sp=1.3;const s=nextSeat(r),[gx,gy]=W(r,s,rnd(-.6,.6)*c.G,c.A),a=Math.atan2(gy-S.y,gx-S.x),sp=c.base(r.lv)*1.1;put(r,{x:S.x+Math.cos(a)*(HR+12),y:S.y+Math.sin(a)*(HR+12),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,cz:1.5,hcd:.8});ev(r,'mevx',R(S.x),R(S.y),-1)}}
   else if(b==='Moon'){if((m.sp-=dt)<=0&&!full(r)&&r.balls.reduce((a,b)=>a+(b.ev?1:0),0)<Math.min(sup(n)+1,half())){m.sp=rnd(1.4,2.4);const rock=Math.random()<.5,a=Math.random()*tau2,o=a+Math.PI+rnd(-.3,.3),D=c.A*1.95;
     put(r,{x:Math.cos(a)*D,y:Math.sin(a)*D,z:300,vz:rock?0:450,vx:Math.cos(o)*(rock?640:800),vy:Math.sin(o)*(rock?640:800),t:rock?'mr':'co',surge:rock?0:1.4});ev(r,'mevc',R(Math.cos(a)*D),R(Math.sin(a)*D),-1)}}
@@ -91,7 +91,7 @@ const MEV=(()=>{
   else if(b==='Jungle'){
    m.webs.forEach((w,i)=>{if(w.off>0){w.off-=dt;return}if(w.n>=3&&(w.pop=(w.pop??.7)-dt)<=0){w.pop=null;letGo(r,w,i);w.off=7}});
    const S=m.spd;if(S.st>0)S.st-=dt;else{const w=m.webs[S.to],dx=w.x-S.x,dy=w.y-S.y,d=Math.hypot(dx,dy);if(d<8)S.to=(S.to+1+Math.floor(Math.random()*(m.webs.length-1)))%m.webs.length;else{S.x+=dx/d*95*dt;S.y+=dy/d*95*dt;S.a=Math.atan2(dy,dx)}}
-   supply(r,dt,sup(n))}
+   supply(r,dt,sup(n));WILD.tick(r,dt)}
  }
  const c0=r=>r.c.base(r.lv)*.9;
  // waves keep coming during events; only the volcano (it stands where the bowl was) and the mafia pause them
@@ -112,7 +112,9 @@ const MEV=(()=>{
    else if(d<230&&!(b.hcd>0)){const f=Math.min(1500,1.3e7/(d*d))*dt;b.vx+=dx/d*f;b.vy+=dy/d*f}}
   else if(k==='Desert'){const d=Math.hypot(b.x,b.y)||1;if(hidden(r,b.x,b.y)){b.vx+=-b.y/d*m.dir*110*dt;b.vy+=b.x/d*m.dir*110*dt}}
   else if(k==='Reef'){b.vx+=Math.cos(m.ang)*m.sw*300*dt;b.vy+=Math.sin(m.ang)*m.sw*300*dt}
+  else if(k==='Glacier')return WILD.ball(r,b,br,dt);
   else if(k==='Jungle'){
+   if(!(b.web>0)&&WILD.ball(r,b,br,dt))return true;
    if(b.web){const w=m.webs[b.web-1];b.cap=-1;b.vx=b.vy=0;const a=b.id*2.4,tx=w.x+Math.cos(a)*17,ty=w.y+Math.sin(a)*17;b.x+=(tx-b.x)*Math.min(1,dt*9);b.y+=(ty-b.y)*Math.min(1,dt*9);return true}
    if(b.wcd>0)b.wcd-=dt;else if(!b.bomb)for(let i=0;i<m.webs.length;i++){const w=m.webs[i];if(w.off>0||w.n>=3||Math.hypot(b.x-w.x,b.y-w.y)>w.r)continue;b.web=i+1;w.n++;w.pop=null;b.cap=-1;b.hot=0;b.bolt=0;ev(r,'mevn',R(b.x),R(b.y),b.last);return true}
    const S=m.spd;if(round(b,S.x,S.y,26+br)===2&&b.last>=0&&!(S.st>0)){S.st=1.6;m.hp--;const p=r.P[b.last];p.score+=50;Engine.ultGain(p,.05);ev(r,'mevh',R(b.x),R(b.y),b.last,m.hp);if(m.hp<=0)finish(r,1,b.last)}}
@@ -143,7 +145,7 @@ const MEV=(()=>{
   if(isGun(r,s))return d*1.2;
   return d}
  const hidden=(r,x,y)=>is(r,'Desert')&&Math.hypot(x,y)>40&&Math.cos(Math.atan2(y,x)-r.me.ang)>.34;
- const blind=(r,s,b)=>{if(!hidden(r,b.x,b.y))return false;const [x,y]=W(r,s,r.P[s].u,r.c.PY);return Math.hypot(b.x-x,b.y-y)>280}; // bots cannot see through sand either
+ const blind=(r,s,b)=>{if(WILD.screened(r,s,b))return true;if(!hidden(r,b.x,b.y))return false;const [x,y]=W(r,s,r.P[s].u,r.c.PY);return Math.hypot(b.x-x,b.y-y)>280}; // bots cannot see through sand either
  const target=(r,s)=>is(r,'Volcano')?[0,0]:is(r,'City')&&r.me.boss!==s?W(r,r.me.boss,rnd(-.6,.6)*r.c.G,r.c.A):is(r,'Jungle')&&Math.random()<.4?[r.me.spd.x,r.me.spd.y]:null;
  // ---- online: compact, world positions and seats are turned into the guest's view ----
  function pack(r){const m=r.me;if(!m)return 0;return [MEV_ST.indexOf(m.st),r3(m.bar),r1(m.t),r1(m.dur),r3(m.ang||0),r3(m.sw||0),m.hp|0,m.hpm|0,m.boss,m.lit,m.spd?[R(m.spd.x),R(m.spd.y),r3(m.spd.a||0),m.spd.st>0?1:0]:0,m.webs.map(w=>[R(w.x),R(w.y),w.off>0?1:0,w.n]),m.dir||1]}
