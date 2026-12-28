@@ -200,6 +200,7 @@ const WORLD=(()=>{
    return m}
   const G={A,N,GY,LO,HI,DT,RED,LAMP,U,GL,NOISE,scene,room,col,PAL,B,lathe,lump,at,rnd,vn,fbm,ridge,mix,ss,sat,smat,add,solid,many,glowMat,trail,motes,PUFF,land,planet,tick:[]};
   LANDS[KIND](G);
+  const AD=ADS.make(G,KIND); // the flying ad
 
   // ---------- once per frame ----------
   // Sun: the key light of the arena keeps its side; in the sky the disc stands lower, where you can see it from your seat. Moon Base: both travel round once in 7 minutes.
@@ -216,8 +217,8 @@ const WORLD=(()=>{
    U.uSunC.value.copy(sun.color).multiplyScalar(moon||KIND===1?1:mix(.3,1,o.day)*(KIND===6?1.3:1.08));const am=KIND===1?.5:moon?.3:mix(.36,.62,o.day);U.uAmbS.value.copy(hemi.color).lerp(U.uTop.value,KIND===6?.42:.24).multiplyScalar(am*1.12);U.uAmbG.value.copy(hemi.groundColor).multiplyScalar(am*1.1);
    if(stars){stars.material.uniforms.uAmt.value=(PAL.stars===1?1:Math.max(PAL.stars||0,o.night*1.3)*SN*1.6)*(1+o.flash*.4);stars.rotation.y=T*TW*.0035;stars.visible=stars.material.uniforms.uAmt.value>.03}
    const w=VFX.opt.world??1;for(const l of life){const k=Math.min(1,w*(l[3]?.7:1)),n=Math.round(l[1]*k);l[2].visible=n>0;if(l[3])l[0].setDrawRange(0,n);else l[0].instanceCount=n}
-   for(const f of G.tick)f(T*TW,o)}
+   for(const f of G.tick)f(T*TW,o);AD.tick(T*TW,o)}
   // after the camera of this frame is known
-  function seen(cam){sky.position.copy(cam.position);if(stars)stars.position.copy(cam.position);cam.getWorldDirection(F);U.uCamF.value.copy(F);U.uVeil.value.x=Math.max(300,-cam.position.dot(F));U.uPx.value=pxH*cam.projectionMatrix.elements[5]*.5}
+  function seen(cam){sky.position.copy(cam.position);if(stars)stars.position.copy(cam.position);cam.getWorldDirection(F);U.uCamF.value.copy(F);U.uVeil.value.x=Math.max(300,-cam.position.dot(F));U.uPx.value=pxH*cam.projectionMatrix.elements[5]*.5;AD.frame(cam)}
   return {U,skyU,GY,update,seen,fit:h=>{pxH=h},dispose(){neb?.dispose()}}}
  const LANDS=[];return {make,LANDS}})();
