@@ -95,16 +95,17 @@ function make(o){
    vec3 col=a2.rgb;float ad=a2.w;if(ad>1.5){float h=k+.12*(sd-.5);col=mix(mix(vec3(1.,.93,.7),vec3(1.,.52,.16),smoothstep(0.,.22,h)),mix(vec3(.5,.16,.06),a2.rgb,smoothstep(.34,.6,h)),smoothstep(.2,.45,h));ad=.6*(1.-smoothstep(.12,.45,h));} // fire: white hot, orange, then smoke
    else if(sp>5.5&&sp<7.5)col*=.8+.4*sd;
    vC=vec4(col,al);vM=vec4(ad,k,sp,s*.55);vH=p.y+ax.y*q.x*sx+ax.x*q.y*sy-fl(p.xz);}`,SPF),-.5);partM.visible=false;
- let pi=0,lo=PN,hi=-1,pEnd=-1,pTop=0,wrap=false,T=0,amt=1,pMax=0;
+ let pi=0,lo=PN,hi=-1,pTop=0,T=0,amt=1,amtB=1;const dead=i=>pd[i*ST+3]+pd[i*ST+7]<=T; // pTop = places in use: only those are drawn; amtB = amount for the big moments
  // the only thing a particle ever costs the CPU: 20 numbers, written once
  function emit(x,y,z,vx,vy,vz,life,r,g,b,add,s0,s1,spr,al,drag,grav,str,tur){
-  const i=pi,k=i*ST;pd[k]=x;pd[k+1]=y;pd[k+2]=z;pd[k+3]=T;pd[k+4]=vx;pd[k+5]=vy;pd[k+6]=vz;pd[k+7]=life;pd[k+8]=r;pd[k+9]=g;pd[k+10]=b;pd[k+11]=add;pd[k+12]=s0;pd[k+13]=s1;pd[k+14]=spr;pd[k+15]=al;pd[k+16]=drag;pd[k+17]=grav;pd[k+18]=str;pd[k+19]=RED?tur*.3:tur;
-  if(i<lo)lo=i;if(i>hi)hi=i;if(T+life>pEnd)pEnd=T+life;if(++pi>=PN){pi=0;wrap=true}if(pi>pTop)pTop=pi}
+  if(pi<pTop&&pTop<PN&&!dead(pi))pi=pTop;const i=pi,k=i*ST;pd[k]=x;pd[k+1]=y;pd[k+2]=z;pd[k+3]=T;pd[k+4]=vx;pd[k+5]=vy;pd[k+6]=vz;pd[k+7]=life;pd[k+8]=r;pd[k+9]=g;pd[k+10]=b;pd[k+11]=add;pd[k+12]=s0;pd[k+13]=s1;pd[k+14]=spr;pd[k+15]=al;pd[k+16]=drag;pd[k+17]=grav;pd[k+18]=str;pd[k+19]=RED?tur*.3:tur;
+  if(i<lo)lo=i;if(i>hi)hi=i;if(i>=pTop)pTop=i+1;if(++pi>=PN)pi=0}
  const tc=new THREE.Color(),cA=[1,1,1],cB=[1,1,1],setC=(q,c)=>{if(c==null)return;if(c.isColor)tc.copy(c);else tc.set(c);q[0]=tc.r;q[1]=tc.g;q[2]=tc.b};
  // how many of n to spawn now: scaled by the settings, the left-over fraction decided by chance
  const cnt=n=>{n*=amt;const k=Math.floor(n);return k+(rnd()<n-k?1:0)};
- const NO={};
+ const NO={};let glows=0;
  function burst(kind,x,y,z=8,o=NO){
+  if(kind==='glow'){if(glows>7)return;glows++} // soft flashes are the biggest see-through spots: only a few at once
   const K=KINDS[kind]||KINDS.spark,n=Math.min(400,o.n===1?(amt>.05?1:0):Math.max(amt>.05?1:0,cnt(o.n??K[0]))),sp=o.speed??K[1],up=o.up??K[2],sz=o.size??1,lf=(o.life??1)*K[5],add=FIRE.has(kind)?2:o.glow??K[8],pic=o.pic!=null?SP[o.pic]??o.pic:K[6],al=o.alpha??K[7],sw=(o.swirl??1)*K[12],drag=o.drag??K[9],gr=o.grav??K[10];
   setC(cA,o.col??0xffffff);if(o.col2!=null)setC(cB,o.col2);else{cB[0]=cA[0];cB[1]=cA[1];cB[2]=cA[2]}
   const h0=fl(x,y)+z,da=o.dir,wd=o.spread??tau,rr=o.r||0,ring=o.ring,vx0=o.vx||0,vy0=o.vy||0;
@@ -155,7 +156,9 @@ function make(o){
  const rings=slot(20),marks=slot(12);let ri=0,mi=0;
  const put=(L,i,k,x,y,r,d,al,c,w,z)=>{const s=L[i];s.k=k;s.x=x;s.y=y;s.r=r;s.t=0;s.d=d;s.al=al;s.w=w;s.z=z;s.p=rnd();if(c&&c.isColor)s.c.copy(c);else s.c.set(c??0xffffff)};
  // a wave running over the floor. o: col, life (s), alpha, width, z (height above the floor)
- function ring(x,y,r,o=NO){put(rings,ri=(ri+1)%20,1,x,y,r,o.life??.5,(o.alpha??.7)*(RED?.6:1),o.col,o.width??1,o.z??1.6)}
+ function ring(x,y,r,o=NO){let j=-1,q=-1;for(let i=1;i<=20;i++){const k=(ri+i)%20,s=rings[k],f=s.t/(s.d||1);if(f>=1){j=k;break}if(f>q){q=f;j=k}else if(j<0)j=k}
+  if(q>=0&&rings[j].t<rings[j].d&&r<70)return;ri=j; // all in use: small rings wait, a big one takes the place of the one that is nearly over
+  put(rings,ri,1,x,y,r,o.life??.5,(o.alpha??.7)*(RED?.6:1),o.col,o.width??1,o.z??1.6)}
  const mark=(k,x,y,r,d,al,c)=>put(marks,mi=(mi+1)%12,k,x,y,r,d,al,c,1,1.1);
  // ---------- 3. domes: shields, the pulse shell, ultimates, pick-up bubbles. Glass: clear in the middle, bright and slightly dark-lined at the rim ----------
  const GN=32,GS=16,gd=new Float32Array(GN*GS),gb=new THREE.InstancedInterleavedBuffer(gd,GS,1).setUsage(THREE.DynamicDrawUsage),gg=new THREE.InstancedBufferGeometry();
@@ -375,11 +378,12 @@ function make(o){
   mevs(){ring(0,0,420,{col:EVC,life:1,alpha:.8,width:2});burst('fine',0,0,12,{n:70,col:EVC,col2:CR,speed:300,up:240,life:1.7});burst('dust',0,0,4,{n:26,col:WALL[4],ring:1,r:40,speed:260,up:10,size:1.8,alpha:.22,life:1.4})},
   meve(x,y,s,e){ring(0,0,380,{col:CR,life:.9,alpha:.5});if(KIND===4&&e[4]){burst('glow',0,0,60,{n:1,col:0xffb060,size:6,alpha:.7,life:2});burst('fire',0,0,50,{n:34,col:0x4a4240,r:44,h:50,speed:150,up:120,size:1.7,life:1.5});burst('smoke',0,0,50,{n:26,col:0x4e4644,col2:0x7a6e68,r:56,h:40,speed:90,up:80,size:2.2,life:1.7,alpha:.5});burst('shard',0,0,60,{n:60,col:0x4a4040,col2:0x2e2828,r:44,h:50,speed:360,up:430,size:2.2,life:1.7});burst('spark',0,0,60,{n:110,col:0xffa040,col2:0xffe8b0,r:30,speed:520,up:460,life:2.1,size:1.2});burst('ember',0,0,60,{n:60,col:0xff8a30,r:60,speed:150,up:170,life:1.7,size:1.2});shell(0,0,200,{col:0xffb070,life:.5,alpha:.7});mark(DK.scorch,0,0,110,12,.8,0)}}};
  const EVC=new THREE.Color(o.evc||0xf0b44c),hits=new Float32Array(8).fill(9),hitA=new Float32Array(8);
- function event(e){const f=EVF[e[0]];if(f)f(e[1],e[2],e[3],e)}
+ const BIG=new Set(['g','boom','out','ult','phoenix','rend','mend','meve','mevs']); // goals and other big moments keep most of their sparks, however full the arena is
+ function event(e){const f=EVF[e[0]];if(!f)return;const a=amt;if(BIG.has(e[0]))amt=amtB;f(e[1],e[2],e[3],e);amt=a}
  // ---------- 10. every frame: trails, fields, shields, hazards; then one upload each ----------
  const emT={};let hzN=0;const rate=(b,r,dt)=>{b.em+=r*dt*amt;const n=Math.floor(b.em);b.em-=n;return Math.min(n,4)};
  const TS={}; // trail looks: life, width, alpha, style, glow
- function balls(SB,live,dt){
+ function balls(SB,live,dt){const tk=1-.42*cl((SB.length-14)/40,0,1); // many balls: shorter trails
   for(let i=0;i<SB.length;i++){const b=SB[i],s=slotOf(b.id??i),z=b.z||0,h=fl(b.x,b.y)+BR0+z,q=b.t,o_=b.last>=0?PC[b.last]:IDLE;
    if(s.seen>=0&&T-s.seen>.4){s.n=0}
    if(s.n){const dx=b.x-s.x,dy=b.y-s.y;if(dx*dx+dy*dy>170*170)s.n=0}
@@ -391,14 +395,14 @@ function make(o){
    if(b.web||b.cap===0&&FP||MEV.hidden(room,b.x,b.y))continue;
    const sp=Math.hypot(b.vx||0,b.vy||0),R0=(BALL_TYPES[q]?.r||10)/10*BR0,m=cl((sp-140)/420,0,1);
    if(b.t==='gh'&&!Engine.ghostVis(room,b))continue;
-   if(q==='co')ribbon(s,b.x,h,b.y,.62,R0*1.05,.86,.95,1,.66,1,.9,o_.r*.6+.2,o_.g*.6+.25,o_.b*.6+.4);
-   else if(b.cz>0)ribbon(s,b.x,h,b.y,.55,R0*1.1,1,.84,.6,.6,1,.9,.66,.5,.95);
-   else if(q==='fb')ribbon(s,b.x,h,b.y,.3,R0*1.05,1,.6,.2,.7,1,.9,.6,.14,.05);
-   else if(b.hot>0)ribbon(s,b.x,h,b.y,.26,R0*.95,1,.56,.24,.66,1,.85,o_.r,o_.g,o_.b);
+   if(q==='co')ribbon(s,b.x,h,b.y,.62*tk,R0*1.05,.86,.95,1,.66,1,.9,o_.r*.6+.2,o_.g*.6+.25,o_.b*.6+.4);
+   else if(b.cz>0)ribbon(s,b.x,h,b.y,.55*tk,R0*1.1,1,.84,.6,.6,1,.9,.66,.5,.95);
+   else if(q==='fb')ribbon(s,b.x,h,b.y,.3*tk,R0*1.05,1,.6,.2,.7,1,.9,.6,.14,.05);
+   else if(b.hot>0)ribbon(s,b.x,h,b.y,.26*tk,R0*.95,1,.56,.24,.66,1,.85,o_.r,o_.g,o_.b);
    else if(q==='bu')ribbon(s,b.x,h,b.y,.13,R0*.55,1,.86,.5,.8,0,.9);
-   else if(b.bolt>0)ribbon(s,b.x,h,b.y,.24,R0*.8,o_.r,o_.g,o_.b,.7,0,.8);
-   else if(q==='mr')ribbon(s,b.x,h,b.y,.3,R0*.9,.72,.72,.76,.3,1,.1);
-   else if(m>0)ribbon(s,b.x,h,b.y,.17,R0*.74,o_.r,o_.g,o_.b,.42*m,0,.5);
+   else if(b.bolt>0)ribbon(s,b.x,h,b.y,.24*tk,R0*.8,o_.r,o_.g,o_.b,.7,0,.8);
+   else if(q==='mr')ribbon(s,b.x,h,b.y,.3*tk,R0*.9,.72,.72,.76,.3,1,.1);
+   else if(m>0)ribbon(s,b.x,h,b.y,.17*tk,R0*.74,o_.r,o_.g,o_.b,.42*m,0,.5);
    if(!live||dt<=0)continue;
    if(q==='fb'||b.hot>0){for(let n=rate(s,q==='fb'?46:26,dt);n--;)emit(b.x+(rnd()-.5)*8,h+rnd()*5,b.y+(rnd()-.5)*8,(rnd()-.5)*50+b.vx*.12,30+rnd()*50,(rnd()-.5)*50+b.vy*.12,.35+rnd()*.5,1,.55+rnd()*.3,.2,1,1.3+rnd(),.3,12,.95,2,-20,0,6);
     if(q==='fb'&&rnd()<dt*16*amt)emit(b.x,h,b.y,b.vx*.1,26,b.vy*.1,.5,.3,.26,.25,2,6,15,2+(rnd()*4|0),.6,2,-40,0,4)}
@@ -438,7 +442,7 @@ function make(o){
  const puC={};
  function pickups(){if(!playing)return;for(const q of room.pu||[]){const c=puC[q.k]??=new THREE.Color(ICONS[q.k]?.col||PICKUPS[q.k]?.col||'#fff'),al=q.t<3?.55+.45*Math.cos(q.t*(RED?0:7)):1,h=14+Math.sin(clock*3+q.id)*4;dec(DK.pick,q.x,q.y,0,25,0,0,.8*al,c,.75);dome(2,q.x,fl(q.x,q.y)+h,q.y,15.5,1,0,al,c,.35)}}
  function frame(dt,f){
-  T+=dt;U.uT.value=T;amt=Q*cl(VFX.opt.parts??1,0,2)*(VFX.reduced()?.5:1);U.uSz.value=.6+.4*cl(VFX.opt.partSize??1,.2,3);FP=o.fp();U.uFp.value=FP?1:0;U.uPx.value=f.px;U.uEye.value.copy(f.eyeL);U.uWell.value.set(wl.x,wl.z,wl.k*o.WELL,o.WELLW);
+  T+=dt;U.uT.value=T;glows=Math.max(0,glows-dt*30);amtB=Q*cl(VFX.opt.parts??1,0,2)*(VFX.reduced()?.5:1);amt=amtB*(f.thin??1);amtB=Math.max(amt,amtB*.7);U.uSz.value=.6+.4*cl(VFX.opt.partSize??1,.2,3);FP=o.fp();U.uFp.value=FP?1:0;U.uPx.value=f.px;U.uEye.value.copy(f.eyeL);U.uWell.value.set(wl.x,wl.z,wl.k*o.WELL,o.WELLW);
   U.uSun.value.copy(o.sunD).transformDirection(f.cam.matrixWorldInverse);U.uLit.value.copy(sun.color).multiplyScalar(cl(sun.intensity*.85,.3,1.2));U.uAmb.value.copy(f.hemi.color).multiplyScalar(cl(f.hemi.intensity*.62,.25,.8));
   // immediate things (calls from other files since the last frame are already in the buffers)
   fSB=f.SB;if(f.playing){balls(f.SB,f.live,dt);magM.visible=false;seatsFx(f.SP,f.live,dt);if(f.live)for(let i=N;i--;)aim(i);hazards(dt);pickups()}else{magM.visible=false;balls(f.SB,f.live,dt);seatsFx(f.SP,f.live,dt)}
@@ -450,10 +454,11 @@ function make(o){
   for(const a of airs)if(a.m.visible||a.k>0)a.step(dt);for(const a of MOTE)a.set((RED?.5:1)*cl(VFX.opt.parts??1,0,1)*(f.calm??1));
   const up=(b,m,n,s)=>{m.visible=n>0;if(n){b.updateRange.offset=0;b.updateRange.count=n*s;b.needsUpdate=true}};
   up(db,decM,dn,DS);dg.instanceCount=dn;up(gb,domM,gn,GS);gg.instanceCount=gn;up(rb,ribM,rn,RS);rg.setDrawRange(0,Math.max(0,rn/2-1)*6);api_.stat.d=dn;api_.stat.g=gn;api_.stat.r=rn;dn=gn=rn=0;
-  partM.visible=T<pEnd;if(!partM.visible&&!wrap)pi=pTop=0;if(wrap){lo=0;hi=PN-1}if(hi>=0){const u=pb.updateRange;if(u.count!==-1){lo=Math.min(lo,u.offset/ST);hi=Math.max(hi,(u.offset+u.count)/ST-1)}u.offset=lo*ST;u.count=(hi-lo+1)*ST;pb.needsUpdate=true}pg.instanceCount=wrap||full?PN:Math.max(1,pTop);if(wrap){full=true}wrap=false;lo=PN;hi=-1;if(!partM.visible&&full){full=false;pi=pTop=0}
+if(hi>=0){const u=pb.updateRange;if(u.count!==-1){lo=Math.min(lo,u.offset/ST);hi=Math.max(hi,(u.offset+u.count)/ST-1)}u.offset=lo*ST;u.count=(hi-lo+1)*ST;pb.needsUpdate=true}lo=PN;hi=-1;
+  while(pTop>0&&dead(pTop-1))pTop--;if(pi>pTop)pi=pTop;if(pi>=256){let j=0;while(j<256&&dead(j))j+=5;if(j>=256)pi=0} // start again at the front as soon as it is free there
+  partM.visible=pTop>0;pg.instanceCount=Math.max(1,pTop);api_.stat.p=pTop;
  }
- let full=false;
- const api_={burst,emit,ring,shell,trail,smoke,event,frame,weather,far,storm,rainWind,jets,volcano,spider,hatG,sirenG,iceA,iceMat,stat:{d:0,g:0,r:0},DK,amount:()=>amt,
+ const api_={burst,emit,ring,shell,trail,smoke,event,frame,weather,far,storm,rainWind,jets,volcano,spider,hatG,sirenG,iceA,iceMat,stat:{d:0,g:0,r:0,p:0},DK,amount:()=>amt,
   scorch:(x,y,r=60,life=10)=>mark(DK.scorch,x,y,r,life,.8,0),frost:(x,y,r=80,life=5,col=ICE)=>mark(DK.frost,x,y,r,life,.8,col),
   // for one frame (call again every frame): a dome, a floor picture, a line. Heights here are above the floor
   dome:(x,y,z,r,o=NO)=>{setCol(o.col);dome(o.kind==='shield'?0:o.kind==='wave'?1:2,x,fl(x,y)+z,y,r,o.flat??1,o.k??0,o.alpha??1,tcc,o.glow??.5)},

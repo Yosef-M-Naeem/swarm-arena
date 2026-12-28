@@ -831,10 +831,10 @@ function rulesOverlay(){
  // team / personality tags under each seat label
  if(playing&&typeof hcap==='function')for(let i=1;i<room.N;i++){const p=room.P[i];if(p.disabled)continue;const [x,y]=view.label(i);
   const tag=room.mode==='team'?(p.team===room.P[0].team?'MATE':'RIVAL'):(!room.seats[i]&&room.ph!=='play'||room.mt<6)&&!(Net.role==='client'&&Net.humans[(i+Net.seat)%room.N])&&!(Net.role==='host'&&room.seats[i])?PERSONAS[p.pers]?.name:'';
-  if(tag){g.globalAlpha=.85;hcap(tag,x,y+(W<520?17:19)*HUDZ,room.mode==='team'&&p.team===room.P[0].team?'#8fc3d9':'#d5d8e4','center',8,true)}}
+  if(tag){g.globalAlpha=.85;scap(tag,x,y+(W<520?17:19)*HUDZ,room.mode==='team'&&p.team===room.P[0].team?'#8fc3d9':'#d5d8e4',8)}}
  // popups
  for(let i=RP.length-1;i>=0;i--){const o=RP[i],k=(clock-o.t)/1.3;if(k>=1||k<0){RP.splice(i,1);continue}
-  const [x,y]=px(o.x,o.y,30-k*20);const yy=y+(W<520?24:28)*HUDZ+o.k*(W<520?13:17);/* below the name tag */g.globalAlpha=k<.7?1:1-(k-.7)/.3;if(typeof ptext==='function')ptext(o.txt,x,yy,o.big?(W<520?1.6:2.1):1.25,o.col,'center',true)}
+  const [x,y]=px(o.x,o.y,30-k*20);const yy=y+(W<520?24:28)*HUDZ+o.k*(W<520?13:17);/* below the name tag */g.globalAlpha=k<.7?1:1-(k-.7)/.3;stext(o.txt,x,yy,o.big?(W<520?1.6:2.1):1.25,o.col)}
  // mode line under the top panel
  if(playing&&typeof hcap==='function'){const t=rulesStatus();if(t){g.globalAlpha=.95;const y=hud.btm+(clock<until&&note?26*HUDZ+22:18);{const w=capW(t,9)+24;hplate(W/2-w/2,y-11*HUDZ,w,22*HUDZ)}hcap(t,W/2,y,UI.ink,'center',9)}}
  g.restore();g.globalAlpha=1

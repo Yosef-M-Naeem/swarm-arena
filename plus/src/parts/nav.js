@@ -23,9 +23,12 @@ body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
 @media(prefers-reduced-motion:no-preference){.navF{transition:outline-offset .08s}}`;document.head.appendChild(css);
  const bar=document.createElement('div');bar.id='navBar';bar.popover='manual';bar.setAttribute('aria-hidden','true');document.body.append(bar);
  // ---------- where are we? newest modal dialog > modal div > (match running: nowhere) > the menu ----------
+ // asked many times per frame: the list of dialogs is live and costs nothing, modal <div>s are looked up a few times per second
+ const DLG=document.getElementsByTagName('dialog'),OP=[];let mdT=-1e9,MD=[];
+ const opened=()=>{OP.length=0;const t=performance.now();if(t-mdT>120){mdT=t;MD=document.querySelectorAll('div[aria-modal=true]')}for(let i=0;i<DLG.length;i++)if(DLG[i].open)OP.push(DLG[i]);for(let i=0;i<MD.length;i++)OP.push(MD[i]);return OP};
  function ctx(){
   if(VFX.photoOn)return null;
-  let top=null,best=-1;const l=document.querySelectorAll('dialog[open],[aria-modal=true]');
+  let top=null,best=-1;const l=opened();
   for(const e of stamp.keys())if(!e.isConnected||e.tagName==='DIALOG'&&!e.open||!shown(e))stamp.delete(e);
   for(const e of l){if(!shown(e))continue;if(!stamp.has(e))stamp.set(e,now());const v=stamp.get(e)+(e.tagName==='DIALOG'?1e9:0);if(v>=best){best=v;top=e}}
   return top||(playing?null:document.body)}
