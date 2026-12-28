@@ -46,7 +46,8 @@ let squashFx=.6;
 const BUILT=document.createElement('div');BUILT.id='built';BUILT.hidden=true;BUILT.setAttribute('role','status');BUILT.textContent='Building the world…';document.body.append(BUILT);
 function frame(now){
  syncFields();
- let rdt=Math.min(.1,(now-last)/1000);last=now;
+ let rdt=Math.max(0,Math.min(.1,(now-last)/1000));last=now; // never below 0: a frame stamped before the world was built would hold the balls still for that long
+
  const built=!view||view.ready();if(BUILT.hidden!==built)BUILT.hidden=built;
  const run=(built||!!Net.role)&&!paused&&(!panel.open||Net.role==='host')&&!$('draft').open,guest=Net.role==='client'&&playing;
  if(guest){if(run)input(rdt);else room.P[0].fire=false;netClientTick(rdt);UIP.ev();events()}

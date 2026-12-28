@@ -662,7 +662,7 @@ function retroView(){
   mCam.projectionMatrixInverse.copy(mCam.projectionMatrix).invert();mirU.uMirM.value.copy(mCam.projectionMatrix).multiply(mCam.matrixWorldInverse).multiply(world.matrixWorld);
   mirU.uMirM.value.elements[0]*=1;hideAll(scene.children,isBg);hideAll(world.children,noMir);const ck=cock.group.visible;cock.group.visible=false;ballL.uMirP.value=1;
   renderer.setClearColor(0,0);renderer.setRenderTarget(mirR);renderer.render(scene,mCam);renderer.setClearColor(PAL.bg,1);ballL.uMirP.value=0;cock.group.visible=ck;showAll()}
- let envT=0;
+ let envT=0,mirF=false;
  // the fastest balls on the screen leave a soft smear: their place now and one frame ago
  const mvId=new Int32Array(6).fill(-1),mvP=new Float32Array(12),mvN=new Int32Array(6),mvQ=new Float32Array(12);
  function smear(SB){if(!(VFX.opt.blur>0)||RETRO||!SB)return;let n=0;const e5=camera.projectionMatrix.elements[5];
@@ -673,7 +673,7 @@ function retroView(){
   for(let i=0;i<6;i++)mvId[i]=i<n?mvN[i]:-1;mvP.set(mvQ)}
  function picture(dt,SB){ // reflections first, then the scene, then the final passes
   scene.updateMatrixWorld();scene.autoUpdate=false;const sh=renderer.shadowMap;sh.autoUpdate=false;
-  if(envM&&(envT-=dt)<=0){envT=.14;envM.step(hideWorld)}mirror();
+  if(envM&&(envT-=dt)<=0){envT=.14;envM.step(hideWorld)}if(VFX.thin>.8||(mirF=!mirF))mirror(); // a full arena: reflections every second frame (they keep their own matrix, so they stay in place)
   sh.autoUpdate=true;renderer.setRenderTarget(PIC.rt);renderer.render(scene,camera);scene.autoUpdate=true;
   smear(SB);PIC.run(camera,dt,{retro:RETRO,calm:VFX.reduced()||VFX.photoOn})}
 
@@ -713,7 +713,7 @@ function retroView(){
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   // Pixel size in CSS px from the Settings slider: 1 = as fine as the screen, more = the retro look.
   const PX=RETRO?Math.max(2,Math.round(cfg.pix)):Math.max(1,Math.round(cfg.pix)),fine=PX>1?1/PX:Math.min(d,QT==='ultra'?2:HI?1.5:1)*VFX.opt.res*VFX.dyn;pixSize=RETRO?PX:1;
-  const lw=Math.max(64,Math.round(W*fine)),lh=Math.max(48,Math.round(H*fine));PIC.size(lw,lh,RETRO);mirR?.setSize(Math.max(64,lw>>1),Math.max(48,lh>>1));
+  const lw=Math.max(64,Math.round(W*fine)),lh=Math.max(48,Math.round(H*fine));PIC.size(lw,lh,RETRO);mirR?.setSize(Math.max(64,lw>>1),Math.max(48,lh>>1));mirF=false;
   WLD.fit(lh);
  }
 
