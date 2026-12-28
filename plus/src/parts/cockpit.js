@@ -161,6 +161,7 @@ const COCKPIT=(()=>{
    const nx=19+q.measureText(num).width/U+5;if(one)txt(wd?'Last life':'Last',nx,mid(12),UI.warn,wd?7.500:6.500);if(p.guard){const a=S-(wd?18:17);ico('shield',a,mid(11.500),10,'#8fc3d9');txt(p.guard,a+7,mid(11.500),INK,8.500,0,700)}
    {const n=p.lives-(p.chip||0),w=S-12;if(p.lives>max)bar(6,mid(22),w,4,1,hc);else{const g2=1.200,w1=(w-g2*(max-1))/max;for(let i=0;i<max;i++){const f=Math.max(0,Math.min(1,n-i)),a=6+i*(w1+g2);box(a,mid(22),w1,4,1.200,OFF);if(f>0)box(a,mid(22),w1*f,4,1.200,hc)}}}
    const inv=p.inv||[],iw=13;for(let i=0;i<3;i++){const a=6+i*(iw+3);box(a,mid(30),iw,iw,3,'#ffffff12');if(inv[i])ico(ICONS[inv[i]]?.vec||'star',a+iw/2,mid(30)+iw/2,9.500,ICONS[inv[i]]?.col||INK)}
+   if(p.brk>0){const a=56,w=S-a-(wd&&p.m?.coin?27:7);if(w>12)BREAKER.sign(q,a*U,mid(34)*U,w*U,6.500*U,p)} // blocks your ship has lost
    if(wd&&p.m?.coin){ico('coin',S-22,mid(36.500),8,UI.acc);txt(p.m.coin,S-16,mid(36.500),INK,8,0,700)}
    // right: held balls, magnet, pulse, ultimate
    let held=0;for(const b of room.balls)if(b.cap===0)held++;const full=held>=MAGMAX,bs=wd?9:8,b0=X2+S/2-(MAGMAX-1)*bs/2;for(let i=0;i<MAGMAX;i++){q.fillStyle=i<held?full?UI.acc:INK:OFF;q.beginPath();q.arc((b0+i*bs)*U,mid(7)*U,2.700*U,0,tau);q.fill()}
@@ -181,7 +182,7 @@ const COCKPIT=(()=>{
 
   // ---------- per frame ----------
   const CRACK=[[0,1,.9,2.1],[.9,2.1,1.3,3.7],[1.3,3.7,2.3,4.6],[.9,2.1,2.4,2.3],[2.4,2.3,3.1,1.5],[1.3,3.7,1,5.2]]; // from, to
-  let sw=0,hit=0,lives=0,lev=0,mg=0,clk=0,dv=1,ice=0;
+  let hoodB=null,ovr=0,sw=0,hit=0,lives=0,lev=0,mg=0,clk=0,dv=1,ice=0;
   const sunT=new THREE.Color(PAL.sun).lerp(new THREE.Color('#ffffff'),.6),amb=new THREE.Color(PAL.hor||'#808080').lerp(new THREE.Color('#ffffff'),.72);
   function update(dt,day,calm,shk){
    const p=room.P[0],c=room.c,F=FPV,k2=W+'x'+H+'x'+d+'x'+HUDZ+'x'+cfg.fpFov+'x'+FPV.REST.toFixed(3)+'x'+$('mobile').hidden+'x'+(hud.mob?.top|0);if(k2!==key){key=k2;build()}
@@ -190,14 +191,14 @@ const COCKPIT=(()=>{
    const s=calm||!shk?0:1;lev+=(v*1.4-lev)*Math.min(1,dt*10);sw+=(-v*s-sw)*Math.min(1,dt*5);
    cab.position.set(sw*.22,s*Math.sin(clk*1.15)*.045,0);cab.rotation.x=F.cab;cab.rotation.z=s*(sw*.006+Math.sin(clk*.8)*.0012);
    // hood: exactly on the paddle line, exactly as wide as the paddle
-   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/55;neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
+   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/(1-BREAKER.STEP*(p.brk||0))/55;(hoodB??=BREAKER.body(hood)).set(p.lives>0?p.brk||0:0);neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
    if(p.lives<lives)hit=1;lives=p.lives;hit=Math.max(0,hit-dt*.85);
-   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
+   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ovr+=((p.ovr>0?1:0)-ovr)*Math.min(1,dt*4);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
    {const L=sunU.uSun.value.copy(sun.position);L.x-=F.eye[0]*2.2;L.applyAxisAngle(ZA,-F.roll*4-cab.rotation.z);L.applyQuaternion(TQ.copy(world.quaternion).invert()).normalize();sunU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.4*hit))}
    sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
    tint.copy(amb).multiplyScalar(dv).lerp(me,mg*.1).lerp(KICE,ice*.4).lerp(KRED,hs*.5);cabM.color.copy(tint);
-   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(.8,.8,.8).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
+   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(.8,.8,.8).lerp(KACC,ovr*.3).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
    // lamps, lever, needle
    const one=p.lives===1,warn=hs>.02?hs:one?(calm?.7:.55+.3*Math.sin(clk*2.2)):p.lives===2?.3:.08;
    const hw=g.hw,ww=g.ww,yw=g.yw,zw=g.zw,cx=hw+ww/2;let i=0;

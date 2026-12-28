@@ -28,7 +28,7 @@ const VEC=(()=>{
   boost:'M3 4h5l6 8-6 8H3l6-8zM12 4h5l6 8-6 8h-5l6-8z',emo:'M3 3h18v13h-9l-6 5.500V16H3zM7 7v3h2.500V7zM14.500 7v3H17V7zM8 11.500V13h8v-1.500z',
   // powers (loadout)
   lo_shield:'sM3 17.500a9 9.500 0 0 1 18 0|^M6.500 15a5.800 6.500 0 0 1 4.200-5.700v2.200A4 4.500 0 0 0 8.500 15z|M1.500 18.500h21v3h-21z',lo_twin:'~M5.500 3.500h13l3.500 4V10H2V7.500z|M5.500 13h13l3.500 4v3.500H2V17z|^M9 16h6v2H9z',
-  lo_swarm:'sM2 14l6-6M3 21.500L14 10.500M11 21.500l5.500-5.500|'+O(10,5.500,3)+O(17,7.500,3.300)+O(19,14,3),lo_smoke:'M7.500 18.500a5 5 0 0 1-.8-9.900 6 6 0 0 1 11.300 1.200 4.500 4.500 0 0 1-.5 8.700z|~M4 20.500h8v2H4zM14 20.500h5.500v2H14z|^M8 11.500l3-3h2.500l-4 4.200H8z',
+  lo_over:'sM3.300 19.500a10.200 10.200 0 1 1 17.400 0|~M1.500 19.200h6v3h-6zM16.500 19.200h6v3h-6z|M17.800 5.200l-3 9.600a3.100 3.100 0 1 1-4.300-3.100z|^M10.800 13.800h2.400v2.400h-2.400z',lo_smoke:'M7.500 18.500a5 5 0 0 1-.8-9.900 6 6 0 0 1 11.300 1.200 4.500 4.500 0 0 1-.5 8.700z|~M4 20.500h8v2H4zM14 20.500h5.500v2H14z|^M8 11.500l3-3h2.500l-4 4.200H8z',
   lo_freeze:O(12,12,10.800)+'|_M11 4h2v16h-2zM4.600 8.600l1-1.700 13.800 8.500-1 1.700zM19.400 8.600l-1-1.700L4.600 15.400l1 1.700z',lo_wall:'M1.500 4.500h10V9h-10zM13 4.500h9.500V9H13zM1.500 15.500h10V20h-10zM13 15.500h9.500V20H13z|~M1.500 10.200H6v4.100H1.500zM7.500 10.200h9v4.100h-9zM18 10.200h4.500v4.100H18z',
   lo_hook:'sM15 6.500V15a5.500 5.500 0 0 1-11 0v-1|M.8 15.500L4 9.500l3.200 6z|s'+O(15,4,2.300),lo_dash:'M10.500 4.500l12 7.500-12 7.500z|~M1 7h8v2.800H1zM3.500 14.200H9V17H3.500z',lo_mine:'sM12 .5v5M12 18.500v5M.5 12h5M18.500 12h5M4 4l3.500 3.500M16.500 16.500L20 20M20 4l-3.500 3.500M7.500 16.500L4 20|'+O(12,12,6.800)+'|^'+O(12,12,2.400),
   lo_curve:'sM5 16C5.500 9.500 8.500 7.500 14 7.500|M13.500 2l9.500 5.500-9.500 5.500z|'+O(5,19,3.500),
@@ -44,7 +44,7 @@ const VEC=(()=>{
   for(const [k,p] of L){const c=/[\^h]/.test(k)?LIGHT:/[_d]/.test(k)?DARK:col;q.globalAlpha=a0*a*(k==='~'?.5:1);if(/[shd]/.test(k)){q.strokeStyle=c;q.stroke(p)}else{q.fillStyle=c;q.fill(p,'evenodd')}}q.restore()}
  return {svg,inner,draw,names:Object.keys(D)}})();
 const ICONS=(()=>{const I={},C={sh:'#8fc3d9',wd:'#f0b44c',sl:'#9aa7e8',mb:'#7cc6d6',fz:'#cfe8f0',hp:'#6fd89e',mg:'#e08ab8',bn:'#e8b83c',bomb:'#e0614f',pulse:'#f4f0e6',ult:'#f0c050',mag:'#e08ab8',
-  lo_shield:'#8fc3d9',lo_twin:'#b9a6ea',lo_swarm:'#f0b44c',lo_smoke:'#b4b8c4',lo_freeze:'#9fdcf4',lo_wall:'#d08a5a',lo_hook:'#d8d2c4',lo_dash:'#6fd89e',lo_mine:'#e08ab8',lo_curve:'#7cc6d6'},
+  lo_shield:'#8fc3d9',lo_twin:'#b9a6ea',lo_over:'#f28a3c',lo_smoke:'#b4b8c4',lo_freeze:'#9fdcf4',lo_wall:'#d08a5a',lo_hook:'#d8d2c4',lo_dash:'#6fd89e',lo_mine:'#e08ab8',lo_curve:'#7cc6d6'},
  al={bm:'bomb',shield:'sh',freeze:'fz',heal:'hp',wide:'wd',stasis:'sl',multi:'mb',magnet:'mg',bounty:'bn'};
  for(const k in C){let u='';const v={col:C[k],px:1,vec:k,draw(q,cx,cy,s,a=1){VEC.draw(q,k,cx,cy,Math.max(1,s)*8.4,C[k],a)},svg:cls=>VEC.svg(k,cls,C[k]),
   url:()=>u||(u='data:image/svg+xml,'+encodeURIComponent(VEC.svg(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" color="'+C[k]+'"').replace('class="px "','fill="'+C[k]+'"')))};

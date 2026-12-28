@@ -60,7 +60,7 @@ const n=L.cls(g.ship).name;set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><sp
   for(const b of $('seats').children){b.setAttribute('aria-pressed',b.classList.contains('active'));b.disabled=guest}for(const b of $('netBar').children)b.setAttribute('aria-pressed',b.classList.contains('on'));FPV.seg();
   for(const b of $('modeGrid').children){const on=b.dataset.mode===c.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
   $('modeSay').textContent=rulesDesc();
-  const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards'].filter(Boolean);
+  const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards',!(c.brk??1)&&'No ship breaking'].filter(Boolean);
   card('modeBtn','Mode',m.name,m.desc);card('botBtn','Bots',c.mode==='practice'?'None':RULES.diffInfo(getDifficulty()).name,'How good the bots are');card('rndBtn','Rounds',cfg.rounds||5,'Rounds in a match');
   card('moreBtn','More',more.length>1?more.length+' changed':more[0]||'Standard',more.join(', ')||'Run modifier, two players on one screen, balls, items, hazards');
   main.classList.toggle('res',!/^\s*(SOLO|ONLINE)/.test($('mode').textContent));main.classList.toggle('lob',onlineMode&&!!Net.role);

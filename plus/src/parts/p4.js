@@ -578,7 +578,7 @@ function retroView(){
   for(const b of SB){if(MEV.hidden(room,b.x,b.y))continue;const y=fl(b.x,b.y)+BR+(b.z||0)+8;if(b.bomb)add(b.x,y,b.y,130,.75+.2*Math.sin(T*4),Kd83a3a);else if(b.t==='fb'||b.t==='co')add(b.x,y,b.y,130,.7,b.t==='co'?K9cc8ff:Kf09040);else if(b.hot>0)add(b.x,y,b.y,105,.8,Kf09040)}
   for(let i=0;i<N;i++){const p=SP[i];if(p.lives<=0||p.disabled)continue;const [x,z]=toW(i,p.u,PY),y=fl(p.u,PY)+14;
    if(i===0&&FPV.in){if(room.P[0].shd>0)add(x,y,z,shieldR(p)*1.5,.12,PC[0]);continue} // from the cockpit your own lamp would only blind you
-  if(room.P[i].shd>0)add(x,y,z,shieldR(p)*1.5,.55,PC[i]);else if(p.mag)add(x,y,z,Math.min(220,(p.pulse?pulseRange(p):reach(p))*1.25),.3+.45*Math.min(1,p.ch/charge(p)),p.pulse?Kf4f0e6:PC[i]);else if(p.ult>=1)add(x,y,z,90,.3,PC[i])}
+  if(room.P[i].shd>0)add(x,y,z,shieldR(p)*1.5,.55,PC[i]);else if(p.mag)add(x,y,z,Math.min(220,(p.pulse?pulseRange(p):reach(p))*1.25),.3+.45*Math.min(1,p.ch/charge(p)),p.pulse?Kf4f0e6:PC[i]);else if(room.P[i].ovr>0)add(x,y,z,120,.5,Kf09040);else if(p.ult>=1)add(x,y,z,90,.3,PC[i])}
   if(volc&&volc.visible)add(0,volcY+130,0,380,.95,Kf09040);
   if(wl.k>.02)add(wl.x,20,wl.z,250,.6*wl.k,Kf09040);
   L.sort((a,b)=>b.w-a.w);for(let i=0;i<LN;i++){const o=L[i];if(o){litU.uLt.value[i].set(o.x,o.y,o.z,o.r);litU.uLtC.value[i].copy(o.c).multiply(o.c).multiplyScalar(o.k*1.3*VFX.opt.light)}else litU.uLtC.value[i].setScalar(0)}}
@@ -676,7 +676,7 @@ function retroView(){
  const shipW=s=>{const p=room.P[s],[x,z]=toW(s,p?.u||0,PY);return [x,fl(x,z)+8,z]};
  // visual-only part (also re-fired while a replay plays back)
  function fxVis(e){
-  const [k,x,y,s]=e;fxs.event(e);lo.fx(e);if(k==='mevh')volcHit=1;
+  const [k,x,y,s]=e;fxs.event(e);lo.fx(e);brkV.fx(e);if(k==='mevh')volcHit=1;
   const sh=k==='mevh'?.18:k==='mevx'?.14:k==='mevp'?.12:k==='mevw'?.3:k==='mevs'?.35:k==='meve'&&KIND===4&&e[4]?.6:0;if(sh)shake=Math.max(shake,sh);
   if(k==='mevt'){if(seats[s])seats[s].hit=1}
   // the short soft light that goes with it
@@ -816,7 +816,7 @@ function retroView(){
    v.ship.visible=on;
    floorU.uShp.value[i].set(p.u,width(p),on?1:0);
    const y=fl(p.u,PY)+3-v.bump*2;
-   v.ship.position.set(p.u,y,PY);v.ship.scale.set(width(p)/55,1,1);v.lean=(v.lean||0)+(clamp(-(p.vu||0)*.00005,-.05,.05)-(v.lean||0))*Math.min(1,dtv*8);v.ship.rotation.set(0,-p.aim*.16*(p.mag&&!p.pulse?1:0),v.lean); // subtle: at most ~3 degrees, boost included
+   v.ship.position.set(p.u,y,PY);v.ship.scale.set(width(p)/(1-BREAKER.STEP*(p.brk||0))/55,1,1);v.lean=(v.lean||0)+(clamp(-(p.vu||0)*.00005,-.05,.05)-(v.lean||0))*Math.min(1,dtv*8);v.ship.rotation.set(0,-p.aim*.16*(p.mag&&!p.pulse?1:0),v.lean); // subtle: at most ~3 degrees, boost included
    v.wallY+=((on?-80:23)-v.wallY)*Math.min(1,dtv*4);v.wall.position.y=v.wallY+fl(0,A)-10;v.wall.visible=v.wallY>-70;
    v.trimM.color.copy(PC[i]).multiplyScalar(.35).lerp(Kffffff,v.hit*.6);
    v.gate.visible=false;v.sock.visible=on;v.field.visible=v.segM.visible=on;v.gateM.color.copy(PC[i]).lerp(Kffffff,v.hit*.7);v.fieldM.opacity=.05+.18*v.hit+.06*floorU.uAim.value[i];
@@ -895,7 +895,7 @@ function retroView(){
   lamps_(dtv,SP,SB);
 
   // biome backdrop + juice systems
-  mevVis(dtv,SP,SB);lo.draw(dtv,!!rp);
+  mevVis(dtv,SP,SB);lo.draw(dtv,!!rp);brkV.draw(dtv,!!rp,SB);
   updPodium(dtv);
 
   // camera: fixed fit + optional follow / cinematic sway / menu orbit / replay push-in / photo free camera
@@ -921,6 +921,7 @@ function retroView(){
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
  const cock=COCKPIT.make({mat:voxNew,vox:f=>voxMesh(voxF(23,5,7,f,110/23,4.5,5,{...shipPal(PC[0]),q:{c:PC[0].clone().multiplyScalar(.4)}}),null,false),world,renderer,PC,PAL,fl,sun,low:LO,shipFn:SHIP.vox(SHIP.of(0)),body:SHIP.of(0)});
+ const brkV=BREAKER.vis({world,seats,PC,fl,N,PY,toW,BR,fx:fxs,eye:()=>eyeL,low:LO});
  const lo=LOADOUT.vis({world,seats,PC,fl,N,PY,toW,BR,fx:fxs});
  function dispose(){
   cock.dispose();fxs.dispose();WLD.dispose();
