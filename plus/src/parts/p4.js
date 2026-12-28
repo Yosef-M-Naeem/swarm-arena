@@ -556,7 +556,7 @@ function retroView(){
  let wxI=0,wxOn=0,wxNext=T+35+Math.random()*35,bolt=0,boltNext=0;const rainy=KIND===0||KIND===5||KIND===6;
  function updWeather(dt){
   if(T>wxNext){wxOn=wxOn?0:1;wxNext=T+(wxOn?18+Math.random()*8:60+Math.random()*50)}
-  wxI+=((VFX.opt.weather&&wxOn?1:0)-wxI)*Math.min(1,dt*.4);if(wxI<.004&&!wxOn)wxI=0;fxs.weather(wxI,dt);
+  wxI+=((VFX.opt.weather&&wxOn?1:0)-wxI)*Math.min(1,dt*.4);if(wxI<.004&&!wxOn)wxI=0;stv?.level(dt);fxs.weather(KIND===5&&stv.k?Math.max(wxI,stv.k):wxI,dt);
   if((KIND===0||KIND===6)&&wxI>.7&&!VFX.reduced()&&T>boltNext){boltNext=T+7+Math.random()*7;bolt=1}
  }
  // ---------- day / night: a slow 4-minute loop for the biomes with an atmosphere ----------
@@ -569,6 +569,7 @@ function retroView(){
   skyU.uHor.value.copy(skyHor).lerp(nightH,night*.85).lerp(overC,oc*.6).lerp(boltC,bolt*.5);
   skyU.uBot.value.copy(skyBot).lerp(nightT,night*.6);
   const lk=VFX.opt.light;sun.intensity=SUNI*lk*(1-.55*night)*(1-.35*oc);hemi.intensity=(HEMI*(1-.3*night)*(1-.15*oc)+bolt*.5)*(.5+.5*lk)*(1-.3*Math.max(0,VFX.opt.shadow-1));sun.shadow.radius=Math.min(1,VFX.opt.shadow);fill.intensity=.3*lk;envU.uEnvK.value=.35+.65*dayV;litU.uRefl.value=VFX.opt.refl;
+  stv?.sky?.(skyU,sun,hemi);
   litU.uSunK.value.copy(sun.color).multiplyScalar(sun.intensity);litU.uFl.value.copy(floorL).multiplyScalar(hemi.intensity*.8+sun.intensity*SUND.y)}
  // ---------- local lamps: everything that shines for real lights the floor, walls and ships around it ----------
  const flr=[];let flrI=0;
@@ -584,6 +585,7 @@ function retroView(){
   L.sort((a,b)=>b.w-a.w);for(let i=0;i<LN;i++){const o=L[i];if(o){litU.uLt.value[i].set(o.x,o.y,o.z,o.r);litU.uLtC.value[i].copy(o.c).multiply(o.c).multiplyScalar(o.k*1.3*VFX.opt.light)}else litU.uLtC.value[i].setScalar(0)}}
  // ---------- effects: particles, trails, rings, domes, weather, event models (fx.js) ----------
  const fxs=FX.make({world,renderer,PC,PAL,KIND,N,A,RIM,PY,BR,BOWL,WELL,WELLW,fl,toW,wl,QL,RED,sun,sunD:SUND,evc:MAPEV[BIOME]?.col,fp:()=>FPV.in,eye:FPV.eye,bowl:()=>BOWLZ,aimAll:()=>aimAll()}),jet=fxs.jets(pods,bowl,col(PAL.a).lerp(col(0xffffff),.35));
+ const stv=KIND===5||KIND===2?STORM.vis({fxs,WLD,world,KIND,A,N,QL,RED,wg2:WG2,TAN,fl,camera}):null;
  // ---------- victory podium: the last ship standing rises on a voxel pillar in the middle ----------
  const pod=new THREE.Group();pod.visible=false;world.add(pod);
  for(const [w,h,y,m] of [[90,20,-10,hullDark],[74,24,-32,hull],[60,22,-55,hullLight]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),m);b.position.y=y;b.castShadow=b.receiveShadow=true;pod.add(b)}
@@ -726,7 +728,7 @@ function retroView(){
   for(const [x,rz] of [[BOWL*1.25,-.5],[-BOWL*1.25,.5]]){const b=new THREE.Mesh(new THREE.BoxGeometry(34,16,30),wd);b.position.set(x,24,0);b.rotation.z=-rz;ship.add(b)}
   const fl2=new THREE.Mesh(new THREE.BoxGeometry(18,10,2),new THREE.MeshBasicMaterial({color:PAL.a}));fl2.position.set(9,118,0);ship.add(fl2);ship.visible=false;}
  // black hole (Space): a pure black sphere, a thin photon ring, the far side of the disc bent over the top, and a spinning disc of gas
- let tiltW=0,tiltA=0,hole=null,holeK=0;
+ let tiltW=0,tiltA=0,tiltX=0,tiltY=0,hole=null,holeK=0;
  if(KIND===1){
   const HR=MEV.HR,HN=`float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}`;
   hole=new THREE.Group();world.add(hole);hole.u={uT:{value:0},uK:{value:0}};
@@ -762,8 +764,9 @@ function retroView(){
   if(spider){const ws=on?m.webs:[];for(let i=0;i<ws.length;i++){const w=ws[i];if(w.off>0)continue;fxs.web(w.x,w.y,w.r,i*3.7+1,w.n>=3?1:w.n*.12,.95,WEBC)}
    const S=m.spd;spider.visible=!!(on&&S);if(spider.visible){spider.position.set(S.x,1+(S.st>0?-4:0),S.y);spider.rotation.y=-(S.a||0);spider.legs.forEach((l,j)=>{const q=T*11+(j%2+(j>>2))*Math.PI+(j%4)*.5;l.position.y=16+(S.st>0?0:Math.max(0,Math.sin(q))*2.5);l.rotation.y=(j<4?1:-1)*((j%4)-1.5)*-.42+(S.st>0?0:Math.cos(q)*.16)})}}
   if(fxs.storm){stormK=ease(stormK,on?1:0,1.5);if(stormK<.003)stormK=0;fxs.storm.step(stormK,m.ang||0,m.dir||1,dt)}
-  if(ship){tiltW=ease(tiltW,on?m.sw||0:0,on?7:2);if(on)tiltA=m.ang||0;const fpT=playing&&FPV.on(),ta=tiltW*(RED?.03:fpT?.065:.14);world.quaternion.setFromAxisAngle(axis.set(Math.sin(tiltA),0,-Math.cos(tiltA)),ta);world.position.y=on||Math.abs(tiltW)>.01?Math.sin(T*1.5)*(RED?2:fpT?3:9)*Math.min(1,Math.abs(tiltW)*3+.2):0;
-   ship.visible=on;fxs.rainWind(on,Math.cos(m.ang||0)*(m.sw||0),Math.sin(m.ang||0)*(m.sw||0));if(on){const sx=Math.cos(m.ang||0),sz=Math.sin(m.ang||0),w=m.sw||0;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.26);ship.rotation.y=-Math.atan2(sz,sx)+Math.PI/2;}}
+  stv?.step(dt,T);
+  if(ship){const K=on&&stv.lean,q=on?9:2;tiltX=ease(tiltX,K?K.x:0,q);tiltY=ease(tiltY,K?K.y:0,q);tiltW=Math.hypot(tiltX,tiltY);tiltA=Math.atan2(tiltY,tiltX);const fpT=playing&&FPV.on(),ta=tiltW*(RED?.03:fpT?(FPV.chase?.12:.09):.15);world.quaternion.setFromAxisAngle(axis.set(Math.sin(tiltA),0,-Math.cos(tiltA)),ta);world.position.y=on||Math.abs(tiltW)>.01?Math.sin(T*1.5)*(RED?2:fpT?3:9)*Math.min(1,Math.abs(tiltW)*3+.2):0;
+   ship.visible=on;if(on){const sx=Math.cos(tiltA),sz=Math.sin(tiltA),w=tiltW;rig.position.x+=sx*w*34;rig.position.z+=sz*w*34;rig.position.y+=Math.sin(T*1.9)*9;axis.set(sz,0,-sx);tiltG.quaternion.setFromAxisAngle(axis,w*.26);if(K)ship.rotation.y=-Math.atan2(K.gy,K.gx)+Math.PI/2;}}
  }
  const fxF={cam:camera,hemi,eyeL},WEBC=col(0xeef2e2),LIVES0=room.c.LIVES||6;let ultWas=false;
  function draw(dtv,red){
@@ -800,7 +803,7 @@ function retroView(){
   finalU.uFlash.value=redM?0:flash;finalU.uTime.value=T;finalU.uFilter.value=photo?VFX.filter:0;
   finalU.uBars.value+=((rp?.075:0)-finalU.uBars.value)*Math.min(1,rdt*6);
   sun.color.copy(sunC).lerp(duskC,.4*dusk).lerp(moonC,.75*nightK).multiply(tc.setRGB(1,1-.1*danger,1-.16*danger));
-  WLD.update(T,dtv,{day:Math.max(.12,dayV),night:nightK,cyc:DAYAMP?dnK:null,danger,flash:endGlow+flash*3,fp:!rp&&FPV.on()});
+  WLD.update(T,dtv,{day:Math.max(.12,dayV),night:nightK,cyc:DAYAMP?dnK:null,danger,flash:endGlow+flash*3,fp:!rp&&FPV.on()});stv?.world?.(dtv);
 
   // bowl state
   const next=room.wi<room.waves.length&&ph==='play',chg=next?clamp(1-room.spT/1.2,0,1):0,sinceW=T-waveT,all=next&&aimAll();
@@ -888,6 +891,7 @@ function retroView(){
    if(SMOOTH)v.mat.uniforms.uPat.value=b.t==='mr'?2:BPAT;
    if(b.t==='mr'&&!z&&b.cap<0)v.grp.position.y+=Math.abs(Math.sin(T*2.1+b.id))*24; // low gravity: moon rocks bound along
    v.mat.color.copy(cc);v.mat.emissive.copy(cc).multiplyScalar(em);
+   if(KIND===2)v.grp.position.y+=STORM.lift(v,b,dtv);
    const air=clamp((v.grp.position.y-h-br)/30,0,1),bs=br*(1+.25*air)*(1-.45*clamp(z/220,0,1)),bu=v.blob.material.uniforms; // the shadow lies on the slope of the bowl and hides with a hidden ghost
    v.blob.visible=v.grp.visible;v.blob.position.set(b.x,h+1,b.y);v.blob.scale.setScalar(bs);v.blob.quaternion.setFromUnitVectors(Zax,rollA.set(fl(b.x-4,b.y)-fl(b.x+4,b.y),8,fl(b.x,b.y-4)-fl(b.x,b.y+4)).normalize());
    bu.uP.value.set(b.x,b.y,bs);bu.uZ.value=air;bu.uS.value=ballDepth?0:Math.min(1,sun.intensity);

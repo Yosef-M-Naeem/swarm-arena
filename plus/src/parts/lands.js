@@ -133,8 +133,8 @@
   G.many(b.done(),L.map(([a,b2,y,s,p,k,c,c2])=>{cl.set(c);return [[0,0,a,b2],[y,s,p],[k,24,.25,0],[cl.r,cl.g,cl.b]]}),'orbit',{life:1})}
  const cl=new THREE.Color();
  // ===== water of reef and glacier: long swells that roll in, short waves on top; foam on the crests and round the hull =====
- const WAVE=(lev,amp)=>`const float LEV=${lev.toFixed(1)};float wave(vec2 p){float r=length(p),e=mix(.2,1.,smoothstep(640.,1700.,r))*(1.-.75*smoothstep(4200.,8500.,r))*${amp.toFixed(2)},y=0.,s;
-   s=.5+.5*sin(dot(p,vec2(.0021,.0066))-uT*.95+1.3*sin(p.x*.0011));y+=88.*s*s*s;s=.5+.5*sin(dot(p,vec2(.0082,.0075))-uT*1.35);y+=30.*s*s;y+=13.*sin(dot(p,vec2(-.012,.0145))-uT*1.7);y+=6.*sin(dot(p,vec2(.031,.019))+uT*2.3);return y*e;}`;
+ const WAVE=(lev,amp,st)=>`${st?'uniform float uStorm;':''}const float LEV=${lev.toFixed(1)};float wave(vec2 p){float r=length(p),e=mix(${st?'mix(.2,.34,uStorm)':'.2'},1.,smoothstep(640.,1700.,r))*(1.-.75*smoothstep(4200.,8500.,r))*${amp.toFixed(2)}${st?'*(1.+.6*uStorm)':''},y=0.,s;
+   s=.5+.5*sin(dot(p,vec2(.0021,.0066))-uT*.95+1.3*sin(p.x*.0011));y+=88.*s*s*s;s=.5+.5*sin(dot(p,vec2(.0082,.0075))-uT*1.35);y+=30.*s*s;y+=13.*sin(dot(p,vec2(-.012,.0145))-uT*1.7);y+=6.*sin(dot(p,vec2(.031,.019))+uT*2.3);return y*e${st?'-uStorm*85.*(1.-smoothstep(820.,1900.,r))':''};}`;
  const SEA=(deep,mid,shal,o='')=>`float e0=wave(p),eX=wave(p+vec2(6.,0.)),eZ=wave(p+vec2(0.,6.));n=normalize(vec3(e0-eX,6.,e0-eZ));float ff=1.-smoothstep(500.,3800.,d);vec2 r1=p/26.+vec2(uT*.55,uT*.3),r2=p/11.-vec2(uT*.7,-uT*.5);n=normalize(n+vec3(vn(r1)-.5+(vn(r2)-.5)*.6,0.,vn(r1+7.)-.5+(vn(r2+5.)-.5)*.6)*mix(.1,.34,ff));
    float cr=e0/${'${AMP}'},fr=.03+.9*pow(1.-max(dot(n,v),0.),4.2);vec3 rf=reflect(-v,n);rf.y=abs(rf.y);float sh=fbm(p/900.+3.);vec3 w=mix(${deep},${mid},smoothstep(.2,.8,sh+cr*.004));${o}
    w*=uAmbS*1.25+uSunC*.42;w+=${shal}*smoothstep(35.,115.,cr)*(.35+.65*uDay)*.55;c=mix(w,skyAt(rf),fr);c+=uSunC*(pow(max(dot(rf,uSunD2),0.),170.)*1.7+pow(max(dot(rf,uSunD2),0.),22.)*.16)*mix(.4,1.,uDay);
@@ -192,7 +192,7 @@
  };
  // ===== 5 OCEAN REEF: rolling swells that break against the arena, islands with palms, a lighthouse, sailing ships, gulls, dolphins =====
  L[5]=G=>{const {A,GY,N,rnd,vn,fbm,ss,mix,B,U}=G;U.uNs={value:N};
-  G.land(null,SEA('vec3(.015,.16,.27)','vec3(.03,.4,.47)','vec3(.12,.66,.6)','float lag=smoothstep(.55,.72,sh)*smoothstep(3600.,1500.,length(p));w=mix(w,vec3(.12,.68,.66),lag*.75);float cau=abs(sin(fbm(p/70.+vec2(uT*.06,uT*.04))*13.+uT*.4));w+=vec3(.2,.28,.24)*smoothstep(.93,1.,cau)*lag*near_;').replace('${AMP}','1.')+`c=mix(c,fc,foam);c*=1.-.32*shade(p);`,{wave:WAVE(GY,1),rings:G.LO?60:92,seg:G.LO?220:330,r0:300,r1:18000});
+  G.land(null,SEA('vec3(.015,.16,.27)','vec3(.03,.4,.47)','vec3(.12,.66,.6)','float lag=smoothstep(.55,.72,sh)*smoothstep(3600.,1500.,length(p));w=mix(w,vec3(.12,.68,.66),lag*.75);float cau=abs(sin(fbm(p/70.+vec2(uT*.06,uT*.04))*13.+uT*.4));w+=vec3(.2,.28,.24)*smoothstep(.93,1.,cau)*lag*near_;').replace('${AMP}','1.')+`foam=max(foam,uStorm*.75*smoothstep(.52,.8,fo*.7+smoothstep(40.,150.,cr)*.5));c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.8,1.,1.08),uStorm*.45)*(1.-.5*uStorm);c=mix(c,fc*(1.-.25*uStorm),foam);c*=1.-.32*shade(p);`,{wave:WAVE(GY,1,1),rings:G.LO?60:92,seg:G.LO?220:330,r0:300,r1:18000});
   const b=B(),leaf=G.lump(1,.6,3,true);
   const palm=(x,y,z,h)=>{const lean=rnd(-60,60),lz=rnd(-50,50);for(let i=0;i<5;i++){const t=i/5,t2=(i+1)/5;b.bar([x+lean*t*t,y+h*t,z+lz*t*t],[x+lean*t2*t2,y+h*t2+3,z+lz*t2*t2],12-t*5,0x94704a)}
    for(let i=0;i<9;i++){const a=i/9*tau+rnd(.3),l=rnd(74,100);let p=[x+lean,y+h,z+lz];for(let j=1;j<=3;j++){const t=j/3,q=[x+lean+Math.cos(a)*l*t,y+h+26*Math.sin(t*2.4)-t*t*46,z+lz+Math.sin(a)*l*t];b.bar(p,q,18-j*4,[0x4f8a38,0x67a040,0x3f7834][i%3]);p=q}}};
@@ -218,7 +218,7 @@
   const bo=B();hull(bo,64,20,15,0xf2efe6,0x3a7a94);bo.bar([0,12,4],[0,104,4],2.4,0xd8d4c8,4);bo.tri([0,18,2],[5,18,-27],[0,102,2],0xffffff,4);bo.tri([0,16,30],[4,18,7],[0,86,5],0xf0845c,4);
   G.many(bo.done(),Array.from({length:7},(_,i)=>{const s=i%2?1:-1;return [[0,0,1250+i*160,1350+i*130],[GY+40,s*rnd(.014,.022),i*.95-2.2],[1.7,24,.95,.12*s]]}),'orbit',{life:1,bobr:.07});
   // gulls: a close, slow circle just outside the rim and a far cloud of them round the lighthouse
-  const gull=bird(G,0xf6f6f2,0xe6eaee,0x4a5058,1.15);flock(G,gull,15,{r:[640,980],y:[150,330],sp:[.09,.15],s:[1.1,1.45],flap:4.2,cx:120,both:1});
+  const gull=bird(G,0xf6f6f2,0xe6eaee,0x4a5058,1.15);flock(G,gull,15,{r:[640,980],y:[270,400],sp:[.09,.15],s:[1.1,1.45],flap:4.2,cx:120,both:1});
   G.many(gull,Array.from({length:9},(_,i)=>[[lx,lz,rnd(120,420),rnd(120,420)],[rnd(260,480),rnd(.15,.25)*(i%2?1:-1),rnd(tau)],[1.5,14,.5,.25]]),'orbit',{life:1,flap:5,bobr:.1});
   // dolphins jump in arcs
   const dl=B();dl.lathe([[0,-46],[3,-42],[6,-26],[11,-4],[11,12],[7,28],[3,34],[2.4,44],[0,47]],12,{r:[Math.PI/2,0,0],c:(x,y,z)=>z>2?[.86,.9,.92]:[.34,.46,.55],k:4});dl.box(2.4,15,10,0,13,-2,0x567282,4,0,-.6);dl.box(26,2,9,0,0,-46,0x567282,4);for(const s of [-1,1])dl.box(16,2,8,s*13,-4,10,0x567282,4,s*.5,0,s*-.4);
