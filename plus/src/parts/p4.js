@@ -426,14 +426,13 @@ function retroView(){
    if(y===1){if(ax>11)return '';if(z===6)return ax===3||ax===8?'e':ax<=10?'k':'';return ax===11||z===0?'d':'p'}
    if(y===2){if(ax<=1&&z>=1&&z<=3)return 'c';return ((ax>=3&&ax<=5)||(ax>=7&&ax<=10))&&z>=2&&z<=5?'w':''}
    if(y===3)return ax>=3&&ax<=4&&z>=3&&z<=4?'l':ax>=8&&ax<=9&&z>=2&&z<=3?'l':'';return ''}};
- SHIP.vox=q=>q[0]==='#'?SHIP.fn(q):HULL.vox[q]||SHIPS[q]||shipF; // home page preview
  const shipPal=sc=>({w:{c:col(0xecebe6)},l:{c:col(0xc8c8cc)},k:{c:col(0x2a2c38),m:1},p:{c:sc},d:{c:sc.clone().multiplyScalar(.62)},c:{c:col(0x1c3454),m:2},g:{c:col(0x9ea3b2),m:3},s:{c:sc.clone().multiplyScalar(.95).lerp(col(0xffffff),.26)},e:{c:sc.clone().lerp(col(0xffffff),.45),glow:1}});
  const seats=[];
  const GSEG=12,gateGeo=new THREE.BoxGeometry(1,3,3),wallG=GFX.join([[BX(2*G-8,46,26,3),M4(0,0,A+13)],...[-2,-1,0,1,2].map(j=>[BX(2*G*.17,30,5,2),M4(j*G*.385,-1,A-1)])]),fieldGeo=new THREE.PlaneGeometry(1,1);
  for(let s=0;s<N;s++){
   const g=new THREE.Group();g.rotation.y=-s*TH;world.add(g);const sc=PC[s];
   const pal=shipPal(sc);
-  const id=SHIP.of(s),ship=HULL.has(id)?HULL.make(id,sc,voxMat,voxGlow):voxMesh(voxF(23,5,7,(q=>q[0]==='#'?SHIP.fn(q):SHIPS[q]||shipF)(SHIP.of(s)),110/23,4.5,5,pal),g);if(!ship.parent)g.add(ship);
+  const ship=HULL.make(SHIP.of(s),sc,voxMat,voxGlow);g.add(ship);
   const gateM=new THREE.MeshBasicMaterial({color:sc});const gate=new THREE.Mesh(gateGeo,gateM);gate.scale.set(2*G,1,1);gate.position.set(0,fl(0,A)+2,A);g.add(gate);gate.scale.y=.001;
   // goal strip as 12 bricks that crack off as lives drop and pop back when healed
   const segM=new THREE.InstancedMesh(BX(2*G/GSEG-1.6,5.4,4.6,1.7,LO?1:2),lampMat(),GSEG);segM.frustumCulled=false;g.add(segM);
@@ -920,7 +919,7 @@ function retroView(){
   picture(rdt,SB);if(inNow)cock.overlay(camera);
   if(VFX.wantShot){VFX.wantShot=false;try{const a=document.createElement('a');a.download='swarm-arena-'+BIOME.toLowerCase()+'-'+Date.now()+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();VFX.toast('Saved PNG')}catch(err){VFX.toast('Could not save')}}
  }
- const cock=COCKPIT.make({mat:voxNew,vox:f=>voxMesh(voxF(23,5,7,f,110/23,4.5,5,{...shipPal(PC[0]),q:{c:PC[0].clone().multiplyScalar(.4)}}),null,false),world,renderer,PC,PAL,fl,sun,low:LO,shipFn:SHIP.vox(SHIP.of(0)),body:SHIP.of(0)});
+ const cock=COCKPIT.make({mat:voxNew,world,renderer,PC,PAL,fl,sun,low:LO,body:SHIP.of(0)});
  const lo=LOADOUT.vis({world,seats,PC,fl,N,PY,toW,BR,fx:fxs});
  function dispose(){
   cock.dispose();fxs.dispose();WLD.dispose();

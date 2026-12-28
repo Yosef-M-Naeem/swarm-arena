@@ -29,11 +29,9 @@ const HOME=(()=>{
  const realm=$('realm'),maps=$('maps');
  maps.innerHTML=[...realm.options].map(o=>'<button type="button" data-m="'+o.value+'" title="'+ue(o.text)+'" aria-label="'+ue(o.text)+'" style="background-image:url('+scene(o.value)+')"><span aria-hidden="true">'+ue(o.text)+'</span></button>').join('');
  maps.onclick=e=>{const b=e.target.closest('[data-m]');if(!b||realm.disabled)return;realm.value=b.dataset.m;realm.dispatchEvent(new Event('change',{bubbles:true}));sync()};
- // ---------- ship preview: the ship you really fly, same voxels as in the arena ----------
+ // ---------- ship preview: the ship you really fly, same body as in the arena ----------
  let shipKey='';
- function ship(){const cv=$('shipCv');if(!cv||!SHIP.vox)return;const col=C[0],id=SHIP.mine(),k=id+col;if(k===shipKey)return;shipKey=k;if(HULL.show(cv,id,col,-.45,1,.62))return;
-  const f=SHIP.vox(id),q=cv.getContext('2d'),dim=(h,m)=>'rgb('+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(h.slice(i,i+2),16)*m)))+')',P={w:'#ecebe6',l:'#c8c8cc',k:'#2a2c38',c:'#35588a',g:'#7d818f',d:0,p:0,s:0,e:0};q.clearRect(0,0,156,80);
-  for(let z=0;z<7;z++)for(let y=0;y<5;y++)for(let x=-11;x<=11;x++){const v=f(x,y,z);if(!v||v===' ')continue;const h=P[v]||col,m=v==='d'?.62:v==='e'||v==='s'?1.25:1,X=78+x*6-3,Y=40+z*4-y*7;q.fillStyle=dim(h,m);q.fillRect(X,Y,6,4);q.fillStyle=dim(h,m*.62);q.fillRect(X,Y+4,6,7)}}
+ function ship(){const cv=$('shipCv');if(!cv)return;const col=C[0],id=SHIP.mine(),k=id+col;if(k!==shipKey&&SHIP.picture(cv,id,col))shipKey=k}
  // ---------- loadout + tutorial: only there when those parts of the game are ----------
  const icon=i=>typeof i==='function'?icon(i()):typeof i!=='string'?i?.px?'<img alt="" src="'+i.url(32)+'">':'':i[0]==='<'?i:UIP.icons[i]?pix(i):ICONS[i]?'<img alt="" src="'+ICONS[i].url(32)+'">':/^(data:|blob:)/.test(i)?'<img alt="" src="'+i+'">':ue(i);
  function extras(){const L=typeof LOADOUT!=='undefined'&&LOADOUT?.openPicker?LOADOUT:null,T=typeof TUTOR!=='undefined'&&TUTOR?.open?TUTOR:null,lb=$('loadBtn'),tb=$('tutBtn');
