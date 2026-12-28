@@ -3,6 +3,7 @@ param([string]$exe)
 $ErrorActionPreference = 'Continue'; New-Item -ItemType Directory -Force out | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 function shot($n) { try { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD/out/$n.png"); "shot $n $($b.Width)x$($b.Height)" } catch { "no picture: $_" } }
+"window: sha256 " + (Get-FileHash $exe).Hash.ToLower()
 "WebView2: " + (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333 --remote-allow-origins=*'
 $env:SWARM_TEST = '1'
