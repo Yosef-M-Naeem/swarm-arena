@@ -24,7 +24,7 @@ fi
 
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 cp "$html" "$tmp/index.html"; cp "$here/../peerjs.min.js" "$here/app.manifest" "$here/app.rc" "$tmp/"
-python3 "$here/icon.py" "$tmp/icon.ico"
+cp "$here/icon.ico" "$tmp/" # made once with icon.py: other zlib versions pack it differently, and every build should be the same
 (cd "$tmp" && $T-windres -DVER_NUM="${VERSION//./,}" -DVER_STR="\\\"$VERSION\\\"" app.rc app.res.o)
 [ -f "$sdk/EventToken.h" ] || echo '#pragma once
 struct EventRegistrationToken { __int64 value; };' > "$sdk/EventToken.h" # the one Windows SDK header mingw lacks
