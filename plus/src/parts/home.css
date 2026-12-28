@@ -23,7 +23,7 @@ main:not([hidden])~nav{zoom:var(--hz);top:19px;right:24px}
 #loadBtn{gap:8px}.ldi{display:grid;place-items:center;width:32px;height:32px;flex:none;background:#07080e;border:1px solid var(--line2);border-radius:var(--r1);color:var(--acc);overflow:hidden;font-size:16px}.ldi+.ldi{color:var(--cool)}.ldi svg,.ldi img,.ldi canvas{position:static;width:20px;height:20px}
 /* left column: choose, then PLAY */
 .hCol{display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:0}
-h1{position:relative;margin:0 0 2px;width:clamp(196px,(100dvh/var(--hz) - 612px)*1.7,330px)}.logo{display:block;stroke:none;width:100%;height:auto}.plusLogo{display:block;stroke:none;width:28%;height:auto;position:absolute;left:103%;bottom:3%;filter:none}
+h1{position:relative;margin:0 0 2px;width:clamp(196px,(100dvh/var(--hz) - 672px)*1.7,330px)}.logo{display:block;stroke:none;width:100%;height:auto}.plusLogo{display:block;stroke:none;width:28%;height:auto;position:absolute;left:103%;bottom:3%;filter:none}
 .hSay{min-height:34px;display:flex;flex-direction:column;justify-content:center}#mode{display:none;font-weight:700;font-size:13px;letter-spacing:.064em;color:var(--acc);text-transform:uppercase}main.res #mode{display:block}
 #desc{margin:0;color:#b4b6c4;font-size:12px;line-height:1.4;letter-spacing:.02em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #mapName{color:var(--ink);font-weight:600;margin-left:6px;letter-spacing:.046em}
@@ -103,3 +103,6 @@ main.hp:not([hidden])~nav{top:10px;right:12px;gap:4px}main.hp:not([hidden])~nav 
  .resTop{grid-template-columns:1fr}#sheet.res .tiles{grid-template-columns:repeat(3,1fr)}#sheet.res .tiles b{font-size:14px}.lSlot small{display:none}}
 @media(pointer:coarse){.seg.wide button{min-height:44px}main.hxs .seg.wide button{min-height:36px}}
 body.hc main button:not(.primary),body.hc #netPanel{border-color:#ffffffaa}body.hc .hTop>button,body.hc .hCards button,body.hc #tutBtn,body.hc #netPanel,body.hc #hub button{background:#000}body.hc #desc,body.hc footer,body.hc #modeSay{color:#fff}body.hc #fade{background:linear-gradient(90deg,#000 0,#000e 36%,#0000 58%)}
+#getExe{display:flex;align-items:center;justify-content:center;gap:9px;min-height:38px;margin:0 0 0 4px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card);color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;transition:border-color .15s,background .15s}#getExe[hidden]{display:none}
+#getExe:hover{border-color:var(--ink);background:var(--card2)}#getExe:focus-visible{outline:2px solid var(--acc);outline-offset:2px}#getExe small{color:var(--mute);font-size:11px;font-weight:400}#getExe svg{width:17px;height:17px;fill:none;stroke:var(--cool);stroke-width:2}
+main.hs #getExe{min-height:32px}main.hxs #getExe,main.net #getExe{display:none}
