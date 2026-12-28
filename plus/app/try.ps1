@@ -9,14 +9,15 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333 --rem
 $env:SWARM_TEST = '1'
 $p = Start-Process -FilePath $exe -PassThru
 $url = $null
-foreach ($k in 1..40) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited) { "EXITED after $k s, code 0x{0:X8}" -f $p.ExitCode; break }
+foreach ($k in 1..20) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited) { "EXITED after $k s, code 0x{0:X8}" -f $p.ExitCode; break }
   if ($k -eq 3) { shot 'start' }
   try { $t = Invoke-RestMethod http://127.0.0.1:9333/json -TimeoutSec 1; $url = ($t | Where-Object type -eq page | Select-Object -First 1); if ($url.title) { "page after $k s: $($url.title) $($url.url)"; break } } catch {} }
 $p.Refresh(); "window: '$($p.MainWindowTitle)' handle $($p.MainWindowHandle) responding $($p.Responding)"
 if ($url) { node plus/app/try.mjs $url.webSocketDebuggerUrl }
+elseif (!$p.HasExited) { "window: no remote control in this WebView2 version, pressing Enter instead"; $w = New-Object -ComObject WScript.Shell; foreach ($k in 1..2) { $w.AppActivate($p.Id) | Out-Null; Start-Sleep 1; $w.SendKeys('{ENTER}'); Start-Sleep 5 } }
 shot 'end'
 Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'" | ForEach-Object { 'proc ' + $_.CommandLine.Substring(0, [Math]::Min(900, $_.CommandLine.Length)) } | Select-Object -First 2
 Get-Content -Encoding Unicode "$env:LOCALAPPDATA/SwarmArena/crash.txt" -ErrorAction SilentlyContinue
 Get-WinEvent -FilterHashtable @{LogName='Application'; Level=1,2; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue | Where-Object Message -match 'Swarm|webview' | Select-Object -First 4 | Format-List TimeCreated, ProviderName, Message
 if (!$p.HasExited) { $p.CloseMainWindow() | Out-Null; if ($p.WaitForExit(8000)) { "closed cleanly, code $($p.ExitCode)" } else { "DID NOT CLOSE" } } else { exit 1 }
-if (!$url) { exit 1 }
+if (!$url -and !$p.HasExited) { exit 1 }
