@@ -50,129 +50,92 @@ g.restore();
 if(!playing&&W/H>=.9){let fade=g.createLinearGradient(0,0,W*.51,0);fade.addColorStop(0,'#050615');fade.addColorStop(.52,'#050615ea');fade.addColorStop(1,'#05061500');g.fillStyle=fade;g.fillRect(0,0,W,H)}
 g=old
 }
-// ===== Pixel HUD (UI agent): crisp 5x7 bitmap type, calm palette, minimal widgets =====
-const UI={ink:'#ece7da',mute:'#8a8ea1',dim:'#3a3d4c',acc:'#f0b44c',warn:'#e0614f',plate:'#090a12d9',edge:'#ffffff24'};
-const PF=(()=>{const t={
-A:'01110 10001 10001 11111 10001 10001 10001',B:'11110 10001 10001 11110 10001 10001 11110',C:'01110 10001 10000 10000 10000 10001 01110',
-D:'11110 10001 10001 10001 10001 10001 11110',E:'11111 10000 10000 11110 10000 10000 11111',F:'11111 10000 10000 11110 10000 10000 10000',
-G:'01110 10001 10000 10111 10001 10001 01111',H:'10001 10001 10001 11111 10001 10001 10001',I:'01110 00100 00100 00100 00100 00100 01110',
-J:'00111 00010 00010 00010 00010 10010 01100',K:'10001 10010 10100 11000 10100 10010 10001',L:'10000 10000 10000 10000 10000 10000 11111',
-M:'10001 11011 10101 10101 10001 10001 10001',N:'10001 10001 11001 10101 10011 10001 10001',O:'01110 10001 10001 10001 10001 10001 01110',
-P:'11110 10001 10001 11110 10000 10000 10000',Q:'01110 10001 10001 10001 10101 10010 01101',R:'11110 10001 10001 11110 10100 10010 10001',
-S:'01111 10000 10000 01110 00001 00001 11110',T:'11111 00100 00100 00100 00100 00100 00100',U:'10001 10001 10001 10001 10001 10001 01110',
-V:'10001 10001 10001 10001 10001 01010 00100',W:'10001 10001 10001 10101 10101 10101 01010',X:'10001 10001 01010 00100 01010 10001 10001',
-Y:'10001 10001 01010 00100 00100 00100 00100',Z:'11111 00001 00010 00100 01000 10000 11111',
-0:'01110 10001 10011 10101 11001 10001 01110',1:'00100 01100 00100 00100 00100 00100 01110',2:'01110 10001 00001 00010 00100 01000 11111',
-3:'11111 00010 00100 00010 00001 10001 01110',4:'00010 00110 01010 10010 11111 00010 00010',5:'11111 10000 11110 00001 00001 10001 01110',
-6:'00110 01000 10000 11110 10001 10001 01110',7:'11111 00001 00010 00100 01000 01000 01000',8:'01110 10001 10001 01110 10001 10001 01110',
-9:'01110 10001 10001 01111 00001 00010 01100','.':'00000 00000 00000 00000 00000 01100 01100',':':'00000 01100 01100 00000 01100 01100 00000',
-'/':'00001 00010 00010 00100 01000 01000 10000','-':'00000 00000 00000 01110 00000 00000 00000','+':'00000 00100 00100 11111 00100 00100 00000',
-'!':'00100 00100 00100 00100 00100 00000 00100','?':'01110 10001 00001 00010 00100 00000 00100',"'":'00100 00100 01000 00000 00000 00000 00000',
-'·':'00000 00000 00000 01100 01100 00000 00000','%':'11001 11010 00010 00100 01000 01011 10011','(':'00010 00100 01000 01000 01000 00100 00010',
-')':'01000 00100 00010 00010 00010 00100 01000','_':'00000 00000 00000 00000 00000 00000 11111','#':'01010 11111 01010 01010 11111 01010 00000',
-'×':'00000 10001 01010 00100 01010 10001 00000'};
-for(const k in t)t[k]=t[k].split(' ');return t})();
-const pxCache=new Map();let HUDZ=1; // HUD text scale (accessibility: text size)
-// unit = one font pixel in device pixels (always an integer, so glyphs stay razor sharp)
-function pxUnit(s){return Math.max(1,Math.round(s*d*HUDZ))}
-function pxWidth(t,s){return (String(t).length*6-1)*pxUnit(s)/d}
-function pxImg(t,s,col,shade){
- t=String(t).toUpperCase();const u=pxUnit(s),key=t+'|'+u+'|'+col+'|'+shade;let c=pxCache.get(key);if(c)return c;
- if(pxCache.size>600)pxCache.clear();
- c=document.createElement('canvas');c.width=Math.max(1,(t.length*6-1)*u);c.height=(shade?8:7)*u;const x=c.getContext('2d');
- for(const pass of shade?[0,1]:[1]){x.fillStyle=pass?col:'#05060be6';
-  for(let i=0;i<t.length;i++){const gl=PF[t[i]];if(!gl)continue;
-   for(let r=0;r<7;r++)for(let k=0;k<5;k++)if(gl[r][k]==='1')x.fillRect((i*6+k)*u,(r+(pass?0:1))*u,u,u)}}
- pxCache.set(key,c);return c}
-// Pixel text. align: 'center' | 'left' | 'right'; y is the vertical centre of the caps.
-function ptext(t,x,y,s,col=UI.ink,align='center',shade=true){
- const c=pxImg(t,s,col,shade),w=c.width/d,h=c.height/d,u=pxUnit(s)/d;
- let X=align==='center'?x-w/2:align==='right'?x-w:x;X=Math.round(X*d)/d;const Y=Math.round((y-3.5*u)*d)/d;
- g.drawImage(c,X,Y,w,h);return w}
-function hcap(t,x,y,col=UI.mute,align='center',size=10){size*=HUDZ;g.font='600 '+size+'px Space,monospace';g.fillStyle=col;g.textAlign=align;g.textBaseline='middle';
- if(g.letterSpacing!==undefined)g.letterSpacing='1.6px';g.fillText(String(t).toUpperCase(),x,y);if(g.letterSpacing!==undefined)g.letterSpacing='0px'}
-function capW(t,size=10){size*=HUDZ;g.font='600 '+size+'px Space,monospace';return g.measureText(String(t).toUpperCase()).width+String(t).length*1.6}
-function hplate(x,y,w,h,edge=UI.edge,fill=UI.plate){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);g.fillStyle=fill;g.fillRect(x,y,w,h);g.fillStyle=edge;g.fillRect(x,y,w,1);g.fillRect(x,y+h-1,w,1);g.fillRect(x,y,1,h);g.fillRect(x+w-1,y,1,h)}
-function hpips(x,y,n,max,col,sz=5,gap=2,emptyCol=UI.dim){x=Math.round(x);y=Math.round(y);for(let i=0;i<max;i++){const f=Math.max(0,Math.min(1,n-i));if(f<1){g.fillStyle=emptyCol;g.fillRect(x+i*(sz+gap),y,sz,sz)}if(f>0){const hh=Math.max(1,Math.round(sz*f));g.fillStyle=col;g.fillRect(x+i*(sz+gap),y+sz-hh,sz,hh)}}return max*(sz+gap)-gap}
-const hud={wi:-1,spMax:1};
-// Top-centre status panel: round, bowl wave progress, balls still to come, balls in play / sudden death.
+// ===== HUD: sharp vector type and glass panels on the 2D overlay. Panels are cached pictures, redrawn only when what they show changes. =====
+const UI={ink:'#f3efe6',mute:'#a9aec1',dim:'#ffffff26',acc:'#f0b44c',warn:'#ee6a55',plate:'#0b0e18c8',edge:'#ffffff1c'};
+let HUDZ=1; // HUD text scale (accessibility: text size)
+const FONT=(px,w=700)=>w+' '+px.toFixed(2)+'px Space,system-ui,sans-serif',LSP='letterSpacing' in CanvasRenderingContext2D.prototype,twC=new Map();
+const snap=v=>Math.round(v*d)/d; // to whole device pixels: plates and bars keep hard edges
+function twidth(t,px,w,sp){const k=px.toFixed(1)+w+t;let v=twC.get(k);if(v==null){if(twC.size>900)twC.clear();g.font=FONT(px,w);if(LSP)g.letterSpacing='0px';twC.set(k,v=g.measureText(t).width+(LSP?t.length*px*sp:0))}return v}
+document.fonts?.ready.then(()=>{twC.clear();for(const k in HC)HC[k].k=''});
+// one line of type, y = middle of the capitals; shade = thin dark rim, for text that stands on the picture itself
+function type(t,x,y,px,w,sp,col,align,shade){const tw=twidth(t,px,w,sp),X=align==='center'?x-(tw-(LSP?px*sp:0))/2:align==='right'?x-tw+(LSP?px*sp:0):x,Y=y+px*.35;g.font=FONT(px,w);if(LSP)g.letterSpacing=(px*sp).toFixed(2)+'px';g.textAlign='left';g.textBaseline='alphabetic';
+ if(shade){g.strokeStyle='#05070d99';g.lineWidth=Math.max(2.2,px*.13);g.lineJoin='round';g.strokeText(t,X,Y+px*.03)}g.fillStyle=col;g.fillText(t,X,Y);if(LSP)g.letterSpacing='0px';return tw}
+// headline type; s = size step (10 px each). align: 'center' | 'left' | 'right'
+const psp=s=>s>=3?.05:.02;
+function pxWidth(t,s){return twidth(String(t).toUpperCase(),10*s*HUDZ,700,psp(s))}
+function ptext(t,x,y,s,col=UI.ink,align='center',shade=true){return type(String(t).toUpperCase(),x,y,10*s*HUDZ,700,psp(s),col,align,shade)}
+// small label
+function hcap(t,x,y,col=UI.mute,align='center',size=10,shade=false){type(String(t).toUpperCase(),x,y,(size+1)*HUDZ,600,.05,col,align,shade)}
+function capW(t,size=10){return twidth(String(t).toUpperCase(),(size+1)*HUDZ,600,.05)}
+function rrect(x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,Math.min(r,h/2,w/2));else g.rect(x,y,w,h)}
+// glass panel with a soft drop shadow and a hairline edge
+function hplate(x,y,w,h,edge=UI.edge,fill=UI.plate,r=9){x=snap(x);y=snap(y);w=snap(w);h=snap(h);const p=1/d;g.fillStyle='#04060c33';rrect(x-1,y+1,w+2,h+2,r+1);g.fill();g.fillStyle=fill;rrect(x,y,w,h,r);g.fill();g.strokeStyle=edge;g.lineWidth=Math.max(p,1);rrect(x+.5,y+.5,w-1,h-1,r-.5);g.stroke()}
+// smooth bar, f = 0..1
+function hbar(x,y,w,h,f,col,bg=UI.dim){x=snap(x);y=snap(y);h=Math.max(1/d,snap(h));g.fillStyle=bg;rrect(x,y,w,h,h/2);g.fill();f=Math.max(0,Math.min(1,f));if(f>0){g.fillStyle=col;rrect(x,y,Math.max(h,w*f),h,h/2);g.fill()}}
+// row of equal steps (lives, waves); n may be broken: the last step is filled partly
+function hsteps(x,y,w,h,n,max,col,bg=UI.dim){const gp=max>14?1:2,c=(w-gp*(max-1))/max;x=snap(x);y=snap(y);h=snap(h);for(let i=0;i<max;i++){const f=Math.max(0,Math.min(1,n-i)),X=x+i*(c+gp);if(f<1){g.fillStyle=bg;rrect(X,y,c,h,1.5);g.fill()}if(f>0){g.fillStyle=col;rrect(X,y,Math.max(1,c*f),h,1.5);g.fill()}}}
+function hpips(x,y,n,max,col,sz=5,gap=2,emptyCol=UI.dim){const w=max*(sz+gap)-gap;hsteps(x,y,w,sz,n,max,col,emptyCol);return w}
+const hico=(n,x,y,s,col,a)=>VEC.draw(g,n,x,y,s*HUDZ,col,a);
+// a picture that is only redrawn when its key changes; fn draws in local coordinates (0,0 = top left)
+const HC={},PADC=8;
+function cached(id,key,x,y,w,h,fn){const c=HC[id]??={k:'',cv:document.createElement('canvas')},k=key+'|'+w.toFixed(1)+'|'+h+'|'+d+'|'+HUDZ+UI.plate,cw=Math.ceil((w+2*PADC)*d),ch=Math.ceil((h+2*PADC)*d);
+ if(c.k!==k){c.k=k;if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}const o=g;g=c.cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cw,ch);g.setTransform(d,0,0,d,PADC*d,PADC*d);fn(w,h);g=o}
+ g.drawImage(c.cv,snap(x-PADC),snap(y-PADC),cw/d,ch/d)}
+const hud={wi:-1,spMax:1,btm:60,nav:null,mob:null};
+// where the page's own buttons are; measured only when the window, the text size or the touch layout changes
+function hudRects(){const m=$('mobile'),k=W+'x'+H+'x'+HUDZ+m.hidden+m.className+playing;if(hud.nk===k)return;hud.nk=k;const r=document.querySelector('nav')?.getBoundingClientRect(),q=m.hidden?null:m.getBoundingClientRect();hud.nav=r&&r.width?r:null;hud.mob=q&&q.height?q:null;hud.evY=null}
+// Top centre: round, wave steps, balls still to come, clock. Sudden death: fuse and who touched the ball last.
 function hopper(){
- const mobile=W<=H,s=W<520?1.5:2,hot=room.fuse>0;let y0=mobile?54:16;const h=Math.round((s>1.5?50:42)*HUDZ),Z=HUDZ;
+ hudRects();const small=W<520,upright=W<=H,hot=room.fuse>0,Z=HUDZ,h=Math.round((small?34:38)*Z),s=small?1.6:1.8;let y0=upright?56:14;
  if(room.wi!==hud.wi){hud.wi=room.wi;hud.spMax=Math.max(.6,room.spT)}
- const left=room.total-room.spawned,inPlay=room.balls.length,nw=room.waves.length||1;
- const cols=[],pad=s>1.5?16:11;
- const rT=room.rounds||cfg.rounds||0,rV=rT?Math.min(room.lv,rT)+'/'+rT:String(room.lv).padStart(2,'0'); // round X/Y (UI fix)
- cols.push({c:'ROUND',v:rV,w:Math.max(capW('ROUND'),pxWidth(rV,s*1.5))});
- if(hot){
-  const f=room.balls[0],who=f&&f.last>=0?names[f.last]:'',tl=Math.max(0,10-room.fuse);
-  cols.push({c:'SUDDEN DEATH',v:tl.toFixed(1),col:UI.warn,w:Math.max(capW('SUDDEN DEATH'),pxWidth('0.0',s*1.5))});
-  cols.push({c:'LAST TOUCH',v:who||'—',vc:C[f?.last]||UI.mute,small:true,w:Math.max(capW('LAST TOUCH'),pxWidth(who||'-',s))});
- }else{
-  const segW=nw>12?5:nw>8?7:s>1.5?12:9,bw=nw*(segW+2)-2;
-  cols.push({c:room.ph==='inter'?'CLEAR':'WAVE '+Math.min(room.wi+(room.wi<nw?1:0),nw)+'/'+nw,bar:true,segW,w:Math.max(capW('WAVE 00/00'),bw)});
-  cols.push({c:'INCOMING',v:String(left),w:Math.max(capW('INCOMING'),pxWidth('00',s*1.5))});
-  cols.push({c:'IN PLAY',v:String(inPlay),w:Math.max(capW('IN PLAY'),pxWidth('00',s*1.5))});
-  if(typeof UIP!=='undefined'&&UIP.time()!=null&&W>=420){const tm=UIP.time();cols.push({c:'TIME',v:Math.floor(tm/60)+':'+String(Math.floor(tm%60)).padStart(2,'0'),small:true,w:Math.max(capW('TIME'),pxWidth('00:00',s))})}
- }
- const total=cols.reduce((a,c)=>a+c.w,0)+pad*2*cols.length;let x=W/2-total/2;
- // keep clear of the top-right buttons (bigger text sizes): drop below them when the panel would overlap
- const nk=W+'x'+H+'x'+HUDZ;if(hud.nk!==nk){hud.nk=nk;const r=document.querySelector('nav')?.getBoundingClientRect();hud.nav=r&&r.width?r:null}
- if(!mobile&&hud.nav&&x+total>hud.nav.left-8)y0=Math.round(hud.nav.bottom+8);
- hud.btm=y0+h;hplate(x,y0,total,h,hot?UI.warn+'99':UI.edge);
- cols.forEach((c,i)=>{
-  const cx2=x+pad+c.w/2;
-  if(i){g.fillStyle=UI.edge;g.fillRect(Math.round(x),y0+8,1,h-16)}
-  hcap(c.c,cx2,y0+12*Z,c.col||UI.mute);
-  const vy=y0+h-16*Z;
-  if(c.bar){
-   const n=room.waves.length;let bx=Math.round(cx2-(n*(c.segW+2)-2)/2);
-   const prog=room.wi<n?Math.min(1,Math.max(0,1-room.spT/hud.spMax)):1;
-   for(let k=0;k<n;k++){const X=bx+k*(c.segW+2),Y=Math.round(vy-4);
-    g.fillStyle=k<room.wi?UI.ink:UI.dim;g.fillRect(X,Y,c.segW,8);
-    if(k===room.wi&&room.ph==='play'){g.fillStyle=UI.acc;g.fillRect(X,Y,Math.round(c.segW*prog),8)}}
-  }else ptext(c.v,cx2,vy,c.small?s:s*1.5,c.vc||(c.col||UI.ink));
-  x+=c.w+pad*2});
+ const left=room.total-room.spawned,nw=room.waves.length||1,rT=room.rounds||cfg.rounds||0,rV=rT?Math.min(room.lv,rT)+'':String(room.lv),rS=rT?'/'+rT:'',pad=small?11:14,tm=W>=700&&typeof UIP!=='undefined'?UIP.time():null;
+ const cols=[{w:capW('ROUND')+6+pxWidth(rV,s)+(rS?capW(rS,11):0),f:x=>{hcap('ROUND',x,h/2,UI.mute,'left');x+=capW('ROUND')+6;ptext(rV,x,h/2,s,UI.ink,'left',false);if(rS)hcap(rS,x+pxWidth(rV,s),h/2+1*Z,UI.mute,'left',11)}}];let key;
+ if(hot){const f=room.balls[0],who=f&&f.last>=0?names[f.last]:'',tl=Math.max(0,10-room.fuse).toFixed(1),wt=capW('SUDDEN DEATH');key=tl+who;
+  cols.push({w:wt+8+pxWidth('0.0',s),f:x=>{hcap('SUDDEN DEATH',x,h/2,UI.warn,'left');ptext(tl,x+wt+8,h/2,s,UI.warn,'left',false)}});
+  if(who&&!small){const lt=capW('LAST TOUCH');cols.push({w:lt+7+pxWidth(who,1.3),f:x=>{hcap('LAST TOUCH',x,h/2,UI.mute,'left');ptext(who,x+lt+7,h/2,1.3,C[f.last]||UI.ink,'left',false)}})}
+ }else{const prog=room.wi<nw?Math.round(Math.min(1,Math.max(0,1-room.spT/hud.spMax))*40)/40:1,bw=Math.min(small?84:120,nw*(small?15:20))*Math.min(Z,1.2),play=room.ph==='play',n=Math.min(room.wi,nw)+(play&&room.wi<nw?prog:0);key=n.toFixed(3)+'/'+nw+play+left+(tm!=null?Math.floor(tm):'');
+  cols.push({w:bw,f:x=>{hsteps(x,h/2-3,bw,6,Math.floor(n),nw,UI.ink);if(play&&room.wi<nw){const c=(bw+2)/nw;hbar(x+room.wi*c,h/2-3,c-2,6,prog,UI.acc,UI.dim)}}});
+  cols.push({w:19*Z+pxWidth('00',s),f:x=>{hico('ball',x+7*Z,h/2,13,UI.mute);ptext(left,x+19*Z,h/2,s,UI.ink,'left',false)}});
+  if(tm!=null)cols.push({w:capW('00:00',12),f:x=>hcap(Math.floor(tm/60)+':'+String(Math.floor(tm%60)).padStart(2,'0'),x,h/2,UI.mute,'left',12)})}
+ const total=Math.round(cols.reduce((a,c)=>a+c.w,0)+pad*2*cols.length);let x=W/2-total/2;
+ if(!upright&&hud.nav&&x+total>hud.nav.left-8){if(hud.nav.left-8-total>W*.24)x=hud.nav.left-8-total;else y0=Math.round(hud.nav.bottom+6)} // clear of the buttons in the corner
+ hud.btm=y0+h;hud.topX=x;
+ cached('top','t'+room.lv+rT+hot+key,x,y0,total,h,()=>{hplate(0,0,total,h,hot?UI.warn+'aa':UI.edge);let X=0;cols.forEach((c,i)=>{if(i){g.fillStyle=UI.edge;g.fillRect(snap(X),h*.28,1,h*.44)}c.f(X+pad);X+=c.w+pad*2})});
  // short notices (player out, reborn, left) under the panel
- if(clock<until&&note&&!(typeof WAVES!=='undefined'&&WAVES.includes(note))){
-  const a=Math.min(1,(until-clock)*2);g.globalAlpha=a;const w=capW(note,11)+24;hplate(W/2-w/2,y0+h+6,w,24);hcap(note,W/2,y0+h+18,UI.ink,'center',11);g.globalAlpha=1}
+ if(clock<until&&note&&!(typeof WAVES!=='undefined'&&WAVES.includes(note))){g.globalAlpha=Math.min(1,(until-clock)*3);const w=capW(note,11)+28,q=26*Z;hplate(W/2-w/2,hud.btm+6,w,q);hcap(note,W/2,hud.btm+6+q/2,UI.ink,'center',11);g.globalAlpha=1}
 }
-// Seat label: name in the player's colour with lives as pips underneath
+// Name tag: name in the player's colour, lives as a number and as thin steps along the lower edge, shield, full ultimate
 function seatLabel(i,x,y){
- const p=room.P[i];if(p.disabled)return;const s=W<520?1:1.5,alive=p.lives>0,col=alive?C[i]:UI.mute;
- const nm=names[i]+(alive?'':' OUT'),tw=pxWidth(nm,s),max=Math.max(room.c.LIVES||6,p.lives),pw=alive?max*6-2:0,w=Math.max(tw,pw)+14,h=alive?(s>1?28:22):(s>1?20:16);
- hplate(x-w/2,y-h/2,w,h,'#ffffff14','#07080ecc');g.fillStyle=col;g.fillRect(Math.round(x-w/2),Math.round(y-h/2),2,Math.round(h));
- ptext(nm,x+1,alive?y-(s>1?5:4):y,s,col,'center',false);
- if(alive){hpips(x+1-pw/2,y+(s>1?5:3),p.lives-(p.chip||0),max,C[i],4,2,'#ffffff1c');if(p.guard)ptext('+'+p.guard,x+w/2+4,y,s,UI.ink,'left');const u=Math.min(1,p.ult||0);if(u>0){const bx=Math.round(x-w/2+2),by=Math.round(y+h/2-2),bw=Math.round(w-2);g.fillStyle='#ffffff1c';g.fillRect(bx,by,bw,2);g.fillStyle=u>=1?UI.acc:UI.ink;g.fillRect(bx,by,Math.round(bw*u),2)}}
-}
-// Your own meter: lives, held balls (x/5, more = slower), shot charge / cooldown
+ const p=room.P[i];if(p.disabled)return;const Z=HUDZ,small=W<520,alive=p.lives>0,s=small?1.05:1.2,h=Math.round((alive?small?20:23:18)*Z),max=room.c.LIVES||6,nm=names[i],lv=String(p.lives),nw=pxWidth(nm,s),u=(p.ult||0)>=1,ic=12*Z,gd=p.guard>0;
+ const w=Math.round(18+nw+(alive?8+pxWidth(lv,s)+(gd?ic+3:0)+(u?ic+3:0):capW(' OUT',9)));
+ if(hud.btm&&y-h/2<hud.btm+4&&Math.abs(x-W/2)<(W/2-(hud.topX||0))+w/2)y=hud.btm+4+h/2;
+ const far=FPV.was&&Math.abs(x-W/2)<W*.09?.7:1;g.globalAlpha=alive?far:.6;
+ cached('s'+i,nm+lv+(p.chip||0)+C[i]+alive+gd+u+max,x-w/2,y-h/2,w,h,()=>{hplate(0,0,w,h,u&&alive?UI.acc+'99':UI.edge,UI.plate,7);const m=alive?h/2-1.5*Z:h/2;let X=9;ptext(nm,X,m,s,alive?C[i]:UI.mute,'left',false);X+=nw+8;
+  if(!alive){hcap('OUT',X-4,m,UI.mute,'left',9);return}
+  ptext(lv,X,m,s,p.lives===1?UI.warn:UI.ink,'left',false);X+=pxWidth(lv,s)+3;if(gd){hico('shield',X+ic/2,m,11,'#8fc3d9');X+=ic+3}if(u)hico('ult',X+ic/2,m,12,UI.acc);
+  const n=p.lives-(p.chip||0);if(p.lives>max)hbar(7,h-5,w-14,2.5,1,C[i]);else hsteps(7,h-5,w-14,2.5,n,max,C[i])});
+ g.globalAlpha=1}
+// Your own panel: lives, held balls (more = slower), magnet and pulse (or the charge while you hold), ultimate along the lower edge.
 function youMeter(){
  const p=room.P[0];if(p.disabled||COCKPIT.on())return; // first person: the dashboard shows all of this
- const held=room.balls.filter(b=>b.cap===0).length,s=W<520?1:1.5,small=W<520;
- const Z=HUDZ,touch=!$('mobile').hidden,h=Math.round((small?40:46)*Z),w=Math.min(W-20,(small?300:400)*Math.min(Z,1.25)),x=W/2-w/2,y=touch?H-h-84:H-h-14;
- const last=p.lives===1,blink=last&&!(window.PLUS_A11Y?.rm)&&Math.floor(clock*2.5)%2;
- hplate(x,y,w,h,last?(blink?UI.warn:UI.warn+'99'):UI.edge); // low-life warning: red frame (steady with reduced motion)
- const max=Math.max(room.c.LIVES||6,p.lives),col=C[0];
- // lives
- let X=x+12;ptext(last?'LAST LIFE':'YOU',X,y+13*Z,s,last?UI.warn:col,'left',false);
- if(p.lives>0)hpips(X,y+h-15*Z,p.lives-(p.chip||0),max,col,small?4:5,2,'#ffffff1c');else ptext('OUT',X,y+h-13,s,UI.mute,'left',false);
- if(p.guard)hcap('+'+p.guard+' shield',X+max*(small?6:7)+4,y+h-12,UI.ink,'left',9);
- // held balls
- const mid=x+w*.44;hcap('HELD '+held+'/'+MAGMAX,mid,y+13*Z,held>=MAGMAX?UI.acc:UI.mute);
- const sz=small?7:9,gp=3,bw=MAGMAX*(sz+gp)-gp;let hx=Math.round(mid-bw/2);
- for(let k=0;k<MAGMAX;k++){g.fillStyle=k<held?(held>=MAGMAX?UI.acc:UI.ink):'#ffffff1c';g.fillRect(hx+k*(sz+gp),Math.round(y+h-12-sz/2),sz,sz)}
- // charge, then separate magnet (p.cd) and pulse (p.pc) cooldowns, ultimate meter (p.ult) on top
- const rx=x+w*.68,rw=x+w-12-rx;
- if(p.mag&&!(p.cd>0)){const f=Math.min(1,p.ch/charge(p));hcap((p.pulse?'PULSE ':'AIM ')+Math.round(f*100)+'%',rx,y+13*Z,UI.mute,'left');
-  g.fillStyle='#ffffff1c';g.fillRect(Math.round(rx),Math.round(y+h-15),Math.round(rw),5);g.fillStyle=f>=1?UI.acc:UI.ink;g.fillRect(Math.round(rx),Math.round(y+h-15),Math.round(rw*f),5)}
- else{const hw=Math.floor((rw-6)/2);
-  [['MAG',p.cd||0,cfg.cool||1,rx],['PULSE',p.pc||0,cfg.pulseCool||1,rx+hw+6]].forEach(([n,cd,mx,bx])=>{
-   hcap(cd>0?n+' '+cd.toFixed(1):n,bx,y+13*Z,cd>0?UI.mute:UI.ink,'left',small?8:9);const f=cd>0?Math.max(0,1-cd/mx):1;
-   g.fillStyle='#ffffff1c';g.fillRect(Math.round(bx),Math.round(y+h-15),hw,5);g.fillStyle=cd>0?UI.mute:UI.ink;g.fillRect(Math.round(bx),Math.round(y+h-15),Math.round(hw*f),5)})}
- const u=Math.min(1,p.ult||0),ready=u>=1,uy=Math.round(y-7);
- g.fillStyle='#090a12d9';g.fillRect(Math.round(x),uy,Math.round(w),5);g.fillStyle=ready?UI.acc:'#b9a6ea';g.fillRect(Math.round(x),uy+1,Math.round(w*u),3);
- if(ready){const a=window.PLUS_A11Y?.rm?1:.65+.35*Math.sin(clock*6);g.globalAlpha=a;g.strokeStyle=UI.acc;g.lineWidth=1;g.strokeRect(Math.round(x)-1.5,uy-1.5,Math.round(w)+3,8);g.globalAlpha=1;
-  const kb=(typeof CTL!=='undefined'&&CTL.binds().ult||[]).filter(Boolean)[0];hcap('ULTIMATE READY'+(kb?' · '+CTL.label(kb):''),W/2,uy-10,UI.acc,'center',small?9:10)}
- else if(u>0)hcap('ULT '+Math.floor(u*100)+'%',x+w-2,uy-8,UI.mute,'right',8)
+ let held=0;for(const b of room.balls)if(b.cap===0)held++;
+ const Z=HUDZ,small=W<520,m=hud.mob,side=!!m&&W>H,h=Math.round((small||side?42:46)*Z),w=Math.round(Math.min(side?m.left-24:W-20,(small?330:side?300:400)*Math.min(Z,1.25))),x=side?12:Math.round(W/2-w/2),y=Math.round(m&&!side?m.top-h-12:H-h-(side?10:12)); // phone on its side: in the corner, so your ship stays in view
+ hud.you={x,y,w,h};
+ const last=p.lives===1,rm=window.PLUS_A11Y?.rm,blink=last&&!rm&&Math.floor(clock*2.5)%2,left=LOADOUT.left(p),u=Math.round((left||Math.min(1,p.ult||0))*200)/200,ready=!left&&u>=1,full=held>=MAGMAX,hold=p.mag&&!(p.cd>0),max=room.c.LIVES||6;
+ const ch=hold?Math.round(Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p)))*60)/60:0,q=v=>Math.round(v*50)/50,mf=p.cd>0?q(1-p.cd/(cfg.cool||1)):1,pf=p.pc>0?q(1-p.pc/(cfg.pulseCool||1)):1;
+ cached('you',[p.lives,p.chip,p.guard,held,hold,p.pulse,ch,mf,pf,u,ready,left>0,blink,C[0]].join(),x,y,w,h,()=>{
+  const cy=h/2-2*Z,c1=last?UI.warn:C[0];hplate(0,0,w,h,last?blink?UI.warn:UI.warn+'88':ready?UI.acc+'aa':UI.edge,UI.plate,11);
+  let X=14;hico('heart',X+8*Z,cy,17,c1);X+=22*Z;const n=p.lives>0?String(p.lives):'OUT';ptext(n,X,cy,2,p.lives>0?UI.ink:UI.mute,'left',false);X+=pxWidth(n,2)+9;
+  const e=w*.4;if(p.guard){const gx=e-20*Z;hico('shield',gx,cy,14,'#8fc3d9');hcap(p.guard,gx+10*Z,cy,UI.ink,'left',11)}
+  if(last)hcap('LAST LIFE',X,cy,UI.warn,'left',10);else if(p.lives>0){const pw=e-X-(p.guard?34*Z:6);if(p.lives>max)hbar(X,cy-3,pw,6,1,c1);else hsteps(X,cy-3,pw,6,p.lives-(p.chip||0),max,c1)}
+  const gp=(small||side?12:14)*Z,bx=w*.52-gp*2;for(let k=0;k<MAGMAX;k++)disc(bx+k*gp,cy,(small||side?4:4.6)*Z,k<held?full?UI.acc:UI.ink:UI.dim);
+  const rx=w*.65,rw=w-14-rx;
+  if(hold){hico(p.pulse?'pulse':'mag',rx+7*Z,cy,14,ch>=1?UI.acc:UI.ink);hbar(rx+20*Z,cy-3,rw-20*Z,6,ch,ch>=1?UI.acc:UI.ink)}
+  else{const g2=(rw-10)/2;[['mag',mf],['pulse',pf]].forEach(([k,f],j)=>{const a=rx+j*(g2+10);hico(k,a+7*Z,cy,14,f>=1?UI.ink:UI.mute,f>=1?1:.6);hbar(a+19*Z,cy-2.5,g2-19*Z,5,f,f>=1?UI.ink:UI.mute)})}
+  hbar(14,h-8*Z,w-28,3.5*Z,u,ready||left?UI.acc:'#b9a6ea','#ffffff1a')});
+ if(ready&&!rm){g.globalAlpha=.25+.25*Math.sin(clock*5);g.strokeStyle=UI.acc;g.lineWidth=2;rrect(x-2.5,y-2.5,w+5,h+5,13);g.stroke();g.globalAlpha=1}
+ LOADOUT.hud(x,y,w,h);
+ {const uy=y-10*Z;if(ready){const kb=isTouch()?'':LOADOUT.key('ult');hcap(LOADOUT.name(p)+' READY'+(kb?' · '+kb:''),x+w/2,uy,UI.acc,'center',11)}else if(left)hcap(LOADOUT.name(p),x+w/2,uy,UI.acc,'center',11)}
 }
 function bowl2d(){plane();disc(0,0,room.c?.BOWL||46,'#141724','#5a5e70',3);disc(0,0,(room.c?.BOWL||46)*.6,'#0b0c14','#2a2d3a',2);g.restore()}
 function sphere(now){bowl2d()} // 2D fallback: the centre bowl

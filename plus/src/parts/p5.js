@@ -1,21 +1,21 @@
 
 function paintField(){
- g.save();
+ if(view)return aimName(); // tethers, shots and the aim line are 3D ribbons in fx.js
  const PY=room.c.PY;
- // magnet tether: one thin dotted line from paddle to each captured ball
+ // magnet tether: one thin dotted line from paddle to each captured ball (2D fallback without WebGL)
  for(let i=0;i<room.P.length;i++){
   const p=room.P[i];if(!p.mag||!p.lives)continue;
   const sn=room.c.sn[i],cs=room.c.cs[i],x=p.u*cs-PY*sn,y=p.u*sn+PY*cs;
   const [a,b]=fieldPoint(x,y,17);g.fillStyle=C[i];g.globalAlpha=.55;
   for(let q of room.balls)if(q.cap===i){
    const [u,v]=fieldPoint(q.x,q.y);if(FPV.was)continue;const n=Math.max(2,Math.floor(Math.hypot(u-a,v-b)/7));
-   for(let k=1;k<n;k++){const f=k/n;g.fillRect(Math.round(a+(u-a)*f)-1,Math.round(b+(v-b)*f)-1,2,2)}
+   g.beginPath();for(let k=1;k<n;k++){const f=k/n,X=a+(u-a)*f,Y=b+(v-b)*f;g.moveTo(X+1.1,Y);g.arc(X,Y,1.1,0,tau)}g.fill()
   }
  }
  g.globalAlpha=1;
  for(let q of room.balls)if(q.bolt>0){
   let [x,y]=fieldPoint(q.x,q.y),[a,b]=fieldPoint(...(q.trail?.slice(-3)[0]?.slice(0,2)||[q.x,q.y]));if(Math.min(x,a)<-9e3)continue; // one end hidden (first person): no streak to the screen corner
-  g.globalAlpha=Math.min(1,q.bolt*7)*.8;line(a,b,x,y,'#f0b44c',2)
+  g.globalAlpha=Math.min(1,q.bolt*7)*.8;g.lineCap='round';line(a,b,x,y,'#f0b44c',2.5)
  }
  g.globalAlpha=1;
  // Aim guide: a thin dotted beam to the goal it will reach, with the first bounce previewed faintly
@@ -26,25 +26,30 @@ function paintField(){
    const [u,v,index]=Engine.rayHit(room.c,x,y,dx,dy);
    const lx=u*room.c.cs[index]+v*room.c.sn[index],valid=room.P[index].lives>0&&Math.abs(lx)<room.c.G;
    const c=valid?C[index]:'#d9d3c4',steps=Math.max(4,Math.floor(Math.hypot(u-x,v-y)/16));
-   g.fillStyle=c;g.globalAlpha=seg?.3:.85;
-   for(let k=1;k<=steps;k++){const f=(k-(clock*1.5)%1)/steps;if(f<=0||f>1)continue;const [px,py]=fieldPoint(x+(u-x)*f,y+(v-y)*f,14);g.fillRect(Math.round(px)-1,Math.round(py)-1,seg?2:3,seg?2:3)}
+   g.fillStyle=c;g.globalAlpha=seg?.35:.9;g.beginPath();
+   for(let k=1;k<=steps;k++){const f=(k-(clock*1.5)%1)/steps;if(f<=0||f>1)continue;const [px,py]=fieldPoint(x+(u-x)*f,y+(v-y)*f,14),r=seg?1.1:1.7;if(px<-99)continue;g.moveTo(px+r,py);g.arc(px,py,r,0,tau)}g.fill();
    g.globalAlpha=1;
    const b=fieldPoint(u,v,14);
-   if(valid){const r=6;g.strokeStyle=c;g.lineWidth=1;g.strokeRect(Math.round(b[0]-r)+.5,Math.round(b[1]-r)+.5,2*r,2*r);if(!FPV.was)ptext(names[index],b[0],b[1]-16,W<520?1:1.5,c,'center');break}
+   if(valid){disc(b[0],b[1],8,null,'#05070d88',4);disc(b[0],b[1],8,null,c,2);disc(b[0],b[1],2.2,c);if(!FPV.was)ptext(names[index],b[0],b[1]-19,W<520?1.1:1.4,c,'center');break}
    const nx=-room.c.sn[index],ny=room.c.cs[index],dot=dx*nx+dy*ny;dx-=2*dot*nx;dy-=2*dot*ny;x=u-nx*2;y=v-ny*2;
   }
  }
  g.restore()
 }
+// 3D view: only the name of the goal the aim line reaches (the line itself is drawn by fx.js)
+function aimName(){const h=room.P[0];if(FPV.in||!(h.mag&&!h.pulse||MEV.isGun(room,0))||h.lives<=0)return;
+ let [x,y]=aimOrigin(h),dx=sin(h.aim*1.48),dy=-cos(h.aim*1.48);const c=room.c;
+ for(let i=0;i<2;i++){const [u,v,ix]=Engine.rayHit(c,x,y,dx,dy);if(room.P[ix].lives>0&&Math.abs(u*c.cs[ix]+v*c.sn[ix])<c.G){const b=fieldPoint(u,v,14);ptext(names[ix],b[0],b[1]-20,W<520?1:1.5,C[ix],'center');return}
+  const nx=-c.sn[ix],ny=c.cs[ix],q=dx*nx+dy*ny;dx-=2*q*nx;dy-=2*q*ny;x=u-nx*2;y=v-ny*2}}
 function pixelRing(x,y,r,c,w){const n=Math.max(8,Math.floor(r/5));g.fillStyle=c;for(let i=0;i<n;i++){const a=i/n*tau;g.fillRect(Math.round(x+Math.cos(a)*r-w/2),Math.round(y+Math.sin(a)*r*squashFx-w/2),w,w)}}
 let squashFx=.6;
 function frame(now){
  syncFields();
  let rdt=Math.min(.1,(now-last)/1000);last=now;
- const run=!paused&&!panel.open&&!$('draft').open,guest=Net.role==='client'&&playing;
+ const run=!paused&&(!panel.open||Net.role==='host')&&!$('draft').open,guest=Net.role==='client'&&playing;
  if(guest){if(run)input(rdt);else room.P[0].fire=false;netClientTick(rdt);UIP.ev();events()}
  else if(run){
-  if(playing)input(rdt);
+  if(playing&&!panel.open)input(rdt);
   acc+=rdt;
   while(acc>=Engine.DT){Engine.step(room);acc-=Engine.DT;clock+=Engine.DT;
    for(let b of room.balls)if(!b.z){
@@ -57,7 +62,7 @@ function frame(now){
   if(playing&&room.ph==='over'){
    UIP.over();
    $('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';$('go').firstElementChild.textContent='PLAY AGAIN';
-   netHostTick(0);if(Net.role==='host')netPushSnap();room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
+   netHostTick(0);if(Net.role==='host'){netPushSnap();for(const t of [120,350,800])setTimeout(()=>{if(Net.role==='host'&&!playing&&Net.mine.s)netSet({s:Net.mine.s})},t)}room.seats=room.seats.map(()=>null);mode(false);renderLobby()}
   if(!playing&&(room.ph==='over'||room.ph==='lobby'))Engine.startGame(room); // attract mode keeps the bots playing behind the menu
  }
  netHostTick(rdt);UIP.tick();ITEMS.tick(rdt);TUTOR.tick(run?rdt:0);
@@ -113,21 +118,20 @@ function frame(now){
    pixelRing(px,py,t*(e.big?150:46)*scale*1.6,e.col,e.big?4:3);
    g.globalAlpha=1}
   if(banner){const t=clock-banner.t;if(t>2)banner=null;else{
-   const clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.19:.34),s=Math.min(5,Math.max(3,Math.floor(W/170)));
-   g.globalAlpha=a;const tw=ptext(banner.title,W/2,y,s,UI.ink),k=Math.min(1,t*3),lw=Math.min(W*.18,140)*k;
-   g.fillStyle=clear?UI.acc:UI.ink+'88';g.fillRect(Math.round(W/2-tw/2-18-lw),Math.round(y),Math.round(lw),2);g.fillRect(Math.round(W/2+tw/2+18),Math.round(y),Math.round(lw),2);
+   // round title: one big line that settles in, thin lines run out to both sides
+   const rm=window.PLUS_A11Y?.rm,clear=/CLEAR/.test(banner.title),a=Math.min(1,t*6)*Math.min(1,(2-t)*3),y=H*(W<=H?.3:FPV.was?.4:.32),k=rm?1:1-(1-Math.min(1,t*2.6))**3,s=Math.min(6.4,Math.max(2.8,W/170))/Math.max(1,HUDZ*.85),z=1+(1-k)*.18;
+   g.save();g.globalAlpha=a;g.translate(W/2,y);g.scale(z,z);const tw=ptext(banner.title,0,0,s,UI.ink),lw=Math.min(W*.16,170)*k,cl=clear?UI.acc:UI.ink;
+   for(const q of [-1,1]){const x0=q*(tw/2+22),gr=g.createLinearGradient(x0,0,x0+q*lw,0);gr.addColorStop(0,cl);gr.addColorStop(1,cl+'00');line(x0,0,x0+q*lw,0,gr,2)}
    const sub=clear?(room.P[0].lives>0?'CHOOSE AN UPGRADE':''):room.total+' BALLS FROM THE BOWL';
-   if(sub)hcap(sub,W/2,y+s*7/2+18,clear?UI.acc:UI.mute,'center',11);g.globalAlpha=1}}
-  let p=room.P[0];
-  $('loadout').textContent=[...p.taken].map(i=>CARDS[i][0]).join(' · ')+(p.m.bomb?'  ·  '+CTL.label(CTL.binds().bomb.find(Boolean))+' bomb '+(p.reload>0?Math.ceil(p.reload)+'s':'ready'):'');
+   if(sub)hcap(sub,0,s*5*HUDZ+16,clear?UI.acc:UI.ink,'center',W<520?10:12,true);g.restore()}}
   if(FPV.was)FPV.hud();TUTOR.draw();
   hopper();youMeter();mevHud();UIP.draw();
  }
- if(paused){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role){ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)}} // solo: the DOM pause menu (ui_plus.js) shows the options
+ if(paused&&!CAMT.on){g.fillStyle='#05060bcc';g.fillRect(0,0,W,H);if(Net.role)ptext('PAUSED',W/2,H/2-10,W<520?4:6,UI.ink)} // solo: the DOM pause menu (ui_plus.js) shows the options
  }
 // The browser stops animation frames in a hidden tab, which used to freeze everyone when the host switched tabs. A worker clock keeps the host going.
-function loop(t){requestAnimationFrame(loop);frame(t)}
-try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=()=>{if(document.hidden&&playing&&Net.role)frame(performance.now())}}catch{}
+function loop(t){requestAnimationFrame(loop);if(GFX.skip(t))return;frame(t);GFX.count(t)}
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));w.onmessage=()=>{if(playing&&Net.role&&(document.hidden||performance.now()-last>250))frame(performance.now())}}catch{}
 // music volume slider in the settings panel (audio.js owns musicVolume)
 function syncMusic(){if(typeof musicVolume!=='function'){$('musicRow').hidden=true;return}const v=Math.round(musicVolume()*100);$('musVol').value=v;$('musOut').value=v?v+'%':'off'}
 $('musVol').oninput=e=>{musicVolume(e.target.value/100);syncMusic()};$('tune').addEventListener('click',syncMusic);syncMusic();

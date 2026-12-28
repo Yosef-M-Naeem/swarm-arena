@@ -8,13 +8,16 @@
 const C0=[...C],N0=[...names],MK=Object.keys(newMods()),INV_KIND={b:'bomb',f:'freeze',w:'wide'};
 const Net={role:null,code:'',seat:null,link:null,myId:null,mine:{},humans:{},assign:{},refuse:{},nicks:{},lastIn:{},offers:{},offerLv:{},
  epN:0,ep:0,recent:[],evSeq:0,acc:0,sendAcc:0,k:0,lastK:-1,lastSeq:-1,fireN:0,bombN:0,shownLv:0,hostSeen:false,joinT:0,hostGoneT:0,lastLob:'',lastM:null,modsLv:-1,via:''};
+Net.q={ping:null,loss:0,rate:0,level:0}; // link quality for the HUD (guests): ms, 0..1 lost, snapshots a second, 0 none .. 4 very good
+// both sides must play by the same tables; an old saved page next to a new app is told so instead of breaking
+const NETV='9.'+[MK,CARDS.map(c=>c[0]),Object.keys(BALL_TYPES),Object.keys(PICKUPS)].join().split('').reduce((h,c)=>h*33+c.charCodeAt(0)|0,5381).toString(36),NETV_TXT='You and the host have different game versions. Both close the game and open it again, then retry.';
 let onlineMode=false;
 const PUBLIC_URL='yosef-m-naeem.github.io/swarm-arena';
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',mkCode=()=>Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
 const PEER_PREFIX='swarm-arena-plus3-',LOCAL=/[?&]net=local/.test(location.search),r1=v=>Math.round(v*10)/10||0,r3=v=>Math.round(v*1000)/1000||0;
 // Connection helpers. STUN finds a direct route; TURN relays when a network blocks direct links. For the most reliable play put your own TURN
 // server (Cloudflare, Metered, coturn ...) in ICE_EXTRA, e.g. {urls:'turn:host:3478',username:'u',credential:'p'}. It is public in the page.
-const ICE_EXTRA=[],ICE=[...ICE_EXTRA,{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
+const ICE_EXTRA=[],ICE=[...ICE_EXTRA,{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478','stun:stun.nextcloud.com:443']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
 const PEER_LOCAL=/[?&]peer=(\d+)/.exec(location.search)?.[1],PEER_OPT={debug:0,config:{iceServers:PEER_LOCAL?[]:ICE},...(PEER_LOCAL?{host:'localhost',port:+PEER_LOCAL,path:'/'}:{})}; // ?peer=9000: broker on this computer, for testing
 function loadPeer(){
  if(window.Peer)return Promise.resolve();
@@ -36,13 +39,13 @@ const Links={
   await loadPeer();
   // Two channels per player. Slow lane (reliable): only what changed (lobby, cards, upgrades). Fast lane (unordered, no resends): positions and inputs,
   // so one lost packet never holds up the newer ones behind it.
-  const mine={},others=new Map(),conns=new Set(),FAST=asHost?{s:1,E:1}:{i:1};let me='me',patch=null,fq=null,fn=0,queued=false,closed=false;
+  const mine={},others=new Map(),conns=new Set(),FAST=asHost?{s:1,E:1}:{i:1};let qn=0,ql=0,me='me',patch=null,fq=null,fn=0,queued=false,closed=false;
   const emit=()=>onPeers([{id:me,me:true,st:mine},...[...others].map(([k,v])=>({id:k,me:false,st:v}))]);
   const take=(conn,d)=>{if(!d)return;conn.seen=Date.now();
    if(d.st){others.set(conn.peer,{...d.st});conn.fn=-1}
    else{const o=others.get(conn.peer);if(!o)return;
     if(d.p){for(const k in d.p)if(d.p[k]===null)delete o[k];else o[k]=d.p[k]}
-    else if(d.q){if(!(d.n>conn.fn)||(d.e!=null&&d.e!==o.ep))return;conn.fn=d.n;Object.assign(o,d.q)}
+    else if(d.q){if(!(d.n>conn.fn)||(d.e!=null&&d.e!==o.ep))return;if(!asHost&&conn.fn>=0){qn++;ql+=Math.min(30,d.n-conn.fn-1)}conn.fn=d.n;Object.assign(o,d.q)}
     else return}
    emit()};
   const wire=conn=>{conns.add(conn);conn.seen=Date.now();conn.fn=-1;conn.on('data',d=>take(conn,d));
@@ -53,7 +56,7 @@ const Links={
    if(q){const msg={n:++fn,q};if(asHost)msg.e=mine.ep;const txt=JSON.stringify(msg);
     for(const c of conns){if(!c.open)continue;const f=c.fast;if(f&&f.readyState==='open'){if(f.bufferedAmount<48000)try{f.send(txt)}catch{}}else if(!((c.dataChannel?.bufferedAmount||0)>48000))c.send(msg)}}
    if(p)emit()};
-  const hb=setInterval(()=>{const now=Date.now();for(const c of [...conns]){if(c.open)c.send({hb:1});if(now-c.seen>(c.open?9000:25000)){try{c.close()}catch{}c.bye()}}},2000);
+  const hb=setInterval(()=>{const now=Date.now();if(!asHost){const p=typeof SOC!=='undefined'?SOC.rtt:null,l=qn?ql/(qn+ql):0;Net.q={ping:p==null?null:Math.round(p),loss:l,rate:qn/2,level:p==null?0:Math.max(1,(p<60?4:p<120?3:p<220?2:1)-(l>.08?1:0))};qn=ql=0}for(const c of [...conns]){if(c.open)c.send({hb:1});if(now-c.seen>(c.open?9000:25000)){try{c.close()}catch{}c.bye()}}},2000);
   const peer=await new Promise((ok,no)=>{const p=asHost?new Peer(PEER_PREFIX+code,PEER_OPT):new Peer(PEER_OPT);
    p.on('disconnected',()=>setTimeout(()=>{if(!closed&&!p.destroyed)try{p.reconnect()}catch{}},1500)); // lobby service dropped us: running matches do not need it, new players do
    p.on('open',id=>{me=id;ok(p)});p.on('error',e=>no(new Error(e.type==='unavailable-id'?'That code is taken, try again.':'Network error ('+(e.type||e.message)+').')))});
@@ -111,7 +114,7 @@ function netLeave(){
  try{Net.link?.close()}catch{}
  RULES.remote=null;
  clearTimeout(Net.joinT);clearTimeout(Net.hostGoneT);
- Object.assign(Net,{role:null,link:null,code:'',seat:null,mine:{},humans:{},assign:{},refuse:{},nicks:{},hostSeen:false,lastLob:'',hostGoneT:0});
+ Object.assign(Net,{role:null,link:null,code:'',seat:null,mine:{},humans:{},assign:{},refuse:{},nicks:{},hostSeen:false,lastLob:'',hostGoneT:0,cam:null});FPV.seg();
  colPick.want=colPick.mine!=null?{0:colPick.mine}:{};
  room.seats=room.seats.map(()=>null);applyIdentity();renderLobby()
 }
@@ -128,8 +131,8 @@ async function netOpen(asHost,forced){ // forced: lobby code chosen by host migr
  catch(e){if(!LOCAL&&location.hostname.indexOf('github.io')<0&&!/at /.test(e.message||''))e=new Error((e.message||e)+' If it keeps failing, play at '+PUBLIC_URL);if(Net.code===code){Net.role=null;Net.code='';Net.humans={};renderLobby()}setStatus(e.message||String(e));return}
  if(Net.code!==code){link.close();return}
  Net.link=link;
- if(asHost){netSet({h:1,nick:myNick()});netLobby();setStatus('Share the code. Friends pick ONLINE, type it and press JOIN.')}
- else{netSet({g:1,nick:myNick(),cp:colPick.mine,shp:SHIP.mine()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
+ if(asHost){netSet({h:1,v:NETV,nick:myNick()});netLobby();setStatus('Share the code. Friends pick ONLINE, type it and press JOIN.')}
+ else{netSet({g:1,v:NETV,nick:myNick(),cp:colPick.mine,shp:SHIP.mine(),ld:LOADOUT.net()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
  renderLobby()
 }
 function netPeers(list){
@@ -144,7 +147,7 @@ function seatOrder(){const N=room.N;return [...Array(N).keys()].filter(i=>i&&!(c
 function netLobby(){
  Net.ships=Object.fromEntries(Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic']));
  Net.humans={0:myNick()};for(const [id,s] of Object.entries(Net.assign))Net.humans[s]=Net.nicks[id]||'P'+(s+1);
- netSet({lob:{n:count,th:themeKey(),hu:Object.entries(Net.humans).map(([s,n])=>[+s,n]),co:Object.entries(colPick.want).map(([s,i])=>[+s,i]),sh:[[0,SHIP.mine()],...Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic'])],ru:RULES.pack(),as:Object.entries(Net.assign),no:Object.entries(Net.refuse)}});
+ netSet({lob:{cam:FPV.want()?FPV.mode():'fixed',n:count,th:themeKey(),hu:Object.entries(Net.humans).map(([s,n])=>[+s,n]),co:Object.entries(colPick.want).map(([s,i])=>[+s,i]),sh:[[0,SHIP.mine()],...Object.entries(Net.assign).map(([id,s])=>[s,Net.shipBy?.[id]||'classic'])],ru:RULES.pack(),as:Object.entries(Net.assign),no:Object.entries(Net.refuse)}});
  applyIdentity();renderLobby()
 }
 function netReseat(){
@@ -162,12 +165,14 @@ function hostPeers(list){
   const nick=cleanNick(g.st.nick);
   if(Net.nicks[g.id]!==nick){Net.nicks[g.id]=nick;changed=true}
   if(!playing&&SHIP.valid(g.st.shp)&&(Net.shipBy??={})[g.id]!==g.st.shp){Net.shipBy[g.id]=g.st.shp;changed=true}
+  if(g.st.v!==NETV&&!Net.refuse[g.id]){Net.refuse[g.id]=NETV_TXT;delete Net.assign[g.id];changed=true}
   let s=Net.assign[g.id];
   if(s==null&&!Net.refuse[g.id]){
    changed=true;
    if(playing)Net.refuse[g.id]='That match has already started. Ask the host to start a new one.';
    else{const free=seatOrder().find(i=>!takenSeats().includes(i));if(free==null)Net.refuse[g.id]='That lobby is full.';else{Net.assign[g.id]=s=free;sound(600,.15,900);setStatus(nick+' joined.')}}}
   if(s!=null&&!playing&&g.st.cp!=null&&colPick.want[s]!==+g.st.cp&&!colourTaken(+g.st.cp,s)){colPick.want[s]=+g.st.cp;changed=true}
+  if(s!=null)LOADOUT.guest(s,g.st.ld);
   if(s!=null&&playing&&room.seats[s])hostInput(s,g.st);
  }
  if(changed)netLobby();
@@ -176,7 +181,7 @@ function hostInput(s,st){
  const p=room.P[s],i=st.i;
  if(i&&typeof i==='object'){const L=Net.lastIn[s];
   const lim=padLim(p);p.tu=Math.max(-1,Math.min(1,(+i.u||0)/lim));p.pull=!!i.p;p.alt=!!i.a;p.aim=Math.max(-1,Math.min(1,+i.aim||0));p.fast=!!i.fa;
-  if(!L)Net.lastIn[s]={f:i.f,b:i.b,U:i.U|0,I:i.I?.[0]|0};else{if(i.f!==L.f){L.f=i.f;p.fire=true}if(i.b!==L.b){L.b=i.b;fireFor(s)}if((i.U|0)!==(L.U|0)){L.U=i.U|0;p.ultQ=true}if((i.I?.[0]|0)!==(L.I|0)){L.I=i.I?.[0]|0;if(L.I)Engine.useItem(room,s,String(i.I[1]))}}}
+  if(!L)Net.lastIn[s]={f:i.f,b:i.b,U:i.U|0,I:i.I?.[0]|0,T:i.T?.[0]|0};else{if((i.T?.[0]|0)!==(L.T|0)){L.T=i.T?.[0]|0;if(L.T)p.tacQ=p.tack==='dash'?{u:+i.T[1]||0}:{}}if(i.f!==L.f){L.f=i.f;p.fire=true}if(i.b!==L.b){L.b=i.b;fireFor(s)}if((i.U|0)!==(L.U|0)){L.U=i.U|0;p.ultQ=true}if((i.I?.[0]|0)!==(L.I|0)){L.I=i.I?.[0]|0;if(L.I)Engine.useItem(room,s,String(i.I[1]))}}}
  const pk=st.pk,o=Net.offers[s];
  if(Array.isArray(pk)&&o&&pk[0]===room.lv&&room.gate.has(s)&&o[pk[1]]!=null){
   grant(p,o[pk[1]]);delete Net.offers[s];room.gate.delete(s);if(!room.gate.size)room.timer=1.3;netDrafts();netMods()}
@@ -223,8 +228,9 @@ function guestPeers(list){
  clearTimeout(Net.hostGoneT);Net.hostGoneT=0;Net.hostSeen=true;clearTimeout(Net.joinT);
  const st=host.st,lob=st.lob;if(!lob||typeof lob!=='object')return;
  const no=(lob.no||[]).find(x=>x[0]===Net.myId);if(no){netLeave();setStatus(String(no[1]).slice(0,120));return}
+ if(host.st.v!==NETV){netLeave();setStatus(NETV_TXT);return}
  const key=JSON.stringify(lob);
- if(key!==Net.lastLob){Net.lastLob=key;RULES.remote=RULES.unpack(lob.ru);rulesMenuSync();
+ if(key!==Net.lastLob){Net.lastLob=key;{const m=FPV.mode();Net.cam=['first','chase'].includes(lob.cam)?lob.cam:'fixed';if(FPV.mode()!==m)FPV.fresh();FPV.seg()}RULES.remote=RULES.unpack(lob.ru);rulesMenuSync();
   const as=(lob.as||[]).find(x=>x[0]===Net.myId),seat=as?+as[1]:null;
   if(!playing){if(lob.th!==themeKey()&&PALETTES[lob.th]){$('realm').value=lob.th;sceneKey=''}if(lob.n!==count&&[2,4,6,8].includes(lob.n))selectCount(lob.n,true)}
   Net.humans=Object.fromEntries((lob.hu||[]).map(([s,n])=>[s,cleanNick(n)]));colPick.want=Object.fromEntries((lob.co||[]).filter(x=>Array.isArray(x)).map(([s,i])=>[+s,+i]));
@@ -264,7 +270,7 @@ function applySnap(m,E){
   if(k==='out'||k==='use')e[1]=R(e[1]);
   if(k==='ko')e[4]=R(e[4]);
   else if(k==='wave'){if(e[3]!=null)e[3]-=my*2*Math.PI/N}
-  else if(k!=='lv'&&k!=='rend'&&k!=='use'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g')e[5]=R(e[5])}
+  else if(k!=='lv'&&k!=='rend'&&k!=='use'&&k!=='out'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g'||k==='su'||k==='boom'&&e[5]!=null)e[5]=R(e[5])}
   room.ev.push(e)}
  if(m.ph==='over'){$('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';mode(false);renderLobby()}
 }
@@ -274,7 +280,7 @@ function guestBall(b,dt){const c=room.c;for(let left=dt;left>1e-4;left-=.008){co
 function guestPaddles(dt){for(let i=1;i<room.N;i++){const p=room.P[i];if(p.nu==null)continue;p.nu+=(p.vu||0)*dt*.6;p.u+=(p.nu-p.u)*(1-Math.exp(-dt*22))}}
 function netClientTick(dt){
  const p=room.P[0],c=room.c;clock+=dt;
- const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=MEV.move(room,0,Engine.glide(p,tg,mx,dt),dt);
+ const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=LOADOUT.move(room,0,MEV.move(room,0,Engine.glide(p,tg,mx,dt),dt),dt);
  if(p.lives>0){const u0=p.u;p.u=Math.max(-lim,Math.min(lim,p.u+mv));p.vu=(p.u-u0)/Math.max(dt,1e-3);if(!mv||Math.abs(p.u)>=lim)p.v0=p.vu}
  if(p.fire){Net.fireN++;p.fire=false}
  guestPaddles(dt);const k=1-Math.exp(-dt*13);
@@ -284,7 +290,7 @@ function netClientTick(dt){
   if(b.cap<0)guestBall(b,dt);Engine.clear(room,b);
   if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);if(b.trail.length>MEV.trail(b))b.trail.shift()}
  Net.sendAcc+=dt;
- if(Net.sendAcc>=1/60){Net.sendAcc=0;netSet({i:{u:r1(p.u),p:p.pull?1:0,a:p.alt?1:0,aim:r3(p.aim),fa:p.fast?1:0,f:Net.fireN,b:Net.bombN,U:Net.ultN||0,I:Net.itemQ||0}})}
+ if(Net.sendAcc>=1/60){Net.sendAcc=0;netSet({i:{u:r1(p.u),p:p.pull?1:0,a:p.alt?1:0,aim:r3(p.aim),fa:p.fast?1:0,f:Net.fireN,b:Net.bombN,U:Net.ultN||0,I:Net.itemQ||0,T:Net.tacQ||0}})}
 }
 $('soloTab').onclick=()=>setOnline(false);$('onlineTab').onclick=()=>setOnline(true);
 $('hostBtn').onclick=()=>netOpen(true);$('joinBtn').onclick=()=>netOpen(false);$('netLeave').onclick=()=>{netLeave();setStatus('Left the lobby.')};

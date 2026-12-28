@@ -3,35 +3,26 @@
 // upgradeCard) and the net hooks (hostInput, netDrafts, guestPeers) by name, so no other file needs editing.
 const CXK={coin:'#f0c35a'};
 // ---------- pixel card art for the new categories (12x10 grids: x = card colour, w = white, d = shade) ----------
-const CX_ART={
- 10:['....xxxx....','..xxwwxxxx..','.xwwxxxxxxd.','.xwxxwwxxxd.','xwxxwxxxxxxd','xwxxxwwxxxxd','.xxxxxxwxxd.','.xxxxwwxxxd.','..xxxxxxdd..','....dddd....'],
- 11:['...xxxxxx...','..xxxxxxxx..','.xxxxxxxxxx.','.xddxxxxddx.','.xddxxxxddx.','.xxxxddxxxx.','..xxxxxxxx..','...xdxdxd...','...xdxdxd...','............'],
- 12:['.....ww.....','....wxxw....','...wxxxxw...','..xxx..xxx..','.xx......xx.','.....xx.....','....xxxx....','...xx..xx...','..xx....xx..','.xx......xx.'],
- 13:['...xxxxxx...','..xwwxxxxx..','.xwxxxxxxxd.','xxxxxxxxxxdd','.xxxxxxxxdd.','..xxxxxxdd..','...xxxxdd...','....xxdd....','.....dd.....','............'],
- 14:['..xxxxxx....','..xwwwwx....','..xwxxxxxx..','..xwxwwwwx..','..xxxwxxxxxx','....xwxwwwwx','....xxxwxxwx','......xwxxwx','......xxxxxx','............'],
- 15:['.x..........','.xxxxxxxx...','.xxwwxxxxx..','.xxxxxxwwxx.','.xxxxxxxxx..','.xxxxxxxx...','.x..........','.x..........','.x..........','xxx.........']};
-function cxArt(cat){
- const g=CX_ART[cat];if(!g)return '';const S=8,ox=32,oy=15,col={x:'currentColor',w:'#ffffff',d:'#2a2340'};let o='<g stroke="none" shape-rendering="crispEdges">';
- g.forEach((row,y)=>{let x=0;while(x<row.length){const ch=row[x];if(ch==='.'){x++;continue}let e=x;while(e<row.length&&row[e]===ch)e++;o+='<rect x="'+(ox+x*S)+'" y="'+(oy+y*S)+'" width="'+(e-x)*S+'" height="'+S+'" fill="'+col[ch]+'"/>';x=e}});
- return o+'</g>'}
-const cxCoinIcon='<svg viewBox="32 15 96 80" aria-hidden="true" style="width:16px;height:14px">'+cxArt(10)+'</svg>';
+// pictures of the newer card types, from the shared icon set; relics have their own
+const CX_ART={10:'coin',11:'skull',12:'crown',13:'star',14:'cards',15:'flag'},RELIC_ART={'Lucky Die':'die','Loaded Dice':'die','Fourth Card':'cards',Coupon:'tag','Iron Heart':'heart','Magnetic Boots':'mag','Spare Battery':'bolt',Prism:'prism','Mirror Shard':'prism',Abacus:'chart',Eraser:'x','Thorn Crown':'crown','Tip Jar':'coin',Midas:'coin','Gravity Well':'target'};
+const cxArt=(cat,name)=>'<g transform="translate(47,22) scale(2.750)" stroke="none" style="color:var(--tone)" fill="currentColor">'+VEC.inner(RELIC_ART[name]||CX_ART[cat]||'star')+'</g>',cxCoinIcon=VEC.svg('coin');
 // ---------- styles for the draft bar, shop, badges and the run picker ----------
 document.head.insertAdjacentHTML('beforeend','<style id="cardsCss">'+
- '#cardCash{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-top:6px;min-height:1.3em}#cardCash b{color:#f0c35a;font-weight:700}#cardCash i{font-style:normal;color:#cfcbc0}'+
+ '#cardCash{font-size:11px;letter-spacing:.055em;text-transform:uppercase;color:var(--mute);margin-top:6px;min-height:1.3em}#cardCash b{color:#f0c35a;font-weight:700}#cardCash i{font-style:normal;color:#cfcbc0}'+
  '#cardBar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:-4px 0 12px}'+
- '#cardBar button,#cardShop button{min-height:44px;padding:6px 12px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:2px;background:#151826;color:var(--ink);font:600 11px Space,monospace;letter-spacing:.12em;text-transform:uppercase}'+
+ '#cardBar button,#cardShop button{min-height:44px;padding:6px 12px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:var(--r1);background:#151826;color:var(--ink);font:600 11px Space,system-ui,sans-serif;letter-spacing:.046em;text-transform:uppercase}'+
  '#cardBar button:hover,#cardShop button:hover,#cardBar button:focus-visible,#cardShop button:focus-visible{border-color:var(--ink);outline:0}'+
  '#cardBar button[disabled],#cardShop button[disabled]{opacity:.42;cursor:default}#cardBar button.on{border-color:#e0614f;color:#f08a7a}'+
- '#cardBar .coins{display:inline-flex;align-items:center;gap:6px;padding:0 10px;color:#f0c35a;font:700 15px Space,monospace;letter-spacing:.08em}'+
+ '#cardBar .coins{display:inline-flex;align-items:center;gap:6px;padding:0 10px;color:#f0c35a;font:700 15px Space,system-ui,sans-serif;letter-spacing:.038em}'+
  '#cardBar kbd,#cardShop kbd{min-width:18px;padding:2px 4px;font-size:10px;margin:0 6px 0 0}'+
- '#cardShop{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:stretch;margin-bottom:12px}#cardShop>span{align-self:center;font-size:10px;letter-spacing:.24em;color:var(--mute)}'+
+ '#cardShop{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:stretch;margin-bottom:12px}#cardShop>span{align-self:center;font-size:10px;letter-spacing:.073em;color:var(--mute)}'+
  '#cardShop button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;max-width:250px;text-transform:none;letter-spacing:.04em}'+
- '#cardShop button b{color:#e0a862;letter-spacing:.14em;text-transform:uppercase}#cardShop button em{font-style:normal;color:#b9b6ad;font-weight:400}#cardShop button u{text-decoration:none;color:#f0c35a}'+
- '#cards button .ctag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;letter-spacing:.2em;padding:3px 7px;background:#0c0e17;border:1px solid var(--rar);color:var(--rar);white-space:nowrap}'+
- '#cards button .chip{font-size:10px;letter-spacing:.12em;color:#a9dc8f;text-transform:uppercase}#cards button .chip.evo{color:#f4efe3}'+
+ '#cardShop button em{font-style:normal;color:#b9b6ad;font-weight:400}#cardShop button u{text-decoration:none;color:#f0c35a}'+
+ '#cards button .ctag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;letter-spacing:.064em;padding:3px 7px;background:#0c0e17;border:1px solid var(--rar);color:var(--rar);white-space:nowrap}'+
+ '#cards button .chip{font-size:10px;letter-spacing:.046em;color:#a9dc8f;text-transform:uppercase}#cards button .chip.evo{color:#f4efe3}'+
  '#cards button.foil{background:repeating-linear-gradient(135deg,#121522 0 9px,#171a2a 9px 18px)}#cards button.cursed{background:#17121f}'+
  '#cards.banish button{outline:1px dashed #e0614f;outline-offset:3px}#cards.banish button:hover{border-color:#e0614f}'+
- '#runField select{font:600 12px Space,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:#0b0d15cc;border:1px solid var(--line2);border-radius:2px;padding:0 8px;height:34px;cursor:pointer;max-width:100%}'+
+ '#runField select{font:600 12px Space,system-ui,sans-serif;letter-spacing:.042em;text-transform:uppercase;color:var(--ink);background:#0b0d15cc;border:1px solid var(--line2);border-radius:var(--r1);padding:0 8px;height:34px;cursor:pointer;max-width:100%}'+
  '#runField select:hover,#runField select:focus-visible{border-color:var(--ink);outline:0}#runField select option{background:#11131d;color:var(--ink)}#runField select:disabled{opacity:.45}'+
  '#runDesc{display:block;font-size:11px;letter-spacing:.04em;color:var(--mute);margin-top:4px;line-height:1.35}'+
  '#draft.shopStep #cards,#draft.shopStep .hint,#draft:not(.shopStep) #cardShop{display:none}#draft.shopStep[open]{display:flex;flex-direction:column}#draftTimer{width:100%}#draft.shopStep #cardShop{order:1;margin:18px 0}#draft.shopStep #cardBar{order:2;margin:0 0 6px}#draft.shopStep #cardShop button{flex:1 1 200px;max-width:none;min-height:96px;padding:14px}#cardBar #cbGo{background:var(--acc);color:#0b0c14;border-color:var(--acc);min-width:200px}#cbGo kbd{color:var(--ink)}'+
@@ -88,7 +79,7 @@ function cxNear(r,x,y,s,max=40){let best=null,bd=max;for(const b of r.balls){if(
 function cxHot(r,b,p,s){if(!b)return;b.hot=3;b.xd=Math.max(b.xd||0,p.m.dmg||0);cxFx(r,s,'crit',b.x,b.y)}
 function cxSplit(r,b,s){if(!b||r.balls.length>60||MEV.full(r))return;const a=.32,c=Math.cos(a),n=Math.sin(a),{vx,vy}=b;
  b.vx=vx*c-vy*n;b.vy=vx*n+vy*c;
- r.balls.push({id:r.nid++,x:b.x,y:b.y,z:0,vz:0,vx:vx*c+vy*n,vy:-vx*n+vy*c,hot:b.hot||0,xd:b.xd||0,last:b.last,prev:b.prev,cap:-1,surge:.4,trail:[]});
+ r.balls.push(mkBall({id:r.nid++,x:b.x,y:b.y,vx:vx*c+vy*n,vy:-vx*n+vy*c,hot:b.hot||0,xd:b.xd||0,last:b.last,prev:b.prev,surge:.4}));
  cxFx(r,s,'split',b.x,b.y)}
 // ---------- engine wrapper: react to the step's events on the host / solo ----------
 const cxStep0=Engine.step;
@@ -176,7 +167,7 @@ const cxUC0=upgradeCard;
 upgradeCard=function(i,j){
  const c=CARDS[i],p=room.P[0],v=cxView(),k=kindOf(i);
  let h=cxUC0(i,j);
- if(c[3]>=10)h=h.replace(/(<svg[^>]*>)[\s\S]*?<\/svg>/,(m,a)=>a+'<circle cx="80" cy="55" r="51" opacity=".3" stroke-dasharray="2 7"/>'+cxArt(c[3])+'</svg>');
+ if(c[3]>=10)h=h.replace(/(<svg[^>]*>)[\s\S]*?<\/svg>/,(m,a)=>a+'<circle cx="80" cy="55" r="51" opacity=".3" stroke-dasharray="2 7"/>'+cxArt(c[3],c[0])+'</svg>');
  const cls=(v.foil?.has(i)?' foil':'')+(k==='curse'?' cursed':'');
  if(cls)h=h.replace('<button class="','<button class="'+cls.trim()+' ');
  let tag=v.foil?.has(i)?'FOIL · COUNTS TWICE':k==='curse'?'CURSED':k==='evo'?'EVOLUTION':'',chip='';
@@ -201,13 +192,14 @@ function cxDecor(){
  const rc=cxRerollCost(p),ban=p.m.ban||0;
  bar.innerHTML='<span class="coins" title="Coins">'+cxCoinIcon+' '+coin+'</span>'+
   (shop?'<button id="cbGo" data-pad="3">'+CTL.glyph('k:KeyN|g:3')+'Next: cards</button>':((v.shop||[]).length?'<button id="cbShop">'+CTL.glyph('k:Escape|g:1')+'Back to shop</button>':'')+
-  '<button id="cbRe" data-pad="2"'+(coin<rc?' disabled':'')+'>'+CTL.glyph('k:KeyR|g:2')+'Reroll · '+(rc?rc+'c':'free')+'</button>'+
+  '<button id="cbRe" data-pad="2"'+(coin<rc?' disabled':'')+'>'+CTL.glyph('k:KeyR|g:2')+'Reroll · '+(rc?rc+cxCoinIcon:'free')+'</button>'+
   '<button id="cbBan" data-pad="8"'+(ban<=0?' disabled':'')+' class="'+(CXB?'on':'')+'" aria-pressed="'+CXB+'">'+CTL.glyph('k:KeyB|g:8')+(CXB?'Pick a card to banish':'Banish · '+ban+' left')+'</button>'+
-  '<button id="cbSkip" data-pad="3">'+CTL.glyph('k:KeyS|g:3')+'Skip'+(pau?'':' · +'+roundCoin(room.lv)+'c')+'</button>');
+  '<button id="cbSkip" data-pad="3">'+CTL.glyph('k:KeyS|g:3')+'Skip'+(pau?'':' · +'+roundCoin(room.lv)+cxCoinIcon)+'</button>');
  if(shop)$('cbGo').onclick=cxNext;else{if($('cbShop'))$('cbShop').onclick=()=>{CXS='shop';CXB=false;cxDecor()};$('cbRe').onclick=()=>cxDo('rr');$('cbBan').onclick=()=>{CXB=!CXB;cxDecor()};$('cbSkip').onclick=()=>cxDo('skip')}
  const sh=v.shop||[];
  $('cardShop').innerHTML=sh.length?sh.map((it,k)=>{const sold=v.bought.includes(k),c=cxPrice(p,it),nm=it<0?'Patch Up':CARDS[it][0],tx=it<0?'Restore 1 life':CARDS[it][1];
-  return '<button data-k="'+k+'"'+(sold||coin<c||(it<0&&p.lives>=9)?' disabled':'')+'><b>'+CTL.glyph('k:Digit'+(k+1)+'|')+nm+' · <u>'+(sold?'sold':c+'c')+'</u></b><em>'+tx+'</em></button>'}).join(''):'';
+  const ic=it<0?'heart':RELIC_ART[nm]||'star';
+  return '<button data-k="'+k+'" class="'+(sold?'sold':coin<c?'dear':'')+'"'+(sold||coin<c||(it<0&&p.lives>=9)?' disabled':'')+'><span class="sk">'+CTL.glyph('k:Digit'+(k+1)+'|')+'</span><span class="si">'+VEC.svg(ic)+'</span><b>'+nm+'</b><em>'+tx+'</em><u>'+(sold?VEC.svg('check')+'Yours':cxCoinIcon+c)+'</u></button>'}).join(''):'';
  $('cardShop').querySelectorAll('button').forEach(b=>b.onclick=()=>cxDo('buy',+b.dataset.k));
  const hint=d.querySelector('.hint');if(hint&&!hint.dataset.cx){hint.dataset.cx=1;hint.insertAdjacentHTML('beforeend','<span>·</span><span>3 cards of one type = set bonus</span>')}}
 const cxShow0=showDraft;

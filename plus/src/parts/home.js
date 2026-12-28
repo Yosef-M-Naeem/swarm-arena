@@ -31,7 +31,7 @@ const HOME=(()=>{
  maps.onclick=e=>{const b=e.target.closest('[data-m]');if(!b||realm.disabled)return;realm.value=b.dataset.m;realm.dispatchEvent(new Event('change',{bubbles:true}));sync()};
  // ---------- ship preview: the ship you really fly, same voxels as in the arena ----------
  let shipKey='';
- function ship(){const cv=$('shipCv');if(!cv||!SHIP.vox)return;const col=C[0],id=SHIP.mine(),k=id+col;if(k===shipKey)return;shipKey=k;
+ function ship(){const cv=$('shipCv');if(!cv||!SHIP.vox)return;const col=C[0],id=SHIP.mine(),k=id+col;if(k===shipKey)return;shipKey=k;if(HULL.show(cv,id,col,-.45,1,.62))return;
   const f=SHIP.vox(id),q=cv.getContext('2d'),dim=(h,m)=>'rgb('+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(h.slice(i,i+2),16)*m)))+')',P={w:'#ecebe6',l:'#c8c8cc',k:'#2a2c38',c:'#35588a',g:'#7d818f',d:0,p:0,s:0,e:0};q.clearRect(0,0,156,80);
   for(let z=0;z<7;z++)for(let y=0;y<5;y++)for(let x=-11;x<=11;x++){const v=f(x,y,z);if(!v||v===' ')continue;const h=P[v]||col,m=v==='d'?.62:v==='e'||v==='s'?1.25:1,X=78+x*6-3,Y=40+z*4-y*7;q.fillStyle=dim(h,m);q.fillRect(X,Y,6,4);q.fillStyle=dim(h,m*.62);q.fillRect(X,Y+4,6,7)}}
  // ---------- loadout + tutorial: only there when those parts of the game are ----------
@@ -39,7 +39,7 @@ const HOME=(()=>{
  function extras(){const L=typeof LOADOUT!=='undefined'&&LOADOUT?.openPicker?LOADOUT:null,T=typeof TUTOR!=='undefined'&&TUTOR?.open?TUTOR:null,lb=$('loadBtn'),tb=$('tutBtn');
   lb.hidden=!L;tb.hidden=!T||onlineMode;
   if(L){const g=L.get()||{},u=(L.ULTS||[]).find(x=>x.id===g.ult),t=(L.TACS||[]).find(x=>x.id===g.tac);
-   set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><span class="ldi">'+icon(t?.icon)+'</span><span class="shT"><small>Loadout</small><b>Powers</b></span>');lb.setAttribute('aria-label','Loadout: '+(u?.name||'ultimate')+' and '+(t?.name||'tactical')+'. Change');lb.title=(u?.name||'')+' + '+(t?.name||'')}
+const n=L.cls(g.ship).name;set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><span class="ldi">'+icon(t?.icon)+'</span><span class="shT"><small>Class</small><b>'+n+'</b></span>');lb.setAttribute('aria-label','Ship class: '+n+', '+(u?.name||'ultimate')+' and '+(t?.name||'tactical')+'. Change');lb.title=n+': '+(u?.name||'')+' + '+(t?.name||'')}
   if(T){const S=UIP.profile.S,fresh=!S.tut&&!S.matches;set(tb,pix('question')+'<span>TUTORIAL</span>');tb.classList.toggle('new',fresh);tb.title=fresh?'New here? Start with this':'Learn how to play'}}
  $('loadBtn').onclick=()=>LOADOUT.openPicker();$('tutBtn').onclick=()=>{ac??=new AudioContext();ac.resume();TUTOR.open()};
  // ---------- value cards + match options dialog ----------
@@ -57,7 +57,7 @@ const HOME=(()=>{
  const card=(id,lab,val,tip)=>{const b=$(id);set(b,'<small>'+lab+'</small><b>'+ue(val)+'</b>');b.title=tip;b.setAttribute('aria-label',lab+': '+val+'. '+tip)};
  function sync(){if(playing)return;const c=RULES.cur(),m=RULES.modeInfo(),guest=Net.role==='client';
   for(const b of maps.children){const on=b.dataset.m===realm.value;b.setAttribute('aria-pressed',on);b.disabled=guest;if(on)$('mapName').textContent=b.title}
-  for(const b of $('seats').children){b.setAttribute('aria-pressed',b.classList.contains('active'));b.disabled=guest}for(const id of ['netBar','viewSeg'])for(const b of $(id).children)b.setAttribute('aria-pressed',b.classList.contains('on'));
+  for(const b of $('seats').children){b.setAttribute('aria-pressed',b.classList.contains('active'));b.disabled=guest}for(const b of $('netBar').children)b.setAttribute('aria-pressed',b.classList.contains('on'));FPV.seg();
   for(const b of $('modeGrid').children){const on=b.dataset.mode===c.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
   $('modeSay').textContent=rulesDesc();
   const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards'].filter(Boolean);

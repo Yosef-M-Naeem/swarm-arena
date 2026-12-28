@@ -14,8 +14,8 @@ const SHIP=(()=>{
   Fortress:mk((x,y,z)=>y===0?(z>=2&&z<=5?1:0):y===1?(z===2||z===5||x===11&&z>2&&z<5?2:0):y===2?(z===2&&x%2===0?2:0):0),
   Twin:mk((x,y,z)=>y===0?(x>=6&&z<=6?1:z===3?2:0):y===1?(x>=8&&x<=9&&z>=1?2:0):0)};
  let a;try{const s=localStorage.swarmShip;a=dec(s?.[0]==='#'&&valid(s)?s:enc(START.Racer))}catch{a=START.Racer.slice()}
- const str=()=>enc(a),mine=()=>VFX.opt.paddle==='custom'?str():VFX.opt.paddle;
- const of=i=>{if(i===0)return mine();if(!Net.role)return 'classic';const my=Net.role==='client'?Net.seat||0:0;return Net.ships?.[(i+my)%room.N]||'classic'};
+ const str=()=>enc(a),mine=()=>LOADOUT.k!=='custom'?LOADOUT.k:VFX.opt.paddle==='custom'?str():VFX.opt.paddle;
+ const of=i=>{if(i===0)return mine();const bot=()=>{const k=room.P[i]?.cls;return k&&k!=='custom'?k:'classic'};if(!Net.role)return bot();const my=Net.role==='client'?Net.seat||0:0;return Net.ships?.[(i+my)%room.N]||bot()};
  // voxel function for the 3D view; the thin keel always shows the true width of the paddle
  const fn=s=>{const d=dec(s);return (x,y,z)=>{const v=y<H?d[at(x+11,y,z)]:0;return v?' wpgs'[v]:y===0&&z===3?'d':''}};
  function publish(){if(Net.role==='client')netSet({shp:mine()});else if(Net.role==='host'&&!playing)netLobby()}
@@ -30,7 +30,7 @@ const SHIP=(()=>{
 .shipRow .sp{flex:1}#shCnt{font:600 13px Space,monospace;letter-spacing:.08em;color:var(--ink)}#shCnt.full{color:#f08a7a}.shipEd small{color:var(--mute);line-height:1.5}`;document.head.appendChild(css);
  const btn=(k,t,on,x='')=>'<button type="button" data-s="'+k+'"'+(on==null?'':' class="'+(on?'on':'')+'" aria-pressed="'+!!on+'"')+x+'>'+t+'</button>';
  function html(){return '<div class="shipEd"><div class="shipTop"><canvas id="shView" width="420" height="190" role="img" aria-label="Preview of your ship"></canvas>'+
-  '<div class="shipRow" id="shTools"></div></div>'+
+  '<div class="shipRow" id="shTools"></div></div>'+LOADOUT.badge()+
   '<canvas id="shGrid" width="'+L*24+'" height="'+(D*24+18)+'" tabindex="0" role="application" aria-label="Ship grid, 23 long and 7 wide. Arrow keys move, space paints, Page up and Page down change the layer."></canvas>'+
   '<div class="shipRow" id="shMore"></div><small>Mouse: drag to paint, right-click to erase. The dim line is the full paddle width: it is always there, so the hit area stays the same for every design. Friends see your ship online.</small></div>'}
  function tools(){const c=PCOL();$('shTools').innerHTML=btn('p2','<i style="background:'+c+'"></i>Your colour',paint===2)+btn('p4','<i style="background:'+hue(4)+'"></i>Light colour',paint===4)+btn('p1','<i style="background:#ecebe6"></i>White',paint===1)+btn('p3','<i style="background:'+GREY+'"></i>Grey',paint===3)+btn('p0','Erase',paint===0)+'<span class="sp"></span><span id="shCnt" aria-live="polite"></span>';

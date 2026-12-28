@@ -120,23 +120,19 @@ cv.addEventListener('wheel',e=>{if(!playing||paused||!CTL.pointer())return;e.pre
 cv.onpointerdown=e=>{if(e.pointerType==='touch')cv.onpointermove(e);else if(e.pointerType!=='mouse'){keys[e.button===2?'pulse':'mag']=true;if(e.button===2)keys.fireTap=true}};
 // ---- touch controls: floating thumb stick on one half, big pixel-icon buttons on the other (left-handed layout swaps them) ----
 const stick={on:false,id:null,x0:0,y0:0,x:0,y:0};
-const TICON={mag:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M2 2h3v5h2V2h3v6H9v1H8v1H4V9H3V8H2z" fill="currentColor" stroke="none"/><path d="M2 2h3v2H2zM7 2h3v2H7z" fill="#0d0f18" opacity=".55" stroke="none"/></svg>',
- pulse:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M5 1h2v3H5zM5 8h2v3H5zM1 5h3v2H1zM8 5h3v2H8zM3 3h1v1H3zM8 3h1v1H8zM3 8h1v1H3zM8 8h1v1H8z" fill="currentColor" stroke="none"/></svg>',
- boost:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M2 3h2v1h1v1h1v2H5v1H4v1H2V8h1V7h1V5H3V4H2zM6 3h2v1h1v1h1v2H9v1H8v1H6V8h1V7h1V5H7V4H6z" fill="currentColor" stroke="none"/></svg>',
- bomb:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M4 4h4v1h1v4H8v1H4V9H3V5h1zM7 2h1v1h1v1H8V3H7z" fill="currentColor" stroke="none"/></svg>',
- emo:'<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path d="M2 2h8v6H6L4 10V8H2z" fill="currentColor" stroke="none"/><path d="M4 4h1v1H4zM7 4h1v1H7zM4 6h4v1H4z" fill="#0d0f18" stroke="none"/></svg>'};
+const TICON=Object.fromEntries(['mag','pulse','boost','bomb','emo'].map(k=>[k,VEC.svg(k)]));
 (()=>{const m=$('mobile');m.innerHTML='';
  for(const [id,lab] of [['emoT','Emote'],['boost2','Boost'],['pulse','Fire'],['mag','Magnet']]){const b=document.createElement('button');b.id=id;b.type='button';b.setAttribute('aria-label',lab);b.innerHTML=TICON[{emoT:'emo',bomb2:'bomb',boost2:'boost'}[id]||id]+'<span>'+lab+'</span>';m.appendChild(b)}
  const z=document.createElement('div');z.id='tStick';z.hidden=true;z.innerHTML='<i></i><b></b>';document.body.appendChild(z);
  const st=document.createElement('style');st.textContent=`
-#mobile{gap:10px;align-items:flex-end;z-index:4}#mobile button{flex-direction:column;gap:3px;height:68px;min-width:68px;font-size:10px;letter-spacing:.14em;border-width:1px;border-bottom-width:3px;touch-action:none;user-select:none;-webkit-user-select:none}
-#mobile button svg{width:26px;height:26px}#mobile button.held{background:#ece7da;color:#0b0c14;border-color:#ece7da;transform:translateY(2px);border-bottom-width:1px}
+#mobile{gap:10px;align-items:flex-end;z-index:4}#mobile button{flex-direction:column;gap:3px;height:68px;min-width:68px;font-size:10px;letter-spacing:.051em;touch-action:none;user-select:none;-webkit-user-select:none}
+#mobile button svg{width:26px;height:26px}#mobile button.held{background:#ece7da;color:#0b0c14;border-color:#ece7da;transform:scale(.95)}
 #mobile #mag{height:84px;min-width:84px}#mobile #pulse{height:76px;min-width:76px}#mobile #emoT{height:46px;min-width:46px}#mobile #emoT span{display:none}
 #mobile.lefty{right:auto;left:14px;flex-direction:row-reverse}
 #tStick{position:fixed;bottom:0;top:30%;left:0;width:50%;z-index:3;touch-action:none}#tStick.lefty{left:auto;right:0}
 #tStick i,#tStick b{position:absolute;display:none;border:2px solid #ece7da88;pointer-events:none}#tStick i{width:120px;height:120px;margin:-60px 0 0 -60px;background:#0d0f1888;border-radius:50%}
 #tStick b{width:52px;height:52px;margin:-26px 0 0 -26px;background:#ece7da;border-radius:50%;border-color:#ece7da}#tStick.on i,#tStick.on b{display:block}
-#tStick .hint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font:600 10px Space,monospace;letter-spacing:.2em;color:#8a8ea1;white-space:nowrap}
+#tStick .hint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font:600 10px Space,system-ui,sans-serif;letter-spacing:.064em;color:#8a8ea1;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){#mobile button.held{transform:none}}`;document.head.appendChild(st);
  const hint=document.createElement('span');hint.className='hint';hint.textContent='DRAG TO MOVE';z.appendChild(hint);
  const R=60,upd=()=>{const [i,b]=z.children;i.style.left=b.style.left=stick.x0+'px';i.style.top=b.style.top=stick.y0+'px';b.style.transform='translate('+stick.x*R+'px,'+stick.y*R+'px)'};
@@ -230,7 +226,7 @@ function events(){
   if(k==='out'){note=names[x]+' OUT';until=clock+2;sound(120,.4,35);continue}
   if(k==='lv'){note=WAVES[x%4];until=clock+2;banner={t:clock,title:'ROUND '+String(x).padStart(2,'0'),sub:WAVES[x%4]+' WAVE',col:'#71f6ff'};sound(400,.4,880);continue}
   if(k==='rend'){banner={t:clock,title:'ROUND '+String(x).padStart(2,'0')+' CLEAR',sub:room.P[0].lives>0?'UPGRADE INCOMING':'',col:'#c0ff38'};[523,659,784,1046].forEach((f,i)=>setTimeout(()=>sound(f,.18,f*1.01,'square',.03),i*90));continue}
-  if(k==='phoenix'){note=names[s]+' REBORN';until=clock+2;sound(300,.6,1200,'triangle',.06)}
+  if(k==='phoenix'){note=s===0?'YOU ARE BACK · 2 LIVES':names[s]+' IS BACK · 2 LIVES';until=clock+2.6;sound(300,.6,1200,'triangle',.06)}
   let col=k==='boom'?'#ff253e':k==='wall'?'#ffffff':C[s]||'#b9edff',big=['bl','boom','g'].includes(k);
   if(k!=='clack'&&k!=='ld'&&!k.startsWith('mev'))effects.push({x,y,col,big,t:clock,burst:k==='boom'});
   arcadeImpact(k,x,s,e);
