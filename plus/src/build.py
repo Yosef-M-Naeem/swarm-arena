@@ -235,6 +235,9 @@ markup=('<canvas id="stage" hidden></canvas><div id="fade" hidden></div><canvas 
 head='\n'.join([L[0].replace('<title>Neon Crash — Swarm Arena</title>','<title>Swarm Arena</title><meta name="description" content="Swarm Arena: a retro 3D arena game. Paddles, magnets and upgrade cards, solo against bots or online with friends.">'),L[1],FONT,css,'</style>',markup.rstrip('\n'),*L[44:49]])
 assert 'neon' not in (css+markup).lower() and head.count('id="go"')==1 and head.count('</nav>')==1
 three=L[49]
+# the list of settings of a shader is asked for at its first use, not right after the order to build it: so all shaders build side by side while the page lives on
+for a,b,n in [('const p=h.getUniforms(),m=Cr.seqWithValue(p.seq,u);return i.currentProgram=h,i.uniformsList=m,h}','return i.currentProgram=h,i.uniformsList=null,h}',1),('Cr.upload(pt,c.uniformsList,x,J)','Cr.upload(pt,c.uniformsList||(c.uniformsList=Cr.seqWithValue(y.seq,x)),x,J)',2)]:
+  assert three.count(a)==n;three=three.replace(a,b)
 g1=ln(314,318).replace("room.seats[0]={};room.P.forEach((p,i)=>p.name=names[i]);","")
 audio=ln(319,385).replace("else if(k==='ld')fx(154,.115,70,'sine',.067)","else if(k==='ld')fx(154,.115,70,'sine',.067)\n else if(k==='mp')fx(420,.1,260,'triangle',.07)")
 helpers=ln(452,462)

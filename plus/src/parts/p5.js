@@ -43,10 +43,12 @@ function aimName(){const h=room.P[0];if(FPV.in||!(h.mag&&!h.pulse||MEV.isGun(roo
   const nx=-c.sn[ix],ny=c.cs[ix],q=dx*nx+dy*ny;dx-=2*q*nx;dy-=2*q*ny;x=u-nx*2;y=v-ny*2}}
 function pixelRing(x,y,r,c,w){const n=Math.max(8,Math.floor(r/5));g.fillStyle=c;for(let i=0;i<n;i++){const a=i/n*tau;g.fillRect(Math.round(x+Math.cos(a)*r-w/2),Math.round(y+Math.sin(a)*r*squashFx-w/2),w,w)}}
 let squashFx=.6;
+const BUILT=document.createElement('div');BUILT.id='built';BUILT.hidden=true;BUILT.setAttribute('role','status');BUILT.textContent='Building the world…';document.body.append(BUILT);
 function frame(now){
  syncFields();
  let rdt=Math.min(.1,(now-last)/1000);last=now;
- const run=!paused&&(!panel.open||Net.role==='host')&&!$('draft').open,guest=Net.role==='client'&&playing;
+ const built=!view||view.ready();if(BUILT.hidden!==built)BUILT.hidden=built;
+ const run=(built||!!Net.role)&&!paused&&(!panel.open||Net.role==='host')&&!$('draft').open,guest=Net.role==='client'&&playing;
  if(guest){if(run)input(rdt);else room.P[0].fire=false;netClientTick(rdt);UIP.ev();events()}
  else if(run){
   if(playing&&!panel.open)input(rdt);
@@ -79,7 +81,7 @@ function frame(now){
  let f=room.fuse,phase=f*1.25+f*f*.32,red=f>0&&phase%1<.4;
  if(playing){if(f&&tick!==Math.floor(phase)){tick=Math.floor(phase);sound(510+f*53,.07,360)}if(!f)tick=-1}
  if(real){
-  view.draw(run?rdt:rdt*.25,red);
+  if(built)view.draw(run?rdt:rdt*.25,red);
   if(playing){
    worldOverlay();
    for(let i=1;i<room.N;i++){const [x,y]=view.label(i);if(x>-99)seatLabel(i,x,y)}
@@ -135,6 +137,7 @@ try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessag
 // music volume slider in the settings panel (audio.js owns musicVolume)
 function syncMusic(){if(typeof musicVolume!=='function'){$('musicRow').hidden=true;return}const v=Math.round(musicVolume()*100);$('musVol').value=v;$('musOut').value=v?v+'%':'off'}
 $('musVol').oninput=e=>{musicVolume(e.target.value/100);syncMusic()};$('tune').addEventListener('click',syncMusic);syncMusic();
-Engine.startGame(room);ensureView();
-requestAnimationFrame(loop)
+Engine.startGame(room);
+// the menu is on the screen before the first world is built
+BUILT.hidden=false;let booted=false;const boot=()=>{if(booted)return;booted=true;try{ensureView()}finally{requestAnimationFrame(loop)}};requestAnimationFrame(()=>setTimeout(boot,0));setTimeout(boot,400)
 </script></html>
