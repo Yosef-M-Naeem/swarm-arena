@@ -134,7 +134,7 @@ function youMeter(){
   else{const g2=(rw-10)/2;[['mag',mf],['pulse',pf]].forEach(([k,f],j)=>{const a=rx+j*(g2+10);hico(k,a+7*Z,cy,14,f>=1?UI.ink:UI.mute,f>=1?1:.6);hbar(a+19*Z,cy-2.5,g2-19*Z,5,f,f>=1?UI.ink:UI.mute)})}
   hbar(14,h-8*Z,w-28,3.5*Z,u,ready||left?UI.acc:'#b9a6ea','#ffffff1a')});
  if(ready&&!rm){g.globalAlpha=.25+.25*Math.sin(clock*5);g.strokeStyle=UI.acc;g.lineWidth=2;rrect(x-2.5,y-2.5,w+5,h+5,13);g.stroke();g.globalAlpha=1}
- LOADOUT.hud(x,y,w,h);
+ LOADOUT.hud(x,y,w,h);BREAKER.hud(hud.you);
  {const uy=y-10*Z;if(ready){const kb=isTouch()?'':LOADOUT.key('ult');hcap(LOADOUT.name(p)+' READY'+(kb?' · '+kb:''),x+w/2,uy,UI.acc,'center',11)}else if(left)hcap(LOADOUT.name(p),x+w/2,uy,UI.acc,'center',11)}
 }
 function bowl2d(){plane();disc(0,0,room.c?.BOWL||46,'#141724','#5a5e70',3);disc(0,0,(room.c?.BOWL||46)*.6,'#0b0c14','#2a2d3a',2);g.restore()}

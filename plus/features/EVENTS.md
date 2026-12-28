@@ -72,7 +72,7 @@
 - p4: `wl` is the black hole's gravity well; `fl(x,z)` and the floor shader both include it. `world` tilts on Ocean, `project()` follows.
 ## LOADOUT (loadout.js)
 - A fit = {k, ult, tac, at}: k = 'razor' | 'bastion' | 'phantom' | 'custom', at = six values 0..10 (speed, width, magnet, power, pulse, recharge; 5 = normal, at most `LOADOUT.PTS` = 30 together). `LOADOUT.fit` = yours, `.set(k,{ult,tac,at})` changes it, `.clean(fit)` checks one (host does this for guests), `.wear(p,fit)` puts it on. Saved in `localStorage.swarmShipFit`
-- On every player: `p.cls` (class), `p.at`, `p.ultk` ('shield' | 'twin' | 'swarm'), `p.tack` ('smoke' 'freeze' 'wall' 'hook' 'dash' 'mine' 'curve', null = none), `p.tc` tactical cooldown left (s), `p.twn`/`p.twu` twin seconds left / place, `p.swm` swarm call seconds left, `p.dsh`/`p.dtx` dash, `p.pw` hot return window. The attributes sit in `p.m` like cards do
+- On every player: `p.cls` (class), `p.at`, `p.ultk` ('shield' | 'twin' | 'over'), `p.tack` ('smoke' 'freeze' 'wall' 'hook' 'dash' 'mine' 'curve', null = none), `p.tc` tactical cooldown left (s), `p.twn`/`p.twu` twin seconds left / place, `p.ovr` overdrive seconds left, `p.dsh`/`p.dtx` dash, `p.pw` hot return window. The attributes sit in `p.m` like cards do
 - `useTac()` fires your tactical (solo, host, guest). `LOADOUT.use(room,seat,{at:[x,y],u})` = engine side, `LOADOUT.why(room,seat)` null = ready, '' = recharging, else the reason
 - `LOADOUT.openPicker()` = the ship window, `LOADOUT.mount(el)` = the same panel inside another dialog (the colour lobby does this), `.get()` → {ult,tac,ship}, `.CLASSES`, `.ULTS`, `.TACS`, `.ATTR`
 - `HULL` (hulls.js): bodies of the three classes. `HULL.make(id,colour,mat,glowMat)` group for the arena, `HULL.show(canvas,id,colour,angle,wide)` menu picture of any ship, `HULL.has(id)`. Class ids are also valid ship ids (`SHIP.of`, `shp`)
@@ -81,8 +81,15 @@
 - `tbx` · [x,y,seat,index] · smoke, freeze or mine opened; index 7 = the mine slings its balls
 - `tfz` · [x,y,victim] · ship frozen
 - `twl` · [x,y,owner,bricks left] · wall hit
-- `ulx` · [x,y,seat,index in ULTS] · Twin or Swarm Call started (Shield still sends `ult`)
+- `ulx` · [x,y,seat,index in ULTS] · Twin or Overdrive started (Shield still sends `ult`)
 - Net: guests share `ld` = {k} or the whole custom fit (checked by the host, counts from the next match), input `T:[n,dashTarget]`; snapshot `L[0][seat][0]` = class*32 + ult*8 + tactical + 1
+
+## SHIP BREAKING (breaker.js)
+- A fully charged magnet shot is a breaker: ball field `b.brk` = shooter seat + 1, dangerous while `BREAKER.live(b)` (still the shooter's ball, hot, not caught). `BREAKER.foe(room,seat,b)` = dangerous for this seat
+- `BREAKER.arm(room,b,seat,heat)` makes a ball one (also for lessons); put the ball in `room.balls` with a speed first. Blocking it without a pulse costs one block at each end; pulse or catch is safe
+- `p.brk` blocks lost per end 0..3 (`width(p)` counts them, 10 % each), `p.brt` seconds until one comes back (20 s), `p.brg` short safe time after a break. Snapshot X[18] = brk*100 + ceil(brt); ball array index 14 = `b.brk`
+- Rule `RULES.brk` / `room.opt.brk` (Match options, Ship breaking), synced from the host
+- `bks` · [x,y,seat] · breaker shot; `bkp` · [x,y,victim,blocks lost now,shooter] · piece broke off; `bkd` · [x,y,seat,points,shooter] · pulsed in time; `bkr` · [x,y,seat,still lost] · piece is back
 
 ## CONTROLS + NAVIGATION (controls.js, nav.js)
 - `CTL.binds()[action]` = live buttons of the device in use, `CTL.all(action)` = PC scheme + controller together, `CTL.label(code)` = text, `CTL.dev` = 'mouse' | 'kb' | 'pad' | 'touch' (used last), `CTL.scheme` = 'kbm' | 'mouse' | 'kb' | 'pad'.

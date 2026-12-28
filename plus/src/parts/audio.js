@@ -888,7 +888,7 @@ const AU_FRIC={s:[0,6000,.55],sh:[0,2800,.45],f:[0,2200,.22],th:[0,3500,.18],h:[
 const AU_WORDS={ROUND:'r a:90 u:110 n d:40',ONE:'w uh:130 n:90',TWO:'t u:200',THREE:'th r i:200',FOUR:'f o:160 er:90',FIVE:'f a:120 i:100 v',
  SIX:'s ih:110 k s',SEVEN:'s e:110 v e:60 n',EIGHT:'e:130 i:80 t',NINE:'n a:130 i:100 n',TEN:'t e:150 n',GO:'g o:160 u:130',
  SUDDEN:'s uh:100 d ih:70 n',DEATH:'d e:160 th:130',WAVE:'w e:120 i:60 v',VICTORY:'v ih:80 k t o:90 r i:150',GAME:'g e:130 i:60 m:90',
- OVER:'o:130 u:50 v er:130',NICE:'n a:130 i:80 s:130',GREAT:'g r e:140 i:60 t',COMBO:'k o:90 m b o:110 u:90',SUPERB:'s u:90 p er:160 b',
+ OVER:'o:130 u:50 v er:130',OVERDRIVE:'o:120 v er:110 d r a:120 i:90 v',BROKEN:'b r o:170 k uh:60 n',DEFENDED:'d ih:60 f e:130 n d e:60 d',NICE:'n a:130 i:80 s:130',GREAT:'g r e:140 i:60 t',COMBO:'k o:90 m b o:110 u:90',SUPERB:'s u:90 p er:160 b',
  LAST:'l ae:150 s t',BALL:'b o:150 l:110',OUT:'a:110 u:110 t',READY:'r e:90 d i:150',SWARM:'s w o:140 r m:110',BOSS:'b o:170 s:120',
  FINAL:'f a:90 i:60 n uh:50 l:90',BONUS:'b o:90 u:40 n uh:60 s',SHIELD:'sh i:160 l d',FAST:'f ae:150 s t',SLOW:'s l o:140 u:100',DOUBLE:'d uh:110 b uh:40 l:90',POWER:'p a:100 u:60 w er:130',UP:'uh:120 p',GOLD:'g o:150 u:40 l d',RUSH:'r uh:140 sh:140',KNOCK:'n o:130 k',STAND:'s t ae:150 n d',KING:'k ih:150 n:100',FREEZE:'f r i:200 z:120',MULTI:'m uh:90 l t i:120'};
 const auNum=n=>['','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN'][n]||'';

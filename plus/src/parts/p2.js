@@ -69,7 +69,7 @@ const BALL_TYPES={
 const BT_KEYS=Object.keys(BALL_TYPES),LV_BY=Object.fromEntries(BOT_LEVELS.map(l=>[l.id,l]));
 // Every ball has the same fields from birth: the browser can then run the ball code at full speed. New per-ball fields go in here (0 / -1 / null = not set).
 const BALL0={x:.5,y:.5,z:.5,vx:.5,vy:.5,vz:.5,hot:.5,bolt:.5,surge:.5,seek:.5,cz:.5,spn:.5,bomb:.5,xd:.5,tx:.5,ty:.5,zt:.5,ht:.5,hcd:.5,wcd:.5};
-for(const k in BALL0)BALL0[k]=0;Object.assign(BALL0,{id:0,last:-1,prev:-1,cap:-1,pcap:-1,hs:-1,slot:0,t:'x',bk:0,zs:0,bd:0,by:-1,web:0,ev:0,dead:false,trail:[]});BALL0.t=0;BALL0.trail=null;
+for(const k in BALL0)BALL0[k]=0;Object.assign(BALL0,{id:0,last:-1,prev:-1,cap:-1,pcap:-1,hs:-1,slot:0,t:'x',bk:0,zs:0,bd:0,by:-1,brk:0,web:0,ev:0,dead:false,trail:[]});BALL0.t=0;BALL0.trail=null;
 const mkBall=o=>Object.assign({...BALL0},o);
 {const q=mkBall({});for(const k in q){const v=q[k];q[k]=1;q[k]=v}} // tells the browser that every field changes later
 const PICKUPS={
@@ -82,17 +82,17 @@ const TRICKS=['BANK','TRICK SHOT','REVENGE','MULTI','KO','GOLD STEAL','GOLD'];
 const DAILY_TWISTS=[['swift','Swift balls +15%'],['ghosts','Ghost balls everywhere'],['giants','A boss every round'],['bounty','Double pick-ups'],['wide','Every paddle +20%'],['heavy','Heavy metal'],['storm','Hazards from the start, stronger']];
 const RULES=(()=>{
  let s={};try{s=JSON.parse(localStorage.swarmRules||'{}')}catch{}
- const R={mode:'classic',diff:'normal',types:1,pickups:1,hazards:1,assist:0,...s,remote:null};
+ const R={mode:'classic',diff:'normal',types:1,pickups:1,hazards:1,assist:0,brk:1,...s,remote:null};
  if(!GAME_MODES.some(m=>m.id===R.mode))R.mode='classic';if(!BOT_LEVELS.some(m=>m.id===R.diff))R.diff='normal';
- R.save=()=>{try{localStorage.swarmRules=JSON.stringify({mode:R.mode,diff:R.diff,types:R.types,pickups:R.pickups,hazards:R.hazards,assist:R.assist})}catch{}};
+ R.save=()=>{try{localStorage.swarmRules=JSON.stringify({mode:R.mode,diff:R.diff,types:R.types,pickups:R.pickups,hazards:R.hazards,assist:R.assist,brk:R.brk})}catch{}};
  // current effective rules (a guest uses the host's)
  R.cur=()=>R.remote||R;
  R.modeInfo=id=>GAME_MODES.find(m=>m.id===(id||R.cur().mode))||GAME_MODES[0];
  R.diffInfo=id=>BOT_LEVELS.find(m=>m.id===(id||R.cur().diff))||BOT_LEVELS[1];
  // SOCIAL's menu (#botLv, INP.bots 0..3) and RULES share one difficulty
  R.diffNow=()=>{try{if(typeof INP==='object'&&INP&&BOT_LEVELS[INP.bots])return BOT_LEVELS[INP.bots].id}catch{}return R.diff};
- R.pack=()=>[R.mode,R.diffNow(),+R.types,+R.pickups,+R.hazards,+R.assist];
- R.unpack=a=>Array.isArray(a)?{mode:String(a[0]),diff:String(a[1]),types:+a[2],pickups:+a[3],hazards:+a[4],assist:+a[5]}:null;
+ R.pack=()=>[R.mode,R.diffNow(),+R.types,+R.pickups,+R.hazards,+R.assist,+R.brk];
+ R.unpack=a=>Array.isArray(a)?{mode:String(a[0]),diff:String(a[1]),types:+a[2],pickups:+a[3],hazards:+a[4],assist:+a[5],brk:+(a[6]??1)}:null;
  R.daySeed=(d=new Date())=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
  R.daily=(seed=R.daySeed())=>{const rng=mulberry(seed),biomes=['Space','Jungle','Desert','Glacier'],biome=biomes[Math.floor(rng()*4)],t=[...DAILY_TWISTS];const a=t.splice(Math.floor(rng()*t.length),1)[0],b=t.splice(Math.floor(rng()*t.length),1)[0];
   return {seed,biome,twists:[a[0],b[0]],text:[a[1],b[1]],best:R.best('daily-'+seed).score||0}};
@@ -128,12 +128,12 @@ const Engine = (() => {
     return best;
   }
   const newP = c => ({ m:newMods(),taken:new Set(),picks:0,guard:0,reload:0,aim:0,disabled:false,u: 0, tu: 0, vu: 0, lives: c.LIVES, score: 0, pulse:false, mag: false, pull:false, alt:false, fire:false, fast: false, ch: 0, cd: 0, held:0, name: 'BOT', bt: 0,
-    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, ultk:'shield', tack:null, tc:0, tacQ:null, twn:0, twu:0, swm:0, dsh:0, dtx:0, pw:0, v0:0, rt:0, ml:0, shE:-9, bw:false, mv:0, inv:[], chip:0, gr:0, sut:-1, sun:0, st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
+    fx:{}, cb:0, team:-1, pers:0, ls:0, rs:0, nem:-1, lg:-9, pc:0, ult:0, ultQ:false, shd:0, ultk:'shield', tack:null, tc:0, tacQ:null, twn:0, twu:0, ovr:0, brk:0, brt:0, brg:0, bkid:0, bkat:0, dsh:0, dtx:0, pw:0, v0:0, rt:0, ml:0, shE:-9, bw:false, mv:0, inv:[], chip:0, gr:0, sut:-1, sun:0, st:{h:0,g:0,ko:0,cb:0,pu:0,tr:0,gf:0,ga:0,hits:0,saves:0} });
   function mkRoom(code, N) {
     const c = CFGS[N];
     return { code, N, c, clients: new Set(), seats: Array(N).fill(null), P: Array.from({ length: N }, () => newP(c)),
       ph: 'lobby', lv: 1, balls: [], nid: 1, spawned: 0, total: 0, spT: 0, waves: [], wk: [], wi: 0, aim: { seats: [0], ang: 0 }, timer: 0, ev: [], tick: 0, win: -1, gate: new Set(),
-      mode:'classic', diff:'normal', opt:{types:1,pickups:1,hazards:1,assist:0}, gt:0, kt:0, crown:-1, wt:-1, miss:0, pu:[], tb:[], puT:0, hz:[], tw:[], biome:'Space' };
+      mode:'classic', diff:'normal', opt:{types:1,pickups:1,hazards:1,assist:0,brk:1}, gt:0, kt:0, crown:-1, wt:-1, miss:0, pu:[], tb:[], puT:0, hz:[], tw:[], biome:'Space' };
   }
   function resetPlayers(r) { r.P.forEach((p, i) => { Object.assign(p, newP(r.c), { name: r.seats[i] ? 'YOU' : 'BOT', pers: i % PERSONAS.length }); }); }
   const mates = (r, a, b) => r.mode === 'team' && a >= 0 && b >= 0 && r.P[a].team === r.P[b].team;
@@ -228,9 +228,9 @@ const Engine = (() => {
     const human = r.seats.some(Boolean), cur = RULES.cur();
     r.mode = human ? cur.mode : 'classic'; r.diff = human ? (RULES.remote ? cur.diff : RULES.diffNow()) : 'normal';
     if (r.mode === 'team' && (count < 4 || r.N < 4)) r.mode = 'classic';
-    r.opt = { types: human ? +cur.types : 1, pickups: human ? +cur.pickups : 0, hazards: human ? +cur.hazards : 1, assist: human ? +cur.assist : 0 };
+    r.opt = { types: human ? +cur.types : 1, pickups: human ? +cur.pickups : 0, hazards: human ? +cur.hazards : 1, assist: human ? +cur.assist : 0, brk: human ? +(cur.brk ?? 1) : 1 };
     r.biome = typeof themeKey === 'function' ? themeKey() : 'Space'; r.tw = []; r.rng = null;
-    if (r.mode === 'daily') { const d = RULES.daily(); r.tw = d.twists; r.seed = d.seed; r.rng = mulberry(d.seed); r.opt = { types: 1, pickups: 1, hazards: 1, assist: 0 }; }
+    if (r.mode === 'daily') { const d = RULES.daily(); r.tw = d.twists; r.seed = d.seed; r.rng = mulberry(d.seed); r.opt = { types: 1, pickups: 1, hazards: 1, assist: 0, brk: 1 }; }
     resetPlayers(r);offers=[]; LOADOUT.deal(r); try { if (typeof applyIdentity === 'function') applyIdentity(); } catch {}
     let couch = -1; try { if (!Net.role && typeof INP === 'object' && INP && INP.couch) couch = r.N / 2; } catch {}
     r.P.forEach((p,i)=>{if(count===2 && i%2){p.disabled=true;p.lives=0} p.team = r.mode === 'team' ? i % 2 : -1;
@@ -243,7 +243,8 @@ const Engine = (() => {
   // mode: 'shot' = aimed power shot (pulse pressed while magnet held), 'minor' = magnet released without pulse, 'radial' = pulse on its own
   function shoot(r, s, mode) {
     const q = trigger(r, s, mode), had = mode === 'shot' ? r.balls.filter(b => b.cap === s && !b.bomb && b.t !== 'gi' && b.t !== 'su' && !(b.z > 0)) : 0;
-    for (const b of r.balls) fling(r, b, s, q); if (had.length) superShot(r, s, q, had); return q;
+    for (const b of r.balls) fling(r, b, s, q); { const k = mode === 'shot' && q.f > .85 && r.balls.find(b => b.brk === s + 1 && b.bolt > .28); if (k) r.ev.push(['bks', Math.round(k.x), Math.round(k.y), s]); }
+    if (had.length) superShot(r, s, q, had); return q;
   }
   // Three aimed shots at the same rival: the third one turns a ball into a super ball (2x as big, 2x the damage).
   function aimedAt(r, s, th) {
@@ -272,16 +273,16 @@ const Engine = (() => {
   }
   function fling(r, b, s, q) {
       if (b.z > 0) return;
-      const c = r.c, p = r.P[s], { mode, radial, f, range, theta } = q, cs = c.cs[s], sn = c.sn[s], lx = b.x * cs + b.y * sn, ly = -b.x * sn + b.y * cs;
+      const c = r.c, p = r.P[s], held = b.cap === s, { mode, radial, f, range, theta } = q, cs = c.cs[s], sn = c.sn[s], lx = b.x * cs + b.y * sn, ly = -b.x * sn + b.y * cs;
       const dd = Math.hypot(lx - q.u, ly - c.PY); if (dd > range) return;
       const fall = radial ? Math.max(.15, 1 - dd / range) : 1;
       let dx, dy;
       if (radial) { dx = lx - q.u + q.vu * .035; dy = ly - (c.A + 30); } else { dx = Math.sin(theta); dy = -Math.cos(theta); }
       const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
       const sp = (mode === 'minor' ? c.base(r.lv) * 1.2 : Math.min(2300, (c.base(r.lv) * (radial ? .9 + .65 * fall : 1.55) + 760 * f * fall * (radial ? cfg.pulsePow : cfg.power)) * (1 + p.m.shot + (radial ? .1 : .15)))) * (b.t === 'gi' ? .6 : b.t === 'hv' ? .85 : 1);
-      b.vx = (dx * cs - dy * sn) * sp; b.vy = (dx * sn + dy * cs) * sp; touch(b, s); b.cap = -1; b.bk = b.spn = 0;
+      b.vx = (dx * cs - dy * sn) * sp; b.vy = (dx * sn + dy * cs) * sp; if (b.brk) BREAKER.pushed(r, s, b, mode); touch(b, s); b.cap = -1; b.bk = b.spn = 0;
       if (mode === 'minor') { b.surge = .35; }
-      else { b.bolt = .29; b.trail = []; if (f > .85) { b.hot = 3; b.xd = p.m.dmg; } if (!radial && p.m.seek) { b.seek = 1.5; b.tx = q.hx; b.ty = q.hy; } }
+      else { b.bolt = .29; b.trail = []; if (f > .85 || p.ovr > 0) { b.hot = 3; b.xd = p.m.dmg; if (held && mode === 'shot' && f > .85 && r.opt.brk) BREAKER.arm(r, b, s); } if (!radial && p.m.seek) { b.seek = 1.5; b.tx = q.hx; b.ty = q.hy; } }
   }
 
   function pickTarget(r, s) {
@@ -351,7 +352,7 @@ const Engine = (() => {
     if (r.mode === 'king') pool.push('au', 'au');
     return pool[Math.floor(Math.random() * pool.length)];
   }
-  const clone = (r, b, ang) => { const ca = Math.cos(ang), sa = Math.sin(ang); return Object.assign(mkBall(b), { id: r.nid++, vx: b.vx * ca - b.vy * sa, vy: b.vx * sa + b.vy * ca, t: 0, trail: [], cap: -1 }); };
+  const clone = (r, b, ang) => { const ca = Math.cos(ang), sa = Math.sin(ang); return Object.assign(mkBall(b), { id: r.nid++, vx: b.vx * ca - b.vy * sa, vy: b.vx * sa + b.vy * ca, t: 0, brk: 0, trail: [], cap: -1 }); };
   function split(r, b, add) { add.push(clone(r, b, .38), clone(r, b, -.38)); b.t = 0; r.ev.push(['sp', Math.round(b.x), Math.round(b.y), b.last]); }
   function trick(r, s, code, pts, x, y) { if (s < 0) return; const p = r.P[s]; p.score += pts; p.st.tr++; r.ev.push(['tr', Math.round(x), Math.round(y), s, code, pts]); }
   // A launched bomb takes b.bd lives (item 3, card 2) from whoever touched it last; if nobody returned it, the thrower loses 1.
@@ -442,7 +443,7 @@ const Engine = (() => {
     const c = r.c, N = r.N, G = c.G, dt = DT, L = LV_BY[r.diff] || BOT_LEVELS[1];
     const held = HELD.fill(0); for (const b of r.balls) if (b.cap >= 0) held[b.cap]++;
     for (let s = 0; s < N; s++) {
-      const p = r.P[s]; if (p.cd > 0) p.cd -= dt; if (p.pc > 0) p.pc -= dt; tickFx(p, play ? dt : 0); if (play && r.lv === 1 && !p.ml && p.lives > 0) p.ml = p.lives;
+      const p = r.P[s]; if (p.cd > 0) p.cd -= p.ovr > 0 ? dt * LOADOUT.OVC : dt; if (p.pc > 0) p.pc -= dt; tickFx(p, play ? dt : 0); if (play && r.lv === 1 && !p.ml && p.lives > 0) p.ml = p.lives;
       if (p.lives <= 0) { p.mag = false; p.fire = false;
         if (play && r.mode === 'survival' && !r.seats[s] && !p.disabled) { p.rs = (p.rs > 0 ? p.rs : 8.001) - dt; if (p.rs <= 0) { p.rs = 0; p.lives = 3; p.cb = 0; const [x, y] = toW(c, s, 0, c.A); r.ev.push(['rsp', Math.round(x), Math.round(y), s]); } }
         continue; }
@@ -457,7 +458,7 @@ const Engine = (() => {
       LOADOUT.seat(r, s, dt);
       if (MEV.gun(r, s, dt)) { p.fire = false; continue; }
       if (p.mag && !p.pulse) {          // magnet held: pull balls in, charge the shot, aim
-        p.ch = Math.min(charge(p), p.ch + dt); p.held += dt;
+        p.ch = Math.min(charge(p), p.ch + (p.ovr > 0 ? dt * 8 : dt)); p.held += dt;
         if (p.fire) shoot(r, s, 'shot');
         else if (!p.pull || p.held > MAXHOLD) shoot(r, s, 'minor');
       } else if (p.mag && p.pulse) {    // pulse on its own: charge a radial blast
@@ -545,6 +546,7 @@ const Engine = (() => {
       if(b.bolt>0)b.bolt-=dt;
       if(b.surge>0)b.surge-=dt;
       if (b.hot > 0) b.hot -= dt;
+      if (b.brk && !BREAKER.live(b)) b.brk = 0;
       if (b.cz > 0) b.cz -= dt;
       if (b.seek > 0) home(b, dt);
       if (LOADOUT.ball(r, b, br, dt)) return;
@@ -698,6 +700,7 @@ const Engine = (() => {
         if (hit) {
           b.ht = r.gt; b.hs = s;
           const sv = b.last >= 0 && b.last !== s && b.pcap !== s; if (sv) { p.st.saves++; ultGain(p, .03); } else ultGain(p, .012); b.pcap = -1;
+          if (b.brk) BREAKER.block(r, s, b);
           LOADOUT.hit(r, s, b);
           touch(b,s); b.bk = 0; const mu0 = mult(p); p.cb++; p.st.h++; p.st.hits++; p.st.cb = Math.max(p.st.cb, p.cb); p.score += mu0;
           const [wx, wy] = toW(c, s, H.x, H.y); r.ev.push(['h', Math.round(wx), Math.round(wy), s]);
@@ -850,7 +853,7 @@ function setDifficulty(id){const i=BOT_LEVELS.findIndex(l=>l.id===id);if(i<0)ret
 function rulesMenu(){
  if(typeof document==='undefined'||!$('matchSetup'))return;
  if(!$('ruleTog')){
-  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield']];
+  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield'],['brk','SHIP BREAKING','A fully charged shot breaks a piece off a ship that only blocks it. Pulse it in time to defend']];
   $('matchSetup').closest('.field').insertAdjacentHTML('afterend','<div class="field" id="rulesField"><span class="lab">Bots</span><div class="seg" id="ruleDiff" role="group" aria-label="Bot difficulty">'+BOT_LEVELS.map(l=>'<button type="button" data-d="'+l.id+'" title="'+l.desc+'">'+l.name.toUpperCase()+'</button>').join('')+'</div></div><div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog" role="group" aria-label="Extras">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div>');
   for(const b of $('ruleDiff').children)b.onclick=()=>setDifficulty(b.dataset.d);
   for(const b of $('ruleTog').children)b.onclick=()=>RULES.set(b.dataset.k,RULES[b.dataset.k]?0:1);
@@ -881,7 +884,7 @@ function rulesResultText(){
 // ---------- online: compact extra state on top of the snapshot ----------
 function rulesSnap(r){
  return {gt:r1(r.gt||0),kt:r1(r.kt||0),cr:r.crown,wt:r.wt,mi:r.miss,
-  E:MEV.pack(r),W:WILD.pack(r),L:LOADOUT.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?r1(p.fx.ice):0,p.chip?r3(p.chip):0,p.fx.wd>0?r1(p.fx.wd):0]),
+  E:MEV.pack(r),W:WILD.pack(r),L:LOADOUT.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?r1(p.fx.ice):0,p.chip?r3(p.chip):0,p.fx.wd>0?r1(p.fx.wd):0,BREAKER.pack(p)]),
   U:r.pu.map(q=>[q.id,PU_KEYS.indexOf(q.k),Math.round(q.x),Math.round(q.y),r1(q.t)]),
   H:r.hz.map(h=>[HZ_KEYS.indexOf(h.k),Math.round(h.x),Math.round(h.y),h.r,h.o||0,r3(h.a||0),h.w||0])}
 }
@@ -889,13 +892,13 @@ function rulesApply(m,my,R){
  const r=room,c=r.c,rot=my*2*Math.PI/r.N;
  r.gt=+m.gt||0;r.kt=+m.kt||0;r.crown=R(m.cr??-1);r.wt=m.wt??-1;r.miss=m.mi||0;
  MEV.unpack(r,m.E,my,R);WILD.unpack(r,m.W,my);LOADOUT.unpack(r,m.L,my,R);
- (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=a[15]||0;p.chip=a[16]||0;p.fx.wd=a[17]||0;p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
+ (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=a[15]||0;p.chip=a[16]||0;p.fx.wd=a[17]||0;BREAKER.unpack(p,a[18]);p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
  r.pu=(m.U||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[2],a[3]);return {id:a[0],k:PU_KEYS[a[1]],x,y,t:a[4]}}).filter(q=>q.k);
  r.hz=(m.H||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]);return {k:HZ_KEYS[a[0]],x,y,r:a[3],o:a[4],a:a[5]-rot,w:a[6]}}).filter(h=>h.k);
 }
 function rulesGuestStart(cf){
  RULES.remote=RULES.unpack(cf.ru)||RULES.remote;const c=RULES.cur(),r=room;
- r.mode=c.mode;r.diff=c.diff;r.opt={types:c.types,pickups:c.pickups,hazards:c.hazards,assist:c.assist};
+ r.mode=c.mode;r.diff=c.diff;r.opt={types:c.types,pickups:c.pickups,hazards:c.hazards,assist:c.assist,brk:c.brk??1};
  r.tw=c.mode==='daily'?RULES.daily().twists:[];r.seed=c.mode==='daily'?RULES.daily().seed:0;rulesResult=null;
 }
 // Install: wrap the shared overlay and event pump (called once from p6 after every part is defined)
