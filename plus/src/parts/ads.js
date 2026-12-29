@@ -92,10 +92,10 @@ const ADS=(()=>{
      c=cos(aQ);s=sin(aQ)*uD;mat2 m=mat2(c,s,-s,c);p.yz=m*p.yz;n.yz=m*n.yz;
      vec4 q=modelMatrix*vec4(p,1.);vW=q.xyz;vN=mat3(modelMatrix)*n;vC=color;vK=aK;vU=uv;gl_Position=projectionMatrix*viewMatrix*q;}`,
    fragmentShader:`${G.GL}varying vec3 vW,vN,vC;varying vec2 vU;varying float vK;uniform sampler2D uAd;uniform vec3 uInk;uniform float uLit,uB;
-    void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vW),a=vC,c;float al=1.;
+    void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vW),a=vC,c;float al=1.,tx=texture2D(uAd,vU).r;
      if(vK<.5||vK>2.5){c=lit(a,n,.4)+a*(uAmbS*.25+.05);c+=uSunC*pow(max(dot(n,normalize(v+uSunW)),0.),40.)*.25+uTop*pow(1.-max(dot(n,v),0.),4.)*.3;if(vK>2.5)c=mix(c,skyAt(vec3(n.x,abs(n.y),n.z)),.3)+uSunC*pow(max(dot(reflect(-v,n),uSunD2),0.),60.)*.6;c=air(c,vW);}
      else if(vK<1.5){c=a;al=${G.LAMP};}
-     else{float t=smoothstep(.3,.62,texture2D(uAd,vU).r);vec3 li=uAmbS*.95+uSunC*(.3+.35*max(dot(n,uSunW),0.))+.2;vec3 bg=a*li*(1.+n.x*.9*(1.-uLit));vec3 k=mix(uInk*li,uInk*uB*1.05,uLit);c=mix(bg,k,t);c=mix(c,air(c,vW),.35);if(uLit>.5&&t>.5&&uB>.72)al=${G.LAMP};}
+     else{float t=smoothstep(.3,.62,tx);vec3 li=uAmbS*.95+uSunC*(.3+.35*max(dot(n,uSunW),0.))+.2;vec3 bg=a*li*(1.+n.x*.9*(1.-uLit));vec3 k=mix(uInk*li,uInk*uB*1.05,uLit);c=mix(bg,k,t);c=mix(c,air(c,vW),.35);if(uLit>.5&&t>.5&&uB>.72)al=${G.LAMP};}
      gl_FragColor=vec4(c,al);}`});
   const o=G.add(S.g,mat(),2);o.visible=false;o.rotation.order='YXZ';
   let gnd=null;if(S.ground){const [d,r]=S.at,x=Math.sin(d*Math.PI/180)*r,z=-Math.cos(d*Math.PI/180)*r;gnd=G.add(S.ground,o.material,2);gnd.position.set(x,24,z);gnd.scale.setScalar(1.25)}
