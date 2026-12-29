@@ -53,7 +53,7 @@ function frame(now){
  if(guest){if(run)input(rdt);else room.P[0].fire=false;netClientTick(rdt);UIP.ev();events()}
  else if(run){
   if(playing&&!panel.open)input(rdt);
-  acc+=rdt;
+  acc+=rdt*TUTOR.slow; // below 1 only for moments of a lesson
   while(acc>=Engine.DT){Engine.step(room);acc-=Engine.DT;clock+=Engine.DT;
    for(let b of room.balls)if(!b.z){
     b.trail??=[];if(!b.trail.length||clock-b.trail.at(-1)[2]>=.01)b.trail.push([b.x,b.y,clock]);
