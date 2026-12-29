@@ -1,15 +1,15 @@
 // ===== LOADOUT: which ship you fly. Three ready made classes and CUSTOM; each has a body, six attributes, one ultimate and one tactical. =====
 // Part 1, rules: host / solo only, called from Engine.step0 (p2.js). Guests get pack() inside the snapshot. Part 2 (below): 3D looks. Part 3: buttons, sounds, choice screen.
 // A fit = {k: 'razor'|'bastion'|'phantom'|'custom', ult, tac, at:[6 values 0..10, 5 = normal, PTS together]}. The attributes are plain card values in p.m, so the engine, the cards and guests need nothing extra.
-// Player fields: p.cls (class), p.at (attributes), p.ultk / p.tack (ids), p.tc (tactical cooldown left), p.twn + p.twu (twin: seconds left, place), p.swm (swarm call: seconds left), p.dsh + p.dtx (dash), p.pw (hot return window)
+// Player fields: p.cls (class), p.at (attributes), p.ultk / p.tack (ids), p.tc (tactical cooldown left), p.twn + p.twu (twin: seconds left, place), p.ovr (overdrive: seconds left), p.dsh + p.dtx (dash), p.pw (hot return window)
 // room.tb = things in the arena: {k:'shell'|'smoke'|'wall'|'mine'|'hook'|'curve', id, s owner, x, y, t seconds left, ...}
 const LOADOUT=(()=>{
  const ULTS=[
   {id:'shield',name:'Shield',desc:'A bubble that throws every ball back.',bars:[2,5,2],icon:'lo_shield',time:()=>Math.max(1,+cfg.ultDur||10)},
   {id:'twin',name:'Twin',desc:'A second ship guards the other half.',bars:[3,4,3],icon:'lo_twin',time:()=>TWIN},
-  {id:'swarm',name:'Swarm Call',short:'Swarm',desc:'Every ball turns on your rivals.',bars:[5,2,3],icon:'lo_swarm',time:()=>SWARM}];
+  {id:'over',name:'Overdrive',desc:'Shots charge at once. Every ball you hit or shoot is super hot.',bars:[5,2,3],icon:'lo_over',time:()=>OVER}];
  const TACS=[
-  {id:'smoke',name:'Smoke',desc:'A cloud hides the balls from a rival.',bars:[4,1,3],icon:'lo_smoke',cd:9},
+  {id:'smoke',name:'Smoke',desc:'A cloud hides the balls from a rival.',bars:[4,1,3],icon:'lo_smoke',cd:10.5},
   {id:'freeze',name:'Freeze',desc:'Ice locks the ship where it lands.',bars:[4,1,4],icon:'lo_freeze',cd:7.5},
   {id:'wall',name:'Wall',desc:'Bricks in front of you stop 3 balls.',bars:[1,5,2],icon:'lo_wall',cd:10},
   {id:'hook',name:'Hook',desc:'Yanks a ball to you, even a held one.',bars:[3,2,5],icon:'lo_hook',cd:16},
@@ -25,12 +25,12 @@ const LOADOUT=(()=>{
   {id:'pul',name:'Pulse',desc:'Size of your pulse',f:(m,d)=>{m.pulseR+=.12*d}},
   {id:'rec',name:'Recharge',desc:'How soon magnet, pulse and tactical are back',f:(m,d)=>{m.cool+=.06*d}}];
  const CLASSES=[
-  {id:'razor',name:'Razor',role:'Attack',desc:'Fast and slim. Strikes first.',ult:'swarm',tac:'dash',at:[8,2,4,7,4,5]},
-  {id:'bastion',name:'Bastion',role:'Defence',desc:'Wide and heavy. Nothing gets past.',ult:'shield',tac:'wall',at:[3,8,5,3,7,4]},
-  {id:'phantom',name:'Phantom',role:'Control',desc:'Long magnet. Now you see it...',ult:'twin',tac:'smoke',at:[6,4,8,4,3,5]},
+  {id:'razor',name:'Razor',role:'Attack',desc:'Fast and slim. Strikes first.',ult:'over',tac:'dash',at:[8,2,4,7,4,5]},
+  {id:'bastion',name:'Bastion',role:'Defence',desc:'Wide and heavy. Nothing gets past.',ult:'shield',tac:'wall',at:[4,7,5,4,7,3]},
+  {id:'phantom',name:'Phantom',role:'Control',desc:'Long magnet. Now you see it...',ult:'twin',tac:'smoke',at:[6,5,7,4,3,5]},
   {id:'custom',name:'Custom',role:'Your own',desc:'Your body, your powers, your numbers.'}];
  const cls=k=>CLASSES.find(c=>c.id===k)||CLASSES[3];
- const TWIN=10,SWARM=5,FREEZE=1.5,SMOKE=5.2,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
+ const OVER=7,OVC=3,TWIN=11.5,FREEZE=1.5,SMOKE=5.2,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
  const KIND=['shell','smoke','wall','mine','hook','curve'],tau2=Math.PI*2;
  const ult=id=>ULTS.find(u=>u.id===id)||ULTS[0],tac=id=>TACS.find(u=>u.id===id)||null,ti=id=>TACS.findIndex(u=>u.id===id);
  const rnd=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.floor(Math.random()*l.length)],R=Math.round,W=(r,s,x,y)=>Engine.toW(r.c,s,x,y),L=(r,s,x,y)=>Engine.toL(r.c,s,x,y);
@@ -67,15 +67,12 @@ const LOADOUT=(()=>{
   p.tc=tac(k).cd*(k==='dash'?c.SP:1)*(1-.02*((p.at?.[5]??5)-5));ev(r,'tac',R(x),R(y),s,ti(k));return true}
  function ultimate(r,s){const p=r.P[s];if(p.ultk==='shield'||!p.ultk)return false;
   p.ult=0;p.st.pu++;if(p.ultk==='twin'){p.twn=TWIN;p.twu=p.u}
-  else{p.swm=SWARM;for(const b of r.balls)claim(r,b,s,true)}
+  else{p.ovr=OVER;p.cd=0}
   const [x,y]=W(r,s,p.u,r.c.PY);ev(r,'ulx',R(x),R(y),s,ULTS.findIndex(u=>u.id===p.ultk));return true}
- const busy=p=>p.shd>0||p.twn>0||p.swm>0;
- // swarm call: the ball takes your colour and gets a rival goal to fly to. Bombs and the sudden death ball keep their owner (touching those is bad for you).
- function claim(r,b,s,now){if(b.z>0||b.cap>=0||b.web||b.mn||b.hk!=null||b.t==='bu')return;const al=rivals(r,s);if(!al.length)return;
-  if(!b.bomb&&!r.fuse)touch(b,s);b.cs=s;b.cl=b.last;const v=any(al);[b.gx,b.gy]=W(r,v,rnd(-.8,.8)*r.c.G,r.c.A+20);if(now)b.surge=1}
+ const busy=p=>p.shd>0||p.twn>0||p.ovr>0;
  // ---------- once per step ----------
- function reset(r,round){r.tb=[];for(const p of r.P){p.twn=p.swm=p.dsh=p.pw=p.fzt=0;p.tacQ=null;if(round)p.tc=Math.min(p.tc||0,2)}for(const b of r.balls){b.mn=0;b.hk=null}}
- function tick(r,dt){
+ function reset(r,round){r.tb=[];for(const p of r.P){p.twn=p.ovr=p.dsh=p.pw=p.fzt=0;p.tacQ=null;if(round)p.tc=Math.min(p.tc||0,2)}if(round)BREAKER.reset(r);for(const b of r.balls){b.mn=0;b.hk=null}}
+ function tick(r,dt){BREAKER.tick(r,dt);
   for(const q of r.tb){q.t-=dt;
    if(q.k==='shell'){q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.t<=0)burst(r,q)}
    else if(q.k==='hook'){const b=r.balls.find(b=>b.id===q.b);if(!b||b.hk!==q.s){q.t=0;continue}q.x=b.x;q.y=b.y;if(q.t<=0)b.hk=null}
@@ -90,18 +87,21 @@ const LOADOUT=(()=>{
   for(const b of r.balls){if(b.mn!==q.id)continue;const v=al.length?al[k++%al.length]:-1,[gx,gy]=v>=0?W(r,v,rnd(-.7,.7)*r.c.G,r.c.A):[q.x+rnd(-1,1),q.y+rnd(-1,1)],d=Math.hypot(gx-q.x,gy-q.y)||1,sp=Math.min(1400,bs*1.8);
    b.mn=0;b.mcd=1;b.vx=(gx-q.x)/d*sp;b.vy=(gy-q.y)/d*sp;b.surge=.9;b.cap=-1;b.bk=0;if(!b.bomb)touch(b,q.s)}}
  // one ship: timers, the button, the twin's own steering, bot decisions
- function seat(r,s,dt){const p=r.P[s],c=r.c;if(p.tc>0)p.tc=Math.max(0,p.tc-dt);if(p.pw>0)p.pw-=dt;if(p.swm>0)p.swm=Math.max(0,p.swm-dt);
+ function seat(r,s,dt){const p=r.P[s],c=r.c;if(p.tc>0)p.tc=Math.max(0,p.tc-dt);if(p.pw>0)p.pw-=dt;if(p.ovr>0)p.ovr=Math.max(0,p.ovr-dt);
   if(r.mode==='potato'){if(p.fx.ice>0)p.fx.ice=Math.max(0,p.fx.ice-dt);if(p.fx.icd>0)p.fx.icd-=dt} // map events count these down, but they are off in this mode
   if(p.twn>0){p.twn=Math.max(0,p.twn-dt);const w=width(p),lim=c.G-w*.9;let to=null,bt=1.7;
    for(const b of r.balls){if(b.z>0||b.cap>=0||b.web)continue;const [lx,ly]=L(r,s,b.x,b.y),[vx,vy]=L(r,s,b.vx,b.vy);if(vy<20||ly>c.PY)continue;const t=(c.PY-ly)/vy,u=lx+vx*t;if(t<bt&&Math.abs(u)<c.G+10&&Math.abs(u-p.u)>w*.8){bt=t;to=u}}
    to??=Math.abs(p.u)>w?-p.u:(p.twu<p.u?-1:1)*1.9*w;const mx=480*c.SP*dt;p.twu=Math.max(-lim,Math.min(lim,p.twu+Math.max(-mx,Math.min(mx,to-p.twu))))}
   const q=p.tacQ;if(q){if(use(r,s,q)||(q.w=(q.w??.3)-dt)<=0)p.tacQ=null} // a press just before it is ready still counts
-  if(!r.seats[s]&&(p.lt=(p.lt||0)-dt)<=0){p.lt=.06;bot(r,s)}}
+  if(!r.seats[s]){if(p.ovr>0)rush(r,s);BREAKER.think(r,s);if((p.lt=(p.lt||0)-dt)<=0){p.lt=.06;bot(r,s)}}}
  // ---------- bots: the same tools, used when they make sense; how often they notice depends on the level ----------
+ // overdrive: catch and shoot as fast as it goes. Easy bots take their time
+ const HASTE={easy:.7,normal:.4,hard:.28,nightmare:.22};
+ function rush(r,s){const p=r.P[s],h=HASTE[r.diff]??.4;if(p.mag){if(!p.pulse)p.bt=Math.min(p.bt,h);return}if(p.cd>0||r.fuse)return;const [x,y]=W(r,s,p.u,r.c.PY),q=reach(p)*.8;for(const b of r.balls)if(!(b.z>0)&&!bomb(b)&&Math.hypot(b.x-x,b.y-y)<q){p.pull=true;p.bt=h;return}}
  const RATE={easy:.35,normal:1.2,hard:3,nightmare:7};
  function bot(r,s){const p=r.P[s],c=r.c;if(Math.random()>(RATE[r.diff]||1)*.06||r.fuse)return;
   const free=r.balls.filter(b=>!(b.z>0)&&!b.web&&!b.mn&&b.cap<0&&!MEV.blind(r,s,b)&&!smoked(r,s,b));
-  if(p.ult>=1&&!p.ultQ){const n=p.ultk==='swarm'?free.filter(b=>!bomb(b)).length:threats(r,s,free).length+(p.lives<=2?1:0);if(n>=(p.ultk==='swarm'?3:2))p.ultQ=true}
+  if(p.ult>=1&&!p.ultQ){const n=p.ultk==='over'?free.filter(b=>!bomb(b)).length:threats(r,s,free).length+(p.lives<=2?1:0);if(n>=2)p.ultQ=true}
   const k=p.tack;if(!k||p.tc>0)return;
   if(k==='smoke'||k==='freeze'){let best=null,bt=k==='smoke'?1.9:1.6; // when a ball is on its way to a rival's goal
    for(const i of rivals(r,s))for(const b of free){if(b.last!==s)continue;const [lx,ly]=L(r,i,b.x,b.y),[vx,vy]=L(r,i,b.vx,b.vy);if(vy<60||ly>c.PY)continue;const t=(c.PY-ly)/vy;if(t>.5&&t<bt&&Math.abs(lx+vx*t)<c.G){bt=t;best=i}}
@@ -124,9 +124,6 @@ const LOADOUT=(()=>{
   if(b.mn){const q=r.tb.find(q=>q.id===b.mn);if(!q){b.mn=0;return false}const a=b.id*2.4+r.gt*7,tx=q.x+Math.cos(a)*30,ty=q.y+Math.sin(a)*30,k=Math.min(1,dt*9);b.cap=-1;b.vx=-Math.sin(a)*210;b.vy=Math.cos(a)*210;b.x+=(tx-b.x)*k;b.y+=(ty-b.y)*k;return true}
   for(const q of r.tb){if(q.k==='smoke'){if(Math.hypot(b.x-q.x,b.y-q.y)<q.r){b.smo=q.s;b.smt=r.gt+1}continue}if(q.k!=='mine'||b.cap>=0||b.mcd>0||b.bd||q.n>=5||b.t==='gi')continue;const dx=q.x-b.x,dy=q.y-b.y,d=Math.hypot(dx,dy)||1;if(d>MR*wide(r))continue;
    if(d<44){b.mn=q.id;q.n++;b.bolt=0;b.seek=0;b.hot=0;return true}const f=2600*dt,h=1-2.2*dt;b.vx=b.vx*h+dx/d*f;b.vy=b.vy*h+dy/d*f}
-  const cs=b.cs!=null&&b.cap<0?r.P[b.cs]:null;
-  if(cs?.swm>0&&b.last===b.cl){const v=Math.hypot(b.vx,b.vy)||1,want=Math.atan2(b.gy-b.y,b.gx-b.x),a0=Math.atan2(b.vy,b.vx),da=((want-a0+3*Math.PI)%tau2)-Math.PI,w=(b.t==='gi'||b.t==='hv'?1.5:2.8)*dt,a=a0+Math.max(-w,Math.min(w,da)),n=Math.max(v,c.base(r.lv)*1.2);b.vx=Math.cos(a)*n;b.vy=Math.sin(a)*n}
-  else if(!(cs?.swm>0)||b.last===b.cs)for(let s=0;s<r.N;s++)if(r.P[s].swm>0&&(b.last<0&&b.cs!==s||b.last===s&&(b.cs!==s||b.cl!==s)))claim(r,b,s); // balls that land or that you return during the call join in
   return false}
  // after(): right after the ball moved. Walls and twins return it like a paddle.
  function after(r,b,br){const c=r.c;
@@ -140,7 +137,7 @@ const LOADOUT=(()=>{
  function back(r,s,b,lx,y,push){let [vx,vy]=L(r,s,b.vx,b.vy);if(vy<=0)return false;const v=Math.min(1550,Math.hypot(vx,vy)*1.06+10);vx+=push;vy=-Math.max(Math.abs(vy),.4*v);const n=v/(Math.hypot(vx,vy)||1);[b.vx,b.vy]=W(r,s,vx*n,vy*n);[b.x,b.y]=W(r,s,lx,y);
   if(b.last!==s&&b.last>=0)r.P[s].st.saves++;touch(b,s);b.bk=0;b.seek=0;return true}
  // a paddle return right after a dash is a hot ball
- function hit(r,s,b){const p=r.P[s];if(p.pw>0&&!bomb(b)){p.pw=0;b.hot=3;b.xd=p.m.dmg;p.score+=20}}
+ function hit(r,s,b){const p=r.P[s];if(p.ovr>0&&!bomb(b)){b.hot=3;b.xd=p.m.dmg}if(p.pw>0&&!bomb(b)){p.pw=0;b.hot=3;b.xd=p.m.dmg;p.score+=20}}
  // ---------- smoke: hides balls from everyone but the owner's side ----------
  const smoked=(r,s,b)=>{for(const q of r.tb||[])if(q.k==='smoke'&&q.t<SMOKE-.25&&!mate(r,q.s,s)&&Math.hypot(b.x-q.x,b.y-q.y)<q.r-8)return true;return false};
  const hid=b=>!(b.z>30)&&b.cap!==0&&smoked(room,0,b);
@@ -148,7 +145,8 @@ const LOADOUT=(()=>{
  const okAt=a=>Array.isArray(a)&&a.length===6&&a.every(v=>Number.isInteger(v)&&v>=0&&v<=10)&&a.reduce((x,y)=>x+y,0)<=PTS;
  // a clean fit, or null. Classes always get their own values, whatever was sent.
  function clean(f){if(!f||typeof f!=='object')return null;const c=CLASSES.find(c=>c.id===f.k);if(!c)return null;if(c.at)return {k:c.id,ult:c.ult,tac:c.tac,at:c.at};
-  return ULTS.some(u=>u.id===f.ult)&&TACS.some(u=>u.id===f.tac)&&okAt(f.at)?{k:'custom',ult:f.ult,tac:f.tac,at:[...f.at]}:null}
+  const ut=f.ult==='swarm'?'over':f.ult; // an ultimate of older versions
+  return ULTS.some(u=>u.id===ut)&&TACS.some(u=>u.id===f.tac)&&okAt(f.at)?{k:'custom',ult:ut,tac:f.tac,at:[...f.at]}:null}
  const guests={};let own={ult:'shield',tac:'smoke',at:[5,5,5,5,5,5]},k='razor';
  try{const v=JSON.parse(localStorage.swarmShipFit||'null'),c=clean({...v?.own,k:'custom'});if(c)own=c;k=CLASSES.some(c=>c.id===v?.k)?v.k:localStorage.swarmShip?'custom':'razor'}catch{} // whoever built a ship before keeps flying it
  const fit=()=>k!=='custom'?clean({k}):{k:'custom',ult:own.ult,tac:own.tac,at:own.at};
@@ -156,12 +154,12 @@ const LOADOUT=(()=>{
  const botFit=()=>Math.random()<.2?{k:'custom',ult:any(ULTS).id,tac:any(TACS).id,at:[5,5,5,5,5,5]}:clean({k:CLASSES[Math.floor(Math.random()*3)].id});
  function deal(r){r.tb=[];r.P.forEach((p,s)=>{const st=r.seats[s];p.at=null;wear(p,st&&s===0?fit():st?.remote&&guests[s]||botFit());p.tc=3})}
  // ---------- online: snapshot part, seats and positions are turned into the guest's view ----------
- const pack=r=>[r.P.map(p=>[Math.max(0,CLASSES.indexOf(cls(p.cls)))*32+Math.max(0,ULTS.findIndex(u=>u.id===p.ultk))*8+ti(p.tack)+1,p.tc>0?r1(p.tc):0,p.twn>0?r1(p.twn):0,p.twn>0?R(p.twu):0,p.swm>0?r1(p.swm):0]),
+ const pack=r=>[r.P.map(p=>[Math.max(0,CLASSES.indexOf(cls(p.cls)))*32+Math.max(0,ULTS.findIndex(u=>u.id===p.ultk))*8+ti(p.tack)+1,p.tc>0?r1(p.tc):0,p.twn>0?r1(p.twn):0,p.twn>0?R(p.twu):0,p.ovr>0?r1(p.ovr):0]),
   r.tb.map(q=>[KIND.indexOf(q.k),q.id,R(q.x),R(q.y),q.s,r1(q.t),q.k==='shell'?ti(q.tk):q.k==='wall'?q.hp:q.k==='hook'?q.b:q.k==='smoke'?R(q.r):0])];
  function unpack(r,a,my,Rr){if(!Array.isArray(a))return;
-  let nu=0;a[0].forEach((v,i)=>{const p=r.P[Rr(i)];if(!p)return;const k=CLASSES[v[0]>>5]?.id;if(p.cls!==k){p.cls=k;nu=1}p.ultk=ULTS[v[0]>>3&3]?.id;p.tack=TACS[(v[0]&7)-1]?.id||null;p.tc=v[1];p.twn=v[2];p.twu=v[3];p.swm=v[4]});if(nu)applyIdentity(); // the bots' bodies
+  let nu=0;a[0].forEach((v,i)=>{const p=r.P[Rr(i)];if(!p)return;const k=CLASSES[v[0]>>5]?.id;if(p.cls!==k){p.cls=k;nu=1}p.ultk=ULTS[v[0]>>3&3]?.id;p.tack=TACS[(v[0]&7)-1]?.id||null;p.tc=v[1];p.twn=v[2];p.twu=v[3];p.ovr=v[4]});if(nu)applyIdentity(); // the bots' bodies
   r.tb=a[1].map(v=>{const [x,y]=L(r,my,v[2],v[3]),q={k:KIND[v[0]],id:v[1],x,y,s:Rr(v[4]),t:v[5]};if(q.k==='shell')q.tk=TACS[v[6]]?.id;else if(q.k==='wall'){q.hp=v[6];q.w=62*r.c.SP;q.u=L(r,q.s,x,y)[0]}else if(q.k==='hook')q.b=v[6];else if(q.k==='smoke')q.r=v[6];return q}).filter(q=>q.k)}
- return {ULTS,TACS,CLASSES,ATTR,PTS,cls,clean,wear,ult,tac,use,why,ultimate,busy,reset,tick,seat,move,ball,after,hit,goal,smoked,hid,deal,pack,unpack,guests,dashD,T:{SMOKE,MR,MINE},
+ return {ULTS,TACS,CLASSES,ATTR,PTS,cls,clean,wear,ult,tac,use,why,ultimate,busy,reset,tick,seat,move,ball,after,hit,goal,smoked,hid,deal,pack,unpack,guests,dashD,OVC,T:{SMOKE,MR,MINE},
   get k(){return k},get own(){return own},get fit(){return fit()},get:()=>{const f=LOADOUT.fit;return {ult:f.ult,tac:f.tac,ship:f.k}},
   // choose a class, or change the custom ship: set('razor'), set('custom',{ult:'twin'})
   set(q,o){if(!CLASSES.some(c=>c.id===q))return false;const n=clean({...own,...o,k:'custom'});if(!n)return false;own=n;k=q;try{localStorage.swarmShipFit=JSON.stringify({k,own})}catch{}return true}}
@@ -173,9 +171,10 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
  const mesh=(mat,n,sh)=>{const m=new THREE.InstancedMesh(box,mat,n);m.frustumCulled=false;m.castShadow=!!sh;m.receiveShadow=!!sh;m.setColorAt(0,c.set(0xffffff));m.count=0;m.n=0;m.max=n;world.add(m);return m};
  const solid=mesh(new THREE.MeshLambertMaterial(),760,true),glow=mesh(new THREE.MeshBasicMaterial(),260),all=[solid,glow];
  const put=(m,x,y,z,w,h,d,col,ry=0,rx=0)=>{if(m.n>=m.max)return;dm.position.set(x,y,z);dm.rotation.set(rx,ry,0);dm.scale.set(w,h,d);dm.updateMatrix();m.setMatrixAt(m.n,dm.matrix);m.setColorAt(m.n++,col)};
- const ICE=K(0xbfe6f6),ICE2=K(0xf2fbff),STEEL=K(0x3c4152),INK=K(0xf4f0e6),SM=[K(0xb9bcc6),K(0xa4a8b4),K(0xced0d6),K(0x9094a2)],COL={smoke:SM[0],freeze:ICE,mine:STEEL};
+ const ICE=K(0xbfe6f6),ICE2=K(0xf2fbff),STEEL=K(0x3c4152),INK=K(0xf4f0e6),SM=[K(0xb9bcc6),K(0xa4a8b4),K(0xced0d6),K(0x9094a2)],o7=[],COL={smoke:SM[0],freeze:ICE,mine:STEEL};
  const twins=[],mem=new Map(),streak=[];let T=0;
- const twin=i=>twins[i]??=(()=>{const g=seats[i].ship.clone();g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.castShadow=false}});g.visible=false;seats[i].g.add(g);return {g,k:0,x:0}})();
+ const twin=i=>twins[i]??=(()=>{const g=seats[i].ship.clone();g.traverse(o=>{if(o.isMesh){o.geometry=BREAKER.whole(o.geometry);o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.castShadow=false}});g.visible=false;seats[i].g.add(g);return {g,k:0,x:0}})();
+ {const q=seats[0].ship.children[0],m=new THREE.Mesh(q.geometry,q.material.clone());m.material.transparent=true;m.visible=false;world.add(m)} // never drawn: the twin's see-through shader is built with the others, not in the middle of a match
  const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
  return {
   fx(e){const [k,x,y,s]=e,pc=PC[s]||INK;
@@ -215,9 +214,11 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
     const w=twins[i],want=on&&p.twn>0?1:0;if(want||w){const t=w||twin(i);if(want&&t.k<.02)t.x=p.twu;t.k+=(want-t.k)*Math.min(1,dt*9);t.x+=((p.twu||0)-t.x)*(1-Math.exp(-dt*26));t.g.visible=t.k>.02;
      if(t.g.visible){const blink=p.twn<1.5&&want?.72+.28*Math.cos(T*12):1;t.g.position.set(t.x,fl(t.x,PY)+3+Math.sin(T*3)*1.5,PY);t.g.scale.set(width(p)*.9/55*t.k,t.k,t.k);t.g.traverse(o=>{if(o.isMesh)o.material.opacity=(.68+.12*Math.sin(T*3.2))*blink});
       for(const q of [-1,1]){const [X,Z]=toW(i,t.x+q*width(p)*.9*t.k,PY);put(glow,X,fl(X,Z)+13,Z,3,14*t.k,14*t.k,c.copy(PC[i]).lerp(INK,.35),-i*tau/N)}}}
-    if(on&&p.swm>0){ // six motes circle the caller; every ball it leads pulls a short arrow
-     const k=ease(p.swm/.5);if(i||!FPV.in)for(let j=0;j<6;j++){const a=j/6*tau+T*3,[X,Z]=toW(i,p.u+Math.cos(a)*46,PY+Math.sin(a)*24);put(glow,X,fl(X,Z)+30+Math.sin(T*5+j)*4,Z,6*k,6*k,6*k,j%2?PC[i]:INK,a)}
-     for(const b of r.balls)if(b.last===i&&!b.z&&b.cap<0&&!LOADOUT.hid(b)){const v=Math.hypot(b.vx,b.vy)||1,dx=b.vx/v,dz=b.vy/v,ry=-Math.atan2(b.vy,b.vx);for(const q of [-1,1])for(let n=0;n<3;n++){const X=b.x-dx*(6+n*7)+dz*q*(5+n*5)+dx*12,Z=b.y-dz*(6+n*7)-dx*q*(5+n*5)+dz*12;put(glow,X,fl(X,Z)+3,Z,7*k,2,4*k,PC[i],ry+q*.6)}}}}
+    if(on&&p.ovr>0){ // the engines run hot: a warm glow behind the ship, embers, a few sparks off its ends
+     const w=width(p),me=i===0&&FPV.in;if(dt>0&&(o7[i]=(o7[i]||0)-dt)<=0){o7[i]=.07;const u=(Math.random()<.5?-1:1)*(.25+.5*Math.random())*w;
+      if(!me)for(const q of [-.42,.42]){const [X,Z]=toW(i,p.u+q*w,PY+13);fx.burst('glow',X,Z,11,{n:1,col:0xff9a3c,size:1.15,alpha:.42,life:1.1})}
+      {const [X,Z]=toW(i,p.u+(me?Math.sign(u)*w:u),PY+(me?-6:12));fx.burst('ember',X,Z,12,{n:1,col:0xffa040,col2:0xffe0a0,speed:30,up:50,size:.9,life:.6})}
+      if(Math.random()<.4){const [X,Z]=toW(i,p.u+Math.sign(u)*w*.96,PY-4);fx.burst('spark',X,Z,12,{n:1,col:0xffb050,col2:INK,speed:90,up:90,size:.7,life:.8})}}}}
    for(const m of all){m.count=m.n;m.visible=m.n>0;if(m.n){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}}}
 };
 // radar on the dashboard: clouds, mines and walls. px,py = arena to screen, k = scale, R = rect
@@ -239,7 +240,7 @@ Object.defineProperties(LOADOUT,Object.getOwnPropertyDescriptors({nope:-9,
  dashTo(p){const lim=padLim(p),D=LOADOUT.dashD(room),d=(ptrT??p.tu)*lim-p.u,cl=u=>Math.max(-lim,Math.min(lim,u));
   if(ptrT!=null&&Math.abs(d)>25)return cl(p.u+Math.max(-D,Math.min(D,d)));let s=Math.abs(p.vu)>40?Math.sign(p.vu):Math.abs(d)>8?Math.sign(d):0;
   if(!s){const t=FPV.threats().find(t=>Math.abs(t.u-p.u)>width(p));if(t)return cl(p.u+Math.max(-D,Math.min(D,t.u-p.u)));s=p.u>0?-1:1}return cl(p.u+s*D)},
- left:p=>p.shd>0?p.shd/LOADOUT.ULTS[0].time():p.twn>0?p.twn/LOADOUT.ULTS[1].time():p.swm>0?p.swm/LOADOUT.ULTS[2].time():0, // part of a running ultimate still to go
+ left:p=>p.shd>0?p.shd/LOADOUT.ULTS[0].time():p.twn>0?p.twn/LOADOUT.ULTS[1].time():p.ovr>0?p.ovr/LOADOUT.ULTS[2].time():0, // part of a running ultimate still to go
  name:p=>{const u=LOADOUT.ult(p.ultk);return (u.short||u.name).toUpperCase()},
  key:a=>{const l=(CTL.binds()[a]||[]).filter(Boolean),pad=CTL.scheme==='pad',c=l.find(x=>(x[0]==='g')===pad)||l[0];return c?CTL.label(c):''},
  // tactical box left of your meter (arena view, no touch): icon fills up while it recharges
@@ -275,8 +276,9 @@ setTimeout(()=>{
  EV_SFX.tfz=(x,s)=>{const {pan,v}=N(x,s,1);[93,86,81].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:j*.05,d:.35,v:.026*v,must:1,rv:.5,pan}));if(s===0)auSay('FROZEN',{at:.15,force:1})};
  EV_SFX.twl=(x,s,e)=>{const {pan,v}=N(x,s);auVoice({w:'noise',d:.06,v:.05*v,bp:1100,pan});auVoice({w:'sine',f:e?.[4]?170:110,f2:60,gl:.08,d:e?.[4]?.12:.26,v:.12*v,pan,must:1})};
  EV_SFX.ulx=(x,s,e)=>{const me=s===0,{pan,v}=N(x,s,me?1:.8),sw=e?.[4]===2;auDuck(.3,.4,1);SFX.thump(.8);auVoice({w:'noise',a:.14,d:.1,v:.045*v,bp:500,bp2:3600,gl:.2,pan,must:1});
-  if(sw){[57,60,64,69,72,76].forEach((m,j)=>auVoice({w:'p25',f:auMtof(m),at:.12+j*.055,d:.4,v:.024*v,lp:2600,pan,rv:.35,must:1}));auVoice({w:'saw',f:55,f2:110,gl:1.4,at:.2,a:.2,hold:1.6,d:1,v:.03*v,lp:700,pan,must:1})}
-  else [57,64,69].forEach((m,j)=>[0,.14].forEach(o=>auVoice({w:'tri',f:auMtof(m+(o?12:0)),at:.12+j*.07+o,d:.6,v:.03*v,pan,rv:.45,must:1})));if(me)auSay(sw?'SWARM':'ULTIMATE',{at:.4,pitch:96,force:1})};
+  if(sw){ // an engine that revs up twice and stays there
+   [[.02,48,96,.3],[.3,62,150,.5]].forEach(([at,f,f2,d])=>{auVoice({w:'saw',f,f2,gl:d*.8,at,a:.03,hold:d*.5,d:d*.8,v:.075*v,lp:900,pan,must:1});auVoice({w:'p25',f:f*2,f2:f2*2,gl:d*.8,at,a:.03,d,v:.02*v,lp:1500,pan,must:1})});auVoice({w:'noise',at:.3,a:.12,d:.7,v:.03*v,bp:700,bp2:2600,gl:.4,pan,must:1});[64,71,76].forEach((m,j)=>auVoice({w:'tri',f:auMtof(m),at:.36+j*.06,d:.4,v:.024*v,pan,rv:.35,must:1}))}
+  else [57,64,69].forEach((m,j)=>[0,.14].forEach(o=>auVoice({w:'tri',f:auMtof(m+(o?12:0)),at:.12+j*.07+o,d:.6,v:.03*v,pan,rv:.45,must:1})));if(me)auSay(sw?'OVERDRIVE':'ULTIMATE',{at:.4,pitch:96,force:1})};
  for(const k of ['tac','ulx','twl','tfz'])AU_OWN.add(k);
  // ---------- short notes ----------
  const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='FROZEN';until=clock+1.5}else if(e[0]==='ulx'&&!(e[3]===0&&FPV.in))rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
@@ -336,7 +338,8 @@ setTimeout(()=>{
   let me=52,rv=52;const rs=(c=RV)=>S(rv,7,c),ms=()=>S(me,52,ME);
   if(id==='shield'){ms();rs();for(let i=0;i<16;i++){const a=Math.PI+i/15*Math.PI,k=q(.05,.15)*(1-q(.92,1));P(52+Math.cos(a)*22*k-1,54+Math.sin(a)*20*k-1,2,2,ME,.9)}[[24,.1],[52,.3],[80,.5]].forEach(([u,o],i)=>{const k=q(o,o+.22),k2=q(o+.22,o+.5);if(t>o&&t<o+.5)k<1?B(M(u,52+(u-52)*.6,k),M(8,38-(i===1?3:0),k),RV):B(M(52+(u-52)*.6,u+(u-52)*.3,k2),M(36,4,k2),ME)})}
   else if(id==='twin'){me=34+Math.sin(t*6.28)*4;ms();rs();const tw=74+Math.sin(t*6.28+1)*8,k=q(.05,.14)*(1-q(.94,1));S(tw,52,ME,.6*k);P(tw-9,50,1,6,W2,k*.8);P(tw+8,50,1,6,W2,k*.8);[[.12,70,1],[.42,34,0],[.62,76,1]].forEach(([o,u])=>{const a=q(o,o+.16),b=q(o+.16,o+.36);if(t>o&&t<o+.36)a<1?B(u,M(10,49,a),RV):B(M(u,52,b),M(49,4,b),ME)})}
-  else if(id==='swarm'){ms();rs();const f=q(.3,.36);if(t>.28&&t<.5)P(52-q(.28,.5)*52,50,q(.28,.5)*104,1,ME,.7*(1-q(.28,.5)));[[20,20,R2],[40,34,RV],[66,26,W2],[84,38,RV],[56,44,R2]].forEach(([u,y,c],i)=>{const a=t*5+i,k=q(.36+i*.05,.72+i*.05);if(k>=1)return;const X=M(u+Math.cos(a)*5*(1-f),40+i*6,k*k),Y=M(y+Math.sin(a)*4*(1-f),3,k*k);B(X,Y,f>=1?ME:c);if(k>0){P(X-1,Y+4,2,2,ME,.6);P(X-1,Y+7,1,1,ME,.4)}})}
+  else if(id==='over'){me=52+Math.sin(t*12.6)*5;const on=q(.08,.14)*(1-q(.94,1)),F=['#ffd890','#f28a3c','#b8451c'];rv=52-Math.sin(t*12.6)*9;for(const u of [-6,5])for(let j=0;j<3;j++)P(me+u,55+j*2,2,2,F[j],on*(.6+.4*Math.sin(t*90+j*2)));ms();rs();
+   for(let i=0;i<4;i++){const o=.12+i*.2,a=q(o,o+.09),b=q(o+.11,o+.25),x0=[30,76,40,66][i],x1=[82,24,74,30][i];if(t<o||b>=1)continue;const ux=52+Math.sin((o+.1)*12.6)*5;if(b<=0)B(M(x0,ux,a),M(12,47,a),a>=1?'#f28a3c':RV);else{const X=M(ux,x1,b),Y=M(47,3,b);for(let j=1;j<4;j++)P(X-(x1-ux)*.05*j,Y+44*.05*j,3-j*.6,3-j*.6,F[j-1],.8-j*.18);B(X,Y,'#f28a3c',5)}}}
   else if(id==='smoke'){ms();const k=q(0,.2),k2=q(.36,.86);rv=52+Math.sin(t*9)*5;rs();if(k<1)B(52,M(50,20,k),'#b4b8c4',5);if(k2>0&&k2<1)B(M(40,66,k2),M(50,3,k2),ME);const s=q(.2,.27)*(1-q(.9,1));for(let i=0;i<26;i++){const a=i*2.4,d=Math.sqrt(i/26)*24*s;P(54+Math.cos(a+t)*d-4*s,20+Math.sin(a+t)*d*.42-3*s,8*s,6*s,['#b9bcc6','#9094a2','#cfd1d8'][i%3])}}
   else if(id==='freeze'){ms();const k=q(0,.24),fz=t>.24&&t<.82;rv=t<.24?44+k*8:t<.82?52:52+q(.82,1)*-8;rs(fz?'#9fdcf4':RV);if(k<1)B(52,M(50,9,k),'#9fdcf4',5);if(fz){P(rv-11,4,22,8,'#bfe8f8',.55);for(let i=0;i<7;i++)P(30+i*7,11+i%2*3,2,4,'#e6f8ff')}const k2=q(.36,.66);if(k2>0&&k2<1)B(M(40,34,k2),M(50,3,k2),ME)}
   else if(id==='wall'){me=M(36,72,q(.22,.4));ms();rs();const s=q(.08,.18),hp=t<.5?3:t<.78?2:1;for(let r=0;r<hp;r++)for(let i=0;i<4;i++)P(24+i*7+(r%2?-2:0),44-r*3+(1-s)*6,6,2,i%2?ME:W2,s);[[.26,34],[.54,38]].forEach(([o,u])=>{const a=q(o,o+.22),b=q(o+.22,o+.42);if(t>o&&t<o+.42)a<1?B(u,M(9,36,a),RV):B(M(u,u+12,b),M(36,4,b),ME)})}

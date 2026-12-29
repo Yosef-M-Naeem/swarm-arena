@@ -48,23 +48,23 @@ const COCKPIT=(()=>{
   for(let i=0;i<n*n;i++){const v=Math.round((.95+.1*(a[i]-.5))*255);I.data.set([v,v,v,255],i*4)}x.putImageData(I,0,0);
   const T=new THREE.CanvasTexture(t);T.wrapS=T.wrapT=THREE.RepeatWrapping;T.minFilter=THREE.LinearMipmapLinearFilter;T.magFilter=THREE.LinearFilter;return T}
 
- // body = ship class id. make(env): one cockpit per arena view. env: sun (the key light), low (low quality: no light patches), world (arena group), renderer, PC (seat colours), PAL (arena palette), shipFn (voxel design of your ship), fl (floor height), vox(f) (the ship as a bevelled model), mat() (a new lacquer / metal / glass material for it)
- function make({world,renderer,PC,PAL,shipFn,body,fl,sun,low,vox,mat}){
+ // body = ship class id or design string. make(env): one cockpit per arena view. env: sun (the key light), low (low quality: no light patches), world (arena group), renderer, PC (seat colours), PAL (arena palette), fl (floor height), mat() (a new lacquer / metal / glass material for it)
+ function make({world,renderer,PC,PAL,body,fl,sun,low,mat}){
   const gl=renderer.getContext(),me=PC[0].clone(),hex=k=>'#'+k.getHexString(),mix=(a,b,t)=>new THREE.Color(a).lerp(new THREE.Color(b),t);
   const D0='#141722',D1='#232736',D2='#30354a',D3='#434960',IV='#c9c4b4',LEA='#503a2e',LE2='#6a4d3a',BR='#a8864c',T1=hex(me),T2=hex(me.clone().multiplyScalar(.6)),T3=hex(me.clone().multiplyScalar(.36));
   const ship=new THREE.Group();ship.visible=false;world.add(ship);
   const cab=new THREE.Group();ship.add(cab); // sways a little; the hood does not
   const tex=grain(),sunU={uSun:{value:new THREE.Vector3(-.5,.8,.2)},uSunC:{value:new THREE.Color(1,1,1)},uGlass:{value:new THREE.Vector4(14.5,17,-16,6)}},cabM=(low?m=>m:sunlit)(new THREE.MeshBasicMaterial({vertexColors:true,map:tex}),sunU),hoodM=mat(),neckM=new THREE.MeshBasicMaterial({vertexColors:true,map:tex});
   // The cockpit always wins against the world outside (it is closer than anything), without clearing the depth picture the outline pass needs.
-  const near=o=>{o.frustumCulled=false;o.renderOrder=-5; /* first: what the cabin covers is never shaded */o.onBeforeRender=()=>gl.depthRange(0,.01);o.onAfterRender=()=>gl.depthRange(0,1);return o};
+  const near=o=>{o.frustumCulled=false;o.renderOrder=-5; /* first: what the cabin covers is never shaded */o.onBeforeRender=()=>gl.depthRange(0,.2);o.onAfterRender=()=>gl.depthRange(0,1);return o};
   let cabin=null,panel=null,key='',L=null,geo=null;
 
   // ---------- hood: the top view of your own ship design, stretched to the exact catching width ----------
   // The same bevelled model as seen from outside, only lower, with a rounded bumper right on the surface balls touch.
-  const hood=(()=>{const g=new THREE.Group(),cw=110/23,cz=5,HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
-   const out=(x,z)=>{const X=(x-11)*cw,Z=(z-3)*cz;return z<3&&Math.hypot(Math.max(0,Math.abs(X)-55+HR),Math.max(0,-Z-PT+HR))>HR};
-   const top=vox((x,y,z)=>out(x+11,z)?'':HULL.has(body)?(y===0?'q':''):shipFn(x,y,z)||(y===0?'q':''));top.scale.y=.36;top.position.y=-2.6;g.add(top);
-   if(HULL.has(body)){const q=HULL.build(body,me);for(const k of ['solid','glow']){const h=new THREE.Mesh(q[k],hoodM);h.position.y=-7;h.scale.y=.8;g.add(h)}}
+  const hood=(()=>{const g=new THREE.Group(),glowM=new THREE.MeshBasicMaterial({vertexColors:true}),HR=14; // the real body: 35 deep, round front corners; only the width stretches with the paddle
+   // a flat dark deck with the outline of the engine's hull, and your ship on it, lowered so that you can see over it
+   const dk=HULL.kit(me),ol=[[-55,PT]];for(let j=0;j<=6;j++){const a=j/12*Math.PI;ol.push([-55+HR-Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR])}for(let j=6;j>=0;j--){const a=j/12*Math.PI;ol.push([55-HR+Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR])}ol.push([55,PT]);dk.plate(ol,-4.8,-3.7,.5,'q');g.add(new THREE.Mesh(dk.geo().solid,hoodM));
+   const q=HULL.build(body,me);q.solid.computeBoundingBox();const hs=Math.min(.62,12/q.solid.boundingBox.max.y);for(const k of ['solid','glow']){const h=new THREE.Mesh(q[k],k==='glow'?glowM:hoodM);h.position.y=-5;h.scale.y=hs;g.add(h)}
    // bumper: a rounded bar around the front, swept along the outline
    const path=[],R2=[];path.push([-55,PT,-1,0]);for(let j=0;j<=10;j++){const a=j/10*Math.PI/2;path.push([-55+HR-Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR,-Math.cos(a),-Math.sin(a)])}for(let j=10;j>=0;j--){const a=j/10*Math.PI/2;path.push([55-HR+Math.cos(a)*HR,-PT+HR-Math.sin(a)*HR,Math.cos(a),-Math.sin(a)])}path.push([55,PT,1,0]);
    for(let j=0;j<=12;j++){const a=j/12*Math.PI*2,q=v=>Math.sign(v)*Math.pow(Math.abs(v),.6);R2.push([-1.5+1.5*q(Math.cos(a)),-.4+2.3*q(Math.sin(a)),Math.cos(a),Math.sin(a)])}
@@ -161,6 +161,7 @@ const COCKPIT=(()=>{
    const nx=19+q.measureText(num).width/U+5;if(one)txt(wd?'Last life':'Last',nx,mid(12),UI.warn,wd?7.500:6.500);if(p.guard){const a=S-(wd?18:17);ico('shield',a,mid(11.500),10,'#8fc3d9');txt(p.guard,a+7,mid(11.500),INK,8.500,0,700)}
    {const n=p.lives-(p.chip||0),w=S-12;if(p.lives>max)bar(6,mid(22),w,4,1,hc);else{const g2=1.200,w1=(w-g2*(max-1))/max;for(let i=0;i<max;i++){const f=Math.max(0,Math.min(1,n-i)),a=6+i*(w1+g2);box(a,mid(22),w1,4,1.200,OFF);if(f>0)box(a,mid(22),w1*f,4,1.200,hc)}}}
    const inv=p.inv||[],iw=13;for(let i=0;i<3;i++){const a=6+i*(iw+3);box(a,mid(30),iw,iw,3,'#ffffff12');if(inv[i])ico(ICONS[inv[i]]?.vec||'star',a+iw/2,mid(30)+iw/2,9.500,ICONS[inv[i]]?.col||INK)}
+   if(p.brk>0){const a=56,w=S-a-(wd&&p.m?.coin?27:7);if(w>12)BREAKER.sign(q,a*U,mid(34)*U,w*U,6.500*U,p)} // blocks your ship has lost
    if(wd&&p.m?.coin){ico('coin',S-22,mid(36.500),8,UI.acc);txt(p.m.coin,S-16,mid(36.500),INK,8,0,700)}
    // right: held balls, magnet, pulse, ultimate
    let held=0;for(const b of room.balls)if(b.cap===0)held++;const full=held>=MAGMAX,bs=wd?9:8,b0=X2+S/2-(MAGMAX-1)*bs/2;for(let i=0;i<MAGMAX;i++){q.fillStyle=i<held?full?UI.acc:INK:OFF;q.beginPath();q.arc((b0+i*bs)*U,mid(7)*U,2.700*U,0,tau);q.fill()}
@@ -181,7 +182,7 @@ const COCKPIT=(()=>{
 
   // ---------- per frame ----------
   const CRACK=[[0,1,.9,2.1],[.9,2.1,1.3,3.7],[1.3,3.7,2.3,4.6],[.9,2.1,2.4,2.3],[2.4,2.3,3.1,1.5],[1.3,3.7,1,5.2]]; // from, to
-  let sw=0,hit=0,lives=0,lev=0,mg=0,clk=0,dv=1,ice=0;
+  let hoodB=null,ovr=0,sw=0,hit=0,lives=0,lev=0,mg=0,clk=0,dv=1,ice=0;
   const sunT=new THREE.Color(PAL.sun).lerp(new THREE.Color('#ffffff'),.6),amb=new THREE.Color(PAL.hor||'#808080').lerp(new THREE.Color('#ffffff'),.72);
   function update(dt,day,calm,shk){
    const p=room.P[0],c=room.c,F=FPV,k2=W+'x'+H+'x'+d+'x'+HUDZ+'x'+cfg.fpFov+'x'+FPV.REST.toFixed(3)+'x'+$('mobile').hidden+'x'+(hud.mob?.top|0);if(k2!==key){key=k2;build()}
@@ -190,14 +191,14 @@ const COCKPIT=(()=>{
    const s=calm||!shk?0:1;lev+=(v*1.4-lev)*Math.min(1,dt*10);sw+=(-v*s-sw)*Math.min(1,dt*5);
    cab.position.set(sw*.22,s*Math.sin(clk*1.15)*.045,0);cab.rotation.x=F.cab;cab.rotation.z=s*(sw*.006+Math.sin(clk*.8)*.0012);
    // hood: exactly on the paddle line, exactly as wide as the paddle
-   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/55;neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
+   hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/(1-BREAKER.STEP*(p.brk||0))/55;(hoodB??=BREAKER.body(hood)).set(p.lives>0?p.brk||0:0);neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
    if(p.lives<lives)hit=1;lives=p.lives;hit=Math.max(0,hit-dt*.85);
-   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
+   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ovr+=((p.ovr>0?1:0)-ovr)*Math.min(1,dt*4);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
    {const L=sunU.uSun.value.copy(sun.position);L.x-=F.eye[0]*2.2;L.applyAxisAngle(ZA,-F.roll*4-cab.rotation.z);L.applyQuaternion(TQ.copy(world.quaternion).invert()).normalize();sunU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.4*hit))}
    sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);
    tint.copy(amb).multiplyScalar(dv).lerp(me,mg*.1).lerp(KICE,ice*.4).lerp(KRED,hs*.5);cabM.color.copy(tint);
-   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(.8,.8,.8).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
+   tintH.copy(sunT).multiplyScalar(dv).lerp(KICE,ice*.6).lerp(KRED,hs*.2);neckM.color.copy(tintH);hoodM.color.setRGB(.8,.8,.8).lerp(KACC,ovr*.3).lerp(KICE,ice*.6).lerp(KRED,hs*.35);
    // lamps, lever, needle
    const one=p.lives===1,warn=hs>.02?hs:one?(calm?.7:.55+.3*Math.sin(clk*2.2)):p.lives===2?.3:.08;
    const hw=g.hw,ww=g.ww,yw=g.yw,zw=g.zw,cx=hw+ww/2;let i=0;
