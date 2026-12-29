@@ -10,7 +10,7 @@ const Net={role:null,code:'',seat:null,link:null,myId:null,mine:{},humans:{},ass
  epN:0,ep:0,recent:[],evSeq:0,acc:0,sendAcc:0,k:0,lastK:-1,lastSeq:-1,fireN:0,bombN:0,shownLv:0,hostSeen:false,joinT:0,hostGoneT:0,lastLob:'',lastM:null,modsLv:-1,via:''};
 Net.q={ping:null,loss:0,rate:0,level:0}; // link quality for the HUD (guests): ms, 0..1 lost, snapshots a second, 0 none .. 4 very good
 // both sides must play by the same tables; an old saved page next to a new app is told so instead of breaking
-const NETV='9.'+[MK,CARDS.map(c=>c[0]),Object.keys(BALL_TYPES),Object.keys(PICKUPS)].join().split('').reduce((h,c)=>h*33+c.charCodeAt(0)|0,5381).toString(36),NETV_TXT='You and the host have different game versions. Both close the game and open it again, then retry.';
+const NETV='10.'+[MK,CARDS.map(c=>c[0]),Object.keys(BALL_TYPES),Object.keys(PICKUPS)].join().split('').reduce((h,c)=>h*33+c.charCodeAt(0)|0,5381).toString(36),NETV_TXT='You and the host have different game versions. Both close the game and open it again, then retry.';
 let onlineMode=false;
 const PUBLIC_URL='yosef-m-naeem.github.io/swarm-arena';
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',mkCode=()=>Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
@@ -118,7 +118,7 @@ function netLeave(){
  colPick.want=colPick.mine!=null?{0:colPick.mine}:{};
  room.seats=room.seats.map(()=>null);applyIdentity();renderLobby()
 }
-async function netOpen(asHost,forced){ // forced: lobby code chosen by host migration (social.js)
+async function netOpen(asHost,forced,again){ // forced: lobby code chosen by host migration (social.js); again: second try of a join that got no answer
  ac??=new AudioContext();
  const code=forced||(asHost?mkCode():$('joinCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''));
  if(!asHost&&code.length<4){setStatus('Type the lobby code first.');return}
@@ -132,7 +132,7 @@ async function netOpen(asHost,forced){ // forced: lobby code chosen by host migr
  if(Net.code!==code){link.close();return}
  Net.link=link;
  if(asHost){netSet({h:1,v:NETV,nick:myNick()});netLobby();setStatus('Share the code. Friends pick ONLINE, type it and press JOIN.')}
- else{netSet({g:1,v:NETV,nick:myNick(),cp:colPick.mine,shp:SHIP.mine(),ld:LOADOUT.net()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
+ else{netSet({g:1,v:NETV,nick:myNick(),cp:colPick.mine,shp:SHIP.mine(),ld:LOADOUT.net()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&Net.seat==null){const seen=Net.hostSeen;if(!again&&!forced)return netOpen(false,code,1);netLeave();setStatus(seen?'The lobby did not answer. Press JOIN again.':'No lobby found with code '+code+'.')}},again||forced?10000:5000)}
  renderLobby()
 }
 function netPeers(list){
@@ -198,7 +198,7 @@ function netEnd(){if(Net.role==='host')netSet({ep:0,s:null,E:[],dr:null})}
 function netSnap(){
  return {k:Net.k++,lv:room.lv,ph:room.ph,tm:r1(room.timer),fu:r1(room.fuse),so:r1(room.solo),sp:room.spawned,to:room.total,wi:room.wi,wt:r1(room.spT),wn:room.waves.length,rn:room.rounds||0,bz:room.c.BOWLZ,wa:r3(room.aim?.ang||0),w:room.win??-1,dl:room.dl>0?r1(room.dl):0,
   P:room.P.map(p=>[r1(p.u),Math.round(p.vu)||0,p.lives,p.mag?1:0,p.pulse?1:0,r3(p.ch),r3(p.cd),r3(p.aim),p.guard||0,p.score,p.disabled?1:0,p.fast?1:0,r1(p.reload||0),r3(p.pc||0),r3(p.ult||0),(p.inv||[]).map(k=>k[0]).join('')]),
-  B:room.balls.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.z),Math.round(b.vx),Math.round(b.vy),b.last??-1,b.cap??-1,b.hot>0?r1(b.hot):0,b.bomb?r1(b.bomb):0,b.bolt>0?r3(b.bolt):0,b.t?BT_KEYS.indexOf(b.t)+1:0,b.cz>0?r1(b.cz):0,b.spn?r3(b.spn):0]),Q:rulesSnap(room)};
+  B:room.balls.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.z),Math.round(b.vx),Math.round(b.vy),b.last??-1,b.cap??-1,b.hot>0?r1(b.hot):0,b.bomb?r1(b.bomb):0,b.bolt>0?r3(b.bolt):0,b.t?BT_KEYS.indexOf(b.t)+1:0,b.cz>0?r1(b.cz):0,b.spn?r3(b.spn):0,b.brk||0]),Q:rulesSnap(room)};
 }
 function netPushSnap(){
  Net.recent=Net.recent.filter(x=>clock-x.t<.8).slice(-24);
@@ -225,7 +225,7 @@ function guestPeers(list){
  if(!host){
   if(Net.hostSeen&&!Net.hostGoneT)Net.hostGoneT=setTimeout(()=>{Net.hostGoneT=0;if(Net.role!=='client')return;const was=playing;netLeave();if(was)mode(false);setStatus('The host left the lobby.')},4000);
   return}
- clearTimeout(Net.hostGoneT);Net.hostGoneT=0;Net.hostSeen=true;clearTimeout(Net.joinT);
+ clearTimeout(Net.hostGoneT);Net.hostGoneT=0;Net.hostSeen=true;if(Net.seat!=null)clearTimeout(Net.joinT);
  const st=host.st,lob=st.lob;if(!lob||typeof lob!=='object')return;
  const no=(lob.no||[]).find(x=>x[0]===Net.myId);if(no){netLeave();setStatus(String(no[1]).slice(0,120));return}
  if(host.st.v!==NETV){netLeave();setStatus(NETV_TXT);return}
@@ -261,7 +261,7 @@ function applySnap(m,E){
  // The snapshot is a little old and my move needs time to reach the host: run the balls ahead by the ping, then glide to the new spot instead of jumping.
  const lead=Math.min(.14,((typeof SOC!=='undefined'&&SOC.rtt)||0)/1000);
  room.balls=m.B.map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]),[vx,vy]=Engine.toL(c,my,a[4],a[5]),o=old.get(a[0]);
-  const b={id:a[0],x,y,z:a[3],vx,vy,last:R(a[6]),cap:R(a[7]),hot:a[8],bomb:a[9],bolt:a[10],t:BT_KEYS[a[11]-1]||0,cz:a[12]||0,spn:a[13]||0,trail:o?.trail||[],ox:0,oy:0};
+  const b={id:a[0],x,y,z:a[3],vx,vy,last:R(a[6]),cap:R(a[7]),hot:a[8],bomb:a[9],bolt:a[10],t:BT_KEYS[a[11]-1]||0,cz:a[12]||0,spn:a[13]||0,brk:a[14]?R(a[14]-1)+1:0,trail:o?.trail||[],ox:0,oy:0};
   if(!b.z&&b.cap<0)guestBall(b,lead);
   if(o&&!b.z&&!o.z){const ox=o.x-b.x,oy=o.y-b.y;if(Math.hypot(ox,oy)<150){b.ox=ox;b.oy=oy;b.x=o.x;b.y=o.y}}
   return b});
@@ -270,12 +270,12 @@ function applySnap(m,E){
   if(k==='out'||k==='use')e[1]=R(e[1]);
   if(k==='ko')e[4]=R(e[4]);
   else if(k==='wave'){if(e[3]!=null)e[3]-=my*2*Math.PI/N}
-  else if(k!=='lv'&&k!=='rend'&&k!=='use'&&k!=='out'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g'||k==='su'||k==='boom'&&e[5]!=null)e[5]=R(e[5])}
+  else if(k!=='lv'&&k!=='rend'&&k!=='use'&&k!=='out'){[e[1],e[2]]=Engine.toL(c,my,e[1],e[2]);if(e[3]!=null&&k!=='clack'&&k!=='ld')e[3]=R(e[3]);if(k==='g'||k==='su'||(k==='boom'||k==='bkp'||k==='bkd')&&e[5]!=null)e[5]=R(e[5])}
   room.ev.push(e)}
  if(m.ph==='over'){$('mode').textContent=room.win===0?'VICTORY':'ELIMINATED';$('desc').textContent='Round '+room.lv+'   /   '+room.P[0].score+' points';mode(false);renderLobby()}
 }
 // Guest-side ball motion between snapshots; my own returns and solid walls show at once
-function guestBall(b,dt){const c=room.c;for(let left=dt;left>1e-4;left-=.008){const h=Math.min(.008,left);if(Math.hypot(b.x,b.y)>=A+8)return;if(b.spn)Engine.curve(b,h);b.x+=b.vx*h;b.y+=b.vy*h;Engine.clear(room,b,true);
+function guestBall(b,dt){const c=room.c;for(let left=dt;left>1e-4;left-=.008){const h=Math.min(.008,left);if(Math.hypot(b.x,b.y)>=A+8)return;if(STORM.guestBall(b,h))continue;if(b.spn)Engine.curve(b,h);b.x+=b.vx*h;b.y+=b.vy*h;Engine.clear(room,b,true);WILD.bounce(room,b);
   for(let s=0;s<room.N;s++){if(room.P[s].lives>0)continue;const ly=-b.x*c.sn[s]+b.y*c.cs[s],vn=-b.vx*c.sn[s]+b.vy*c.cs[s];if(ly>c.A-10&&vn>0){b.vx+=2*vn*c.sn[s];b.vy-=2*vn*c.cs[s]}}}}
 function guestPaddles(dt){for(let i=1;i<room.N;i++){const p=room.P[i];if(p.nu==null)continue;p.nu+=(p.vu||0)*dt*.6;p.u+=(p.nu-p.u)*(1-Math.exp(-dt*22))}}
 function netClientTick(dt){
@@ -283,7 +283,7 @@ function netClientTick(dt){
  const lim=padLim(p),tg=Math.max(-1,Math.min(1,p.tu))*lim,mx=(p.fast?cfg.boost:cfg.move)*c.SP*(1+p.m.speed)*magSlow(p,room.balls.filter(b=>b.cap===0).length)*(p.fx?.fz>0?.45:1),mv=LOADOUT.move(room,0,MEV.move(room,0,Engine.glide(p,tg,mx,dt),dt),dt);
  if(p.lives>0){const u0=p.u;p.u=Math.max(-lim,Math.min(lim,p.u+mv));p.vu=(p.u-u0)/Math.max(dt,1e-3);if(!mv||Math.abs(p.u)>=lim)p.v0=p.vu}
  if(p.fire){Net.fireN++;p.fire=false}
- guestPaddles(dt);const k=1-Math.exp(-dt*13);
+ guestPaddles(dt);STORM.guest(dt);WILD.run(room,dt);const k=1-Math.exp(-dt*13);
  for(const b of room.balls){
   if(b.z>0){b.vz=(b.vz||0)-(b.t==='mr'?520:1500)*dt;b.z=Math.max(0,b.z+b.vz*dt);b.x+=b.vx*dt;b.y+=b.vy*dt;continue}
   if(b.ox||b.oy){b.x-=b.ox*k;b.y-=b.oy*k;b.ox*=1-k;b.oy*=1-k}if(b.cz>0)b.cz-=dt;

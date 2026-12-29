@@ -56,7 +56,7 @@ let HUDZ=1; // HUD text scale (accessibility: text size)
 const FONT=(px,w=700)=>w+' '+px.toFixed(2)+'px Space,system-ui,sans-serif',LSP='letterSpacing' in CanvasRenderingContext2D.prototype,twC=new Map();
 const snap=v=>Math.round(v*d)/d; // to whole device pixels: plates and bars keep hard edges
 function twidth(t,px,w,sp){const k=px.toFixed(1)+w+t;let v=twC.get(k);if(v==null){if(twC.size>900)twC.clear();g.font=FONT(px,w);if(LSP)g.letterSpacing='0px';twC.set(k,v=g.measureText(t).width+(LSP?t.length*px*sp:0))}return v}
-document.fonts?.ready.then(()=>{twC.clear();for(const k in HC)HC[k].k=''});
+document.fonts?.ready.then(()=>{twC.clear();STP.clear();for(const k in HC)HC[k].k=''});
 // one line of type, y = middle of the capitals; shade = thin dark rim, for text that stands on the picture itself
 function type(t,x,y,px,w,sp,col,align,shade){const tw=twidth(t,px,w,sp),X=align==='center'?x-(tw-(LSP?px*sp:0))/2:align==='right'?x-tw+(LSP?px*sp:0):x,Y=y+px*.35;g.font=FONT(px,w);if(LSP)g.letterSpacing=(px*sp).toFixed(2)+'px';g.textAlign='left';g.textBaseline='alphabetic';
  if(shade){g.strokeStyle='#05070d99';g.lineWidth=Math.max(2.2,px*.13);g.lineJoin='round';g.strokeText(t,X,Y+px*.03)}g.fillStyle=col;g.fillText(t,X,Y);if(LSP)g.letterSpacing='0px';return tw}
@@ -81,6 +81,11 @@ const HC={},PADC=8;
 function cached(id,key,x,y,w,h,fn){const c=HC[id]??={k:'',cv:document.createElement('canvas')},k=key+'|'+w.toFixed(1)+'|'+h+'|'+d+'|'+HUDZ+UI.plate,cw=Math.ceil((w+2*PADC)*d),ch=Math.ceil((h+2*PADC)*d);
  if(c.k!==k){c.k=k;if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}const o=g;g=c.cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cw,ch);g.setTransform(d,0,0,d,PADC*d,PADC*d);fn(w,h);g=o}
  g.drawImage(c.cv,snap(x-PADC),snap(y-PADC),cw/d,ch/d)}
+// small things that stand on the picture and move (numbers, signs): painted once, then only copied. fn draws around 0,0
+const STP=new Map();
+function stamp2d(k,w,h,x,y,fn){k+='|'+d+HUDZ;let c=STP.get(k);if(!c){if(STP.size>200)STP.clear();c=document.createElement('canvas');c.width=Math.ceil(w*d/2)*2;c.height=Math.ceil(h*d/2)*2;const o=g;g=c.getContext('2d');g.setTransform(d,0,0,d,c.width/2,c.height/2);fn();g=o;STP.set(k,c)}
+ g.drawImage(c,snap(x-c.width/2/d),snap(y-c.height/2/d),c.width/d,c.height/d)}
+const stext=(t,x,y,s,col=UI.ink)=>stamp2d('t'+t+'|'+s+col,pxWidth(t,s)+12*s,26*s*HUDZ,x,y,()=>ptext(t,0,0,s,col)),scap=(t,x,y,col=UI.mute,size=10)=>stamp2d('c'+t+'|'+size+col,capW(t,size)+size*1.4,size*2.6*HUDZ,x,y,()=>hcap(t,0,0,col,'center',size,true));
 const hud={wi:-1,spMax:1,btm:60,nav:null,mob:null};
 // where the page's own buttons are; measured only when the window, the text size or the touch layout changes
 function hudRects(){const m=$('mobile'),k=W+'x'+H+'x'+HUDZ+m.hidden+m.className+playing;if(hud.nk===k)return;hud.nk=k;const r=document.querySelector('nav')?.getBoundingClientRect(),q=m.hidden?null:m.getBoundingClientRect();hud.nav=r&&r.width?r:null;hud.mob=q&&q.height?q:null;hud.evY=null}
@@ -134,7 +139,7 @@ function youMeter(){
   else{const g2=(rw-10)/2;[['mag',mf],['pulse',pf]].forEach(([k,f],j)=>{const a=rx+j*(g2+10);hico(k,a+7*Z,cy,14,f>=1?UI.ink:UI.mute,f>=1?1:.6);hbar(a+19*Z,cy-2.5,g2-19*Z,5,f,f>=1?UI.ink:UI.mute)})}
   hbar(14,h-8*Z,w-28,3.5*Z,u,ready||left?UI.acc:'#b9a6ea','#ffffff1a')});
  if(ready&&!rm){g.globalAlpha=.25+.25*Math.sin(clock*5);g.strokeStyle=UI.acc;g.lineWidth=2;rrect(x-2.5,y-2.5,w+5,h+5,13);g.stroke();g.globalAlpha=1}
- LOADOUT.hud(x,y,w,h);
+ LOADOUT.hud(x,y,w,h);BREAKER.hud(hud.you);
  {const uy=y-10*Z;if(ready){const kb=isTouch()?'':LOADOUT.key('ult');hcap(LOADOUT.name(p)+' READY'+(kb?' · '+kb:''),x+w/2,uy,UI.acc,'center',11)}else if(left)hcap(LOADOUT.name(p),x+w/2,uy,UI.acc,'center',11)}
 }
 function bowl2d(){plane();disc(0,0,room.c?.BOWL||46,'#141724','#5a5e70',3);disc(0,0,(room.c?.BOWL||46)*.6,'#0b0c14','#2a2d3a',2);g.restore()}

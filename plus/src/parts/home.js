@@ -1,50 +1,38 @@
 // ===== HOME: the one-screen home page. Sizes, arena pictures, value cards, match options dialog, ship preview, loadout and tutorial buttons. =====
 const HOME=(()=>{
+ let ang=0,free=null; // camera of the background: where it is, and the free space it aims at
  const main=document.querySelector('main'),pix=UIP.pix,A=UIP.A,ue=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),set=(el,h)=>{if(el&&el.h!==h)el.innerHTML=el.h=h};
  // ---------- size: zoom = window fit x text size; the class follows the room that is left ----------
  function fit(){const w=innerWidth,h=innerHeight,hp=w/h<.9;
-  const base=hp?Math.min(1.5,Math.max(.9,w/400)):Math.min(1.75,Math.max(1,Math.min(w/1440,h/800)));
-  let z=base*A.text;z=hp?Math.min(z,w/345):Math.min(z,Math.max(.88,h/425),Math.max(.88,w/840)); // never so big that the page would have to scroll
+  const base=hp?Math.min(1.5,Math.max(.9,w/400)):Math.min(1.9,Math.max(1,Math.min(w/1400,h/760)));
+  let z=base*A.text;z=hp?Math.min(z,w/345,Math.max(.82,h/690)):Math.min(z,Math.max(.8,h/425),Math.max(.8,w/900)); // never so big that the page would have to scroll
   document.documentElement.style.setProperty('--hz',z.toFixed(3));const H=h/z,W=w/z;
-  for(const [k,on] of Object.entries({hp,hs:!hp&&H<790,hxs:!hp&&H<560,hn:!hp&&W<1130}))for(const e of [main,$('fade')])e.classList.toggle(k,on)}
+  for(const [k,on] of Object.entries({hp,hs:!hp&&H<690,hxs:!hp&&H<520,hn:!hp&&W<1160}))for(const e of [main,$('fade')])e.classList.toggle(k,on)}
  addEventListener('resize',fit);addEventListener('plus-a11y',fit);
- // ---------- arena pictures: 64 x 36 pixels each, painted from the palette of the arena ----------
- const hex=n=>'#'+n.toString(16).padStart(6,'0');
- function scene(k){const p=PALETTES[k],cv=document.createElement('canvas');cv.width=64;cv.height=36;const c=cv.getContext('2d'),R=(x,y,w,h,f)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
-  let s=k.length*7919+p.kind*131;const rnd=()=>(s=(s*16807+11)%2147483647)/2147483647;
-  const mix=(a,b,t)=>'rgb('+[16,8,0].map(q=>Math.round((a>>q&255)*(1-t)+(b>>q&255)*t))+')';
-  for(let y=0;y<24;y+=3)R(0,y,64,3,mix(p.top,p.hor,y/21));R(0,24,64,12,mix(p.hor,p.bot,.75));
-  if(p.stars)for(let i=0;i<34*p.stars;i++)R(rnd()*64|0,rnd()*22|0,1,1,i%4?'#8a8ea1':'#fff');
-  const disc=(x,y,r,f,g)=>{for(let j=-r;j<=r;j++){const w=Math.round(Math.sqrt(r*r-j*j));R(x-w,y+j,2*w,1,g&&j%4>1?g:f)}},hill=(x,y,w,f)=>{for(let j=0;j<w;j++)R(x-j,y+j,2*j+1,1,f)};
-  if(p.kind===1){disc(17,11,8,'#b06a3c','#3a4a7a');R(4,11,27,1,'#d9a05a');R(52,5,4,4,'#c9c6d2')}
-  else if(p.kind===0){for(let i=0;i<9;i++){const x=i*8,y=8+rnd()*6|0;R(x+2,y+6,2,18,'#3a2c1c');disc(x+3,y+4,4,i%2?'#2f6a34':'#3f8440')}}
-  else if(p.kind===2){disc(48,8,5,'#fff0c0');R(6,14,14,12,'#a8643a');R(8,12,10,2,'#c07a48');hill(40,18,14,'#d8a262');hill(58,20,12,'#c48c50')}
-  else if(p.kind===3){for(let i=0;i<4;i++)R(6+i*12,3+i%2*2,9,2,'#5fd8a8');hill(14,11,16,'#a9c8dc');R(13,11,3,3,'#fff');hill(44,8,18,'#cfe4f0');R(43,8,3,4,'#fff')}
-  else if(p.kind===4){hill(32,7,22,'#3a2a28');R(29,7,7,3,'#ff9a3c');R(31,10,2,8,'#f0683a');R(34,10,1,5,'#ffb84c');for(let i=0;i<5;i++)R(28+rnd()*9|0,1+rnd()*5|0,2,1,'#ffb84c')}
-  else if(p.kind===5){R(0,16,64,10,'#2f93a8');for(let i=0;i<6;i++)R(rnd()*56|0,17+i,8,1,'#7fd4dc');R(50,6,2,14,'#8a6238');R(45,5,6,2,'#3f9a58');R(51,4,7,2,'#3f9a58');R(9,18,2,6,'#f08a6a');R(6,20,2,4,'#e8b84c')}
-  else if(p.kind===6){for(let i=0;i<9;i++){const h=8+rnd()*12|0;R(i*7+1,24-h,6,h,'#262338');for(let j=2;j<h;j+=3)R(i*7+2+(j%2)*2,24-h+j,1,1,'#f4c46a')}}
-  else{disc(50,8,5,'#5b8fc0','#7fb0d8');for(let i=0;i<8;i++)R(rnd()*60|0,22+rnd()*3|0,4,1,'#77787c');hill(12,17,9,'#5a5c62');R(24,18,9,6,'#c9ccd8');R(26,16,5,2,'#8fc3d9')}
-  for(let j=0;j<8;j++){const w=j<4?26-(3-j)*3:26-(j-4)*4;R(32-w,24+j,2*w,1,hex(p.floor));R(32-w,24+j,2,1,hex(p.a));R(30+w,24+j,2,1,hex(p.a))}R(23,23,18,1,hex(p.hull));R(18,32,28,1,hex(p.trim));R(18,33,28,2,hex(p.hull));R(30,26,4,2,hex(p.trim));
-  return cv.toDataURL()}
+ // ---------- maps: a real picture of each one (made with the game itself, shots/*.webp), its event and one short line ----------
+ const SAY={Space:['Black hole','It bends the path of every ball'],Jungle:['Spider nest','Webs and spiders catch your balls'],Desert:['Twin tornadoes','They throw the balls around','Tornadoes'],Glacier:['Deep freeze','Frozen balls freeze who misses'],Volcano:['Eruption','Knock its fireballs back'],Reef:['Hurricane','Big waves wash the balls away'],City:['Mafia','One player gets the guns. Shoot back!'],Moon:['Meteor shower','Rocks from space hit extra hard','Meteors']};
  const realm=$('realm'),maps=$('maps');
- maps.innerHTML=[...realm.options].map(o=>'<button type="button" data-m="'+o.value+'" title="'+ue(o.text)+'" aria-label="'+ue(o.text)+'" style="background-image:url('+scene(o.value)+')"><span aria-hidden="true">'+ue(o.text)+'</span></button>').join('');
+ maps.innerHTML=[...realm.options].map(o=>'<button type="button" data-m="'+o.value+'" title="'+ue(o.text)+'" aria-label="'+ue(o.text+', event: '+SAY[o.value][0])+'"><img alt="" src="'+SHOTS[o.value]+'"><span aria-hidden="true"><b>'+ue(o.text)+'</b><small>'+(SAY[o.value][2]||SAY[o.value][0])+'</small></span></button>').join('');
  maps.onclick=e=>{const b=e.target.closest('[data-m]');if(!b||realm.disabled)return;realm.value=b.dataset.m;realm.dispatchEvent(new Event('change',{bubbles:true}));sync()};
- // ---------- ship preview: the ship you really fly, same voxels as in the arena ----------
- let shipKey='';
- function ship(){const cv=$('shipCv');if(!cv||!SHIP.vox)return;const col=C[0],id=SHIP.mine(),k=id+col;if(k===shipKey)return;shipKey=k;if(HULL.show(cv,id,col,-.45,1,.62))return;
-  const f=SHIP.vox(id),q=cv.getContext('2d'),dim=(h,m)=>'rgb('+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(h.slice(i,i+2),16)*m)))+')',P={w:'#ecebe6',l:'#c8c8cc',k:'#2a2c38',c:'#35588a',g:'#7d818f',d:0,p:0,s:0,e:0};q.clearRect(0,0,156,80);
-  for(let z=0;z<7;z++)for(let y=0;y<5;y++)for(let x=-11;x<=11;x++){const v=f(x,y,z);if(!v||v===' ')continue;const h=P[v]||col,m=v==='d'?.62:v==='e'||v==='s'?1.25:1,X=78+x*6-3,Y=40+z*4-y*7;q.fillStyle=dim(h,m);q.fillRect(X,Y,6,4);q.fillStyle=dim(h,m*.62);q.fillRect(X,Y+4,6,7)}}
+ // ---------- behind it all: the picture of the map, soft, until its 3D world is built (or for good where there is no 3D) ----------
+ const shot=document.createElement('div');shot.id='shot';$('fade').before(shot);let backK='';
+ function back(){const menu=!playing,on=menu&&!view?.ready(),k=on+realm.value+menu+!view;if(k===backK)return;backK=k;shot.classList.toggle('on',on);shot.hidden=!menu;if(on)shot.style.backgroundImage='url('+SHOTS[realm.value]+')';$('arena').style.visibility=menu&&!view?'hidden':''}
+ // ---------- your ship: the one you really fly, turning slowly. A picture that takes too long to draw stands still ----------
+ let shipKey='',shipT=0,shipSlow=0;
+ function ship(t=0){const cv=$('shipCv');if(!cv)return;const col=C[0],id=SHIP.mine(),k=id+col;if(k===shipKey&&!t)return;const t0=performance.now();if(!SHIP.picture(cv,id,col,-.5+.5*Math.sin(t/2600),.5)){if(!cv.hidden){cv.hidden=true;cv.insertAdjacentHTML('afterend',pix('ship'))}return}if(k===shipKey)shipSlow+=performance.now()-t0>7?1:-shipSlow;shipKey=k}
+ function shipTurn(t){requestAnimationFrame(shipTurn);back();if(playing||A.rm||shipSlow>3||t-shipT<32||document.hidden||!shipKey||onlineMode||document.querySelector('dialog[open]'))return;shipT=t;ship(t)}
+ requestAnimationFrame(shipTurn);
  // ---------- loadout + tutorial: only there when those parts of the game are ----------
  const icon=i=>typeof i==='function'?icon(i()):typeof i!=='string'?i?.px?'<img alt="" src="'+i.url(32)+'">':'':i[0]==='<'?i:UIP.icons[i]?pix(i):ICONS[i]?'<img alt="" src="'+ICONS[i].url(32)+'">':/^(data:|blob:)/.test(i)?'<img alt="" src="'+i+'">':ue(i);
  function extras(){const L=typeof LOADOUT!=='undefined'&&LOADOUT?.openPicker?LOADOUT:null,T=typeof TUTOR!=='undefined'&&TUTOR?.open?TUTOR:null,lb=$('loadBtn'),tb=$('tutBtn');
   lb.hidden=!L;tb.hidden=!T||onlineMode;
   if(L){const g=L.get()||{},u=(L.ULTS||[]).find(x=>x.id===g.ult),t=(L.TACS||[]).find(x=>x.id===g.tac);
-const n=L.cls(g.ship).name;set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><span class="ldi">'+icon(t?.icon)+'</span><span class="shT"><small>Class</small><b>'+n+'</b></span>');lb.setAttribute('aria-label','Ship class: '+n+', '+(u?.name||'ultimate')+' and '+(t?.name||'tactical')+'. Change');lb.title=n+': '+(u?.name||'')+' + '+(t?.name||'')}
-  if(T){const S=UIP.profile.S,fresh=!S.tut&&!S.matches;set(tb,pix('question')+'<span>TUTORIAL</span>');tb.classList.toggle('new',fresh);tb.title=fresh?'New here? Start with this':'Learn how to play'}}
+const c=L.cls(g.ship),n=c.name,row=(x,l)=>'<span class="ldr"><span class="ldi">'+icon(x?.icon)+'</span><span><small>'+l+'</small><b>'+ue(x?.name||'None')+'</b></span></span>';set(lb,'<span class="shC"><b>'+n+'</b><small>'+c.role+'</small><i>Change</i></span>'+row(u,'Ultimate')+row(t,'Tactical'));lb.setAttribute('aria-label','Ship class: '+n+', '+(u?.name||'ultimate')+' and '+(t?.name||'tactical')+'. Change');lb.title=c.desc}
+  if(T){const S=UIP.profile.S,fresh=!S.tut&&!S.matches;set(tb,pix('question')+'<span>Tutorial</span>');tb.classList.toggle('new',fresh);tb.title=fresh?'New here? Start with this':'Learn how to play'}}
  $('loadBtn').onclick=()=>LOADOUT.openPicker();$('tutBtn').onclick=()=>{ac??=new AudioContext();ac.resume();TUTOR.open()};
  // ---------- the Windows app, for people who play in a browser on a computer (not inside the app itself, not on phones) ----------
- {const x=$('getExe');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Download for Windows</span><small>.exe · 2 MB</small>';
-  x.hidden=!!window.chrome?.webview||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ {const x=$('getExe');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Windows app</span>';
+  x.title='Download for Windows (.exe, 2 MB)';x.setAttribute('aria-label',x.title);x.hidden=!!window.chrome?.webview||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
   x.onclick=()=>UIP.toast('star','DOWNLOADING','Open SwarmArena.exe. If Windows asks: More info, then Run anyway')}
  // ---------- value cards + match options dialog ----------
  const dlg=$('optDlg'),box=dlg.querySelector('.moBody');
@@ -60,18 +48,26 @@ const n=L.cls(g.ship).name;set(lb,'<span class="ldi">'+icon(u?.icon)+'</span><sp
  $('optClose').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();else setTimeout(sync,0)});dlg.addEventListener('change',()=>setTimeout(sync,0));
  const card=(id,lab,val,tip)=>{const b=$(id);set(b,'<small>'+lab+'</small><b>'+ue(val)+'</b>');b.title=tip;b.setAttribute('aria-label',lab+': '+val+'. '+tip)};
  function sync(){if(playing)return;const c=RULES.cur(),m=RULES.modeInfo(),guest=Net.role==='client';
-  for(const b of maps.children){const on=b.dataset.m===realm.value;b.setAttribute('aria-pressed',on);b.disabled=guest;if(on)$('mapName').textContent=b.title}
+  for(const b of maps.children){const on=b.dataset.m===realm.value;b.setAttribute('aria-pressed',on);b.disabled=guest;if(on){$('mapName').textContent=b.title;set($('mapSay'),'<b>'+SAY[b.dataset.m][0]+'</b> '+SAY[b.dataset.m][1]);main.style.setProperty('--ev',MAPEV[b.dataset.m].col)}}
   for(const b of $('seats').children){b.setAttribute('aria-pressed',b.classList.contains('active'));b.disabled=guest}for(const b of $('netBar').children)b.setAttribute('aria-pressed',b.classList.contains('on'));FPV.seg();
   for(const b of $('modeGrid').children){const on=b.dataset.mode===c.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
   $('modeSay').textContent=rulesDesc();
-  const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards'].filter(Boolean);
+  const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards',!(c.brk??1)&&'No ship breaking'].filter(Boolean);
   card('modeBtn','Mode',m.name,m.desc);card('botBtn','Bots',c.mode==='practice'?'None':RULES.diffInfo(getDifficulty()).name,'How good the bots are');card('rndBtn','Rounds',cfg.rounds||5,'Rounds in a match');
   card('moreBtn','More',more.length>1?more.length+' changed':more[0]||'Standard',more.join(', ')||'Run modifier, two players on one screen, balls, items, hazards');
   main.classList.toggle('res',!/^\s*(SOLO|ONLINE)/.test($('mode').textContent));main.classList.toggle('lob',onlineMode&&!!Net.role);
-  extras();ship()}
+  extras();ship();free=null}
  {const r=renderLobby;renderLobby=function(){const x=r.apply(this,arguments);sync();return x}}
  new MutationObserver(()=>setTimeout(sync,0)).observe($('mode'),{childList:true,characterData:true,subtree:true});
  $('sheet').addEventListener('close',()=>setTimeout(sync,0));realm.addEventListener('change',()=>setTimeout(sync,0));main.addEventListener('click',()=>setTimeout(sync,0));addEventListener('focus',()=>setTimeout(sync,0));document.addEventListener('close',()=>setTimeout(sync,0),true);
+ new MutationObserver(()=>{if(!main.hidden){shipKey='';free=null}}).observe(main,{attributes:true,attributeFilter:['hidden']});
  fit();sync();setTimeout(sync,0);setTimeout(sync,600);
- return {sync,fit,options}
+ // ---------- the arena of the chosen map as a living background: a slow, low flight round it. It sits in the free space between the columns ----------
+ const YAW={Glacier:300,Volcano:60};
+ function room3(){const w=innerWidth,h=innerHeight,q=s=>main.querySelector(s).getBoundingClientRect(),hp=main.classList.contains('hp'),L=q('.hCol'),M=q('#maps'),R=q(onlineMode?'#netPanel':'.hShip');
+  free=hp?{x:w/2,y:Math.max(110,(70+Math.min(...[...main.querySelectorAll('h1,.hMap,#netBar')].map(e=>e.getBoundingClientRect()).filter(r=>r.height).map(r=>r.top)))/2),r:w*.5,w,h}:{x:(L.right+(R.width?R.left:w))/2,y:(q('.hTop').bottom+M.top)/2+h*.03,r:Math.max(((R.width?R.left:w)-L.right)*.55,h*.36),w,h}}
+ function cam(c,look,dt,calm){if(!free||free.w!==innerWidth||free.h!==innerHeight)room3();if(!calm)ang+=dt*.022;
+  const y=(YAW[realm.value]||0)*Math.PI/180+ang,e=.27+(calm?0:.05*Math.sin(ang*3)),D=1500,d=Math.cos(e)*D,f=free,p=2*f.r*D/(610*f.h),fov=Math.max(32,Math.min(82,2*Math.atan(1/p)*180/Math.PI)),P=c.projectionMatrix;
+  c.position.set(Math.sin(y)*d,Math.sin(e)*D,Math.cos(y)*d);look.set(0,0,0);c.up.set(0,1,0);if(Math.abs(c.fov-fov)>.01){c.fov=fov;c.updateProjectionMatrix()}P.elements[8]=1-2*f.x/f.w;P.elements[9]=2*f.y/f.h-1;c.projectionMatrixInverse.copy(P).invert()}
+ return {sync,fit,options,cam}
 })();

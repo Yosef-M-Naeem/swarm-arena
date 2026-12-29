@@ -77,7 +77,7 @@ const FPV=(()=>{
     g.globalAlpha=1}}
    // key reminder: one line right under the top panel, above every name tag
    const T=F.teach;if(T){if(room.ph==='play'&&!paused){T.moved+=Math.abs(p.u-T.u)>.2?1:0;if(Math.abs(p.u-T.u)>90&&T.t>clock+1.5){F.learned=true;T.t=clock+1.5}}
-    if(clock>T.t)F.teach=null;else{const all=[T.a,...T.b.split(' · ')].filter(Boolean),fit=W-24;let s=11,w;const wide=()=>all.reduce((a,t)=>a+capW(t,s)+18,14);while((w=wide())>fit&&s>7)s-=.5;const h=26*HUDZ,y=(W<=H?hud.evY||hud.btm:hud.btm)+7;g.globalAlpha=Math.min(1,(T.t-clock)*2);
+    if(clock>T.t)F.teach=null;else{const all=[T.a,...T.b.split(' · ')].filter(Boolean),fit=W-24;let s=11,w;const wide=()=>all.reduce((a,t)=>a+capW(t,s)+18,14);while((w=wide())>fit&&s>7)s-=.5;const h=26*HUDZ,y=(W<=H?hud.evY||hud.btm:hud.btm)+7+(clock<until&&note?26*HUDZ+5:0);g.globalAlpha=Math.min(1,(T.t-clock)*2);
      cached('teach',all+s,X-w/2,y,w,h,()=>{hplate(0,0,w,h);let x=16;all.forEach((t,i)=>{hcap(t,x,h/2,i?UI.ink:UI.acc,'left',s);x+=capW(t,s)+18;if(i<all.length-1)disc(x-9.5,h/2,1.4,UI.mute)})});g.globalAlpha=1}}
    // balls beside you that you cannot see: a soft arrow at the edge of the picture
    for(const b of room.balls){if(b.z>60||b.cap===0||b.vy<60||F.veiled(b))continue;const rel=Math.atan2(b.x-F.eye[0],-(b.y-F.eye[2]))-F.yaw,h=F.hf*.5*.94;if(Math.abs(rel)<h||Math.hypot(b.x-p.u,b.y-c.PY)>330)continue;

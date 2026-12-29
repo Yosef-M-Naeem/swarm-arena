@@ -167,7 +167,7 @@ const ODDS=[[72,25,3,0],[50,36,12,2],[30,40,24,6],[16,38,36,10],[6,30,44,20],[0,
 const newMods=()=>({width:0,reach:0,charge:0,speed:0,cool:0,rico:0,pulseR:0,shot:0,bomb:0,seek:0,dmg:0,slow:0,phoenix:0,coin:0,rr:0,fr:0,ban:3,stk:0,px:0,icap:0});
 const shieldR=p=>width(p)*2.5; // ultimate shield radius: 2.5 paddle half-widths
 const padLim=p=>Math.max(1,room.c.G-width(p)-10); // paddle never clips into the corner posts / goal wall
-const width=p=>room.c.PW*Math.max(.4,1+p.m.width+cardWid(p)),reach=p=>(width(p)+45+p.m.reach)*(cfg.magRad||1),pulseRange=p=>140*(1+p.m.pulseR)*(cfg.pulseRad||1),charge=p=>cfg.hold*Math.max(.25,1-p.m.charge),pulseCharge=p=>(cfg.pulseHold||.4)*Math.max(.25,1-p.m.charge);
+const width=p=>room.c.PW*Math.max(.4,(1+p.m.width+cardWid(p))*(1-BREAKER.STEP*(p.brk||0))),reach=p=>(width(p)+45+p.m.reach)*(cfg.magRad||1),pulseRange=p=>140*(1+p.m.pulseR)*(cfg.pulseRad||1),charge=p=>cfg.hold*Math.max(.25,1-p.m.charge),pulseCharge=p=>(cfg.pulseHold||.4)*Math.max(.25,1-p.m.charge);
 // Dynamic card effects that both host and guests compute from synced state (lives, taken, m, room.lv)
 function cardWid(p){let w=0;if(!p.taken?.size)return 0;if(p.lives===1&&has(p,'Cornered'))w+=.35;if(has(p,'Snowball'))w+=Math.min(.4,(p.m.stk||0)*.01);return w}
 function cardSpd(p){let s=1;if(!p.taken?.size)return 1;if(has(p,'Momentum'))s*=1+Math.min(.4,.04*((room?.lv||1)-1));if(p.lives===1&&has(p,'Cornered'))s*=1.3;if(has(p,'Heavy Core'))s*=.85;if(has(p,'Magnetic Boots'))s*=1.1;return s}
