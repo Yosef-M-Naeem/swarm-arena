@@ -582,7 +582,7 @@ function retroView(){
   if(t<4.5&&(podium.cf-=dt)<=0){podium.cf=.3;fxs.burst('paper',0,0,pod.position.y+26,{n:14,col:PC[podium.w],col2:0xf4f0e6,speed:130,up:430});fxs.burst('fine',0,0,pod.position.y+26,{n:18,col:PC[podium.w],col2:PAL.a,speed:120,up:380,grav:200,life:2});fxs.burst('glint',0,0,pod.position.y+20,{n:3,col:PAL.a,col2:0xffffff,r:46,up:120,life:1.3})}
   if(t>9.2){pod.remove(podium.ship);podium=null;pod.visible=false}}
  // ---------- replay recorder: the last few seconds of balls + paddles, kept client-side ----------
- const REC=[],RECMAX=4.2;let clip=null,pend=null,rp=null,lastF=null,photoF=null,hold=0,autoAt=0,evBuf=[],lastNow=0,orbitA=0;
+ const REC=[],RECMAX=4.2;let clip=null,pend=null,rp=null,lastF=null,photoF=null,hold=0,autoAt=0,evBuf=[],lastNow=0,orbitA=0,menuNow=false;
  const fol=new THREE.Vector3(),look2=new THREE.Vector3(),camUp=new THREE.Vector3(0,1,0),Yax=new THREE.Vector3(0,1,0),sph=new THREE.Spherical();
  // Snapshots are kept in a pool and written over: a long round with many balls must not leave thousands of objects behind. keep = part of the clip.
  const POOL=[],free=f=>{if(!f.keep&&POOL.length<400)POOL.push(f)},copyBall=(()=>{try{return new Function('o','b',Object.keys(BALL0).map(k=>'o.'+k+'=b.'+k).join(';'))}catch{return Object.assign}})(),PK=['u','vu','aim','mag','pulse','lives','disabled','ch','guard'];
@@ -636,6 +636,7 @@ function retroView(){
   for(let i=0;i<N;i++){const pin=(x,y,z)=>{const [wx,wz]=toW(i,x,y);markers.push([wx,wz,z])};
    for(let h of [0,90])pin((A+60)*TAN,A+60,h);pin(0,A+64,50)}
   const menu=!playing,wide=W/H>=.9;
+  menuNow=menu;
   const top=H*(menu?.08:.17),bottom=H-(menu?H*.08:Math.min(60,Math.max(40,H*.08)));
   let shift=0;
   const fits=dist=>{
@@ -901,11 +902,12 @@ function retroView(){
   if(yaw){camera.position.applyAxisAngle(Yax,yaw);look2.applyAxisAngle(Yax,yaw);camera.up.applyAxisAngle(Yax,yaw)}
   if(!redM&&playing&&mode==='follow'&&SB.length){let sx=0,sz=0;for(const b of SB){sx+=b.x;sz+=b.y}vec.set(sx/SB.length*.12,0,sz/SB.length*.1).clampLength(0,70);fol.lerp(vec,Math.min(1,rdt*2))}else fol.multiplyScalar(1-Math.min(1,rdt*2));
   camera.position.add(fol);look2.add(fol);
+  if(menuNow&&!rp&&!photo&&!playing)HOME.cam(camera,look2,rdt,redM);
   if(rp){const k=Math.min(1,rp.t*2)*.22;vec.set(rp.c.x,0,rp.c.y);look2.lerp(vec,k);camera.position.lerp(vec,k*.7)}
   if(photo){const c=VFX.photoCam;vec.copy(camera.position).sub(look2);sph.setFromVector3(vec);sph.theta+=c.yaw;sph.phi=clamp(sph.phi+c.pitch,.08,1.45);sph.radius*=c.zoom;camera.position.copy(look2).add(vec.setFromSpherical(sph));camera.up.set(0,1,0)}
   if(shake>0&&VFX.opt.shake&&!redM&&!photo){const k=shake*8*VFX.opt.shake;camera.position.add(vec.set((Math.random()-.5)*k,(Math.random()-.5)*k,(Math.random()-.5)*k))}
   camera.lookAt(look2);camera.updateMatrixWorld();
-  const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,redM?0:shake*VFX.opt.shake,redM,world);const inNow=fpNow&&!FPV.chase;if(inNow)cock.update(rdt,dayV,redM,VFX.opt.shake);else if(FPV.was){cock.hide();if(!fpNow){camera.near=10;camera.rotation.order='XYZ';fit()}}
+  const fpNow=!rp&&FPV.on();if(fpNow)FPV.camera(camera,rdt,fl,redM?0:shake*VFX.opt.shake,redM,world);const inNow=fpNow&&!FPV.chase;if(inNow)cock.update(rdt,dayV,redM,VFX.opt.shake);else if(FPV.was){cock.hide();if(!fpNow){camera.near=10;camera.rotation.order='XYZ';fit();if(menuNow&&!playing){HOME.cam(camera,look2,0,redM);camera.lookAt(look2);camera.updateMatrixWorld()}}}
   FPV.was=fpNow;if(inNow){seats[0].ship.visible=seats[0].field.visible=deco[0].ice.visible=false;if(deco[0].hat){deco[0].hat.visible=false;for(const o of deco[0].sr)o.visible=false}}
   world.updateMatrixWorld(true);eyeL.copy(camera.position).applyMatrix4(vecM.copy(world.matrixWorld).invert());
   fxF.SB=SB;fxF.SP=SP;fxF.live=!F&&dtv>0;fxF.playing=playing;fxF.px=finalU.uLow.value.y*.5*camera.projectionMatrix.elements[5];fxF.dir=room.me?.dir||1;fxF.calm=fxF.thin=VFX.thin;fxs.frame(photo?0:rp?rdt*rp.sp:dtv,fxF);

@@ -108,7 +108,7 @@ const HULL=(()=>{
   return st={cv,r,sc,cam,g:new THREE.Group(),mat:lin(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:0}),1),glow:lin(new THREE.MeshBasicMaterial({vertexColors:true})),key:'',ship:null}}
  // draw ship id in colour col on canvas cv, turned by a (radians), wide = its width compared to normal
  function show(cv,id,col,a=-.5,wide=1,up=.5){try{const s=stage(),w=cv.width,h=cv.height,k=id+col;if(s.key!==k){if(s.ship){s.sc.remove(s.ship);s.ship.traverse(o=>o.geometry?.dispose())}s.sc.add(s.ship=make(id,col,s.mat,s.glow));s.key=k}
-   s.ship.scale.set(wide,1,1);s.ship.rotation.y=a+Math.PI;s.ship.position.y=4;s.cam.aspect=w/h;const D=168*(w/h>2.3?.7+.36*Math.abs(Math.sin(a)):Math.max(1,1.85/(w/h)));s.cam.position.set(0,D*Math.sin(up),D*Math.cos(up));s.cam.lookAt(0,7,0);s.cam.updateProjectionMatrix();s.r.setSize(w,h,false);s.r.render(s.sc,s.cam);
+   s.ship.scale.set(wide,1,1);s.ship.rotation.y=a+Math.PI;s.ship.position.y=4;s.cam.aspect=w/h;const D=168*(w/h>2.3?.7+.36*Math.abs(Math.sin(a)):Math.max(1,1.85/(w/h)));s.cam.position.set(0,D*Math.sin(up),D*Math.cos(up));s.cam.lookAt(0,7,0);s.cam.updateProjectionMatrix();if(s.cv.width!==w||s.cv.height!==h)s.r.setSize(w,h,false);s.r.render(s.sc,s.cam);
    const x=cv.getContext('2d');x.clearRect(0,0,w,h);x.drawImage(s.cv,0,0);return true}catch(e){return false}}
  function pic(id,col,w=156,h=80){const k=[id,col,w,h].join();if(!cache.has(k)){if(cache.size>40)cache.clear();const cv=document.createElement('canvas');cv.width=w;cv.height=h;show(cv,id,col,-.45,1,.62);cache.set(k,cv.toDataURL())}return cache.get(k)}
  return {kit,build,make,show,pic,has:id=>id[0]==='#'||!!B[id]}

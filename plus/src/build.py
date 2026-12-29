@@ -6,33 +6,20 @@ head=ln(1,49)
 import base64
 FONT="@font-face{font-family:Space;font-weight:300 700;src:url(data:font/woff2;base64,"+base64.b64encode(open('fonts/space.woff2','rb').read()).decode()+") format('woff2')}" # Space Grotesk, all weights (OFL, fonts/OFL.txt)
 # ---- UI head (UI agent): the page CSS and markup are rebuilt from scratch; only the embedded @font-face lines are kept ----
-GLYPHS={'A':'01110 10001 10001 11111 10001 10001 10001','E':'11111 10000 10000 11110 10000 10000 11111','M':'10001 11011 10101 10101 10001 10001 10001',
-'N':'10001 10001 11001 10101 10011 10001 10001','R':'11110 10001 10001 11110 10100 10010 10001','S':'01111 10000 10000 01110 00001 00001 11110',
-'W':'10001 10001 10001 10101 10101 10101 01010','P':'11110 10001 10001 11110 10000 10000 10000','L':'10000 10000 10000 10000 10000 10000 11111','U':'10001 10001 10001 10001 10001 10001 01110'}
-def pixsvg(lines,cls='logo',W=30):
-  # Voxel title: each lit pixel is a block with a dark extruded side and a soft drop shadow, merged into row runs.
-  shadow,side,face=[],[],[]
-  for row,(word,fc,sc) in enumerate(lines):
-    oy=row*9
-    for k,ch in enumerate(word):
-      rows=GLYPHS[ch].split()
-      for y,bits in enumerate(rows):
-        x=0
-        while x<5:
-          if bits[x]=='1':
-            e=x
-            while e<5 and bits[e]=='1':e+=1
-            X=k*6+x;Y=oy+y;w=e-x
-            shadow.append('<rect x="%g" y="%g" width="%d" height="1"/>'%(X+.55,Y+.95,w))
-            side.append('<rect x="%g" y="%g" width="%d" height="1" fill="%s"/>'%(X,Y+.42,w,sc))
-            face.append('<rect x="%d" y="%d" width="%d" height="1" fill="%s"/>'%(X,Y,w,fc[0] if y<4 else fc[1]))
-            x=e
-          else:x+=1
-  h=len(lines)*9-1
-  return ('<svg class="%s" viewBox="0 0 %d %g" shape-rendering="crispEdges" aria-hidden="true"><g fill="#000" opacity=".45">%s</g><g>%s</g><g>%s</g></svg>'
-          %(cls,W,h+.2,''.join(shadow),''.join(side),''.join(face)))
-LOGO=pixsvg([('SWARM',('#f4efe3','#c9c2b2'),'#4d4b5e'),('ARENA',('#f3c25e','#d9902f'),'#6b4316')])
-PLUSLOGO=pixsvg([('PLUS',('#a9d6e8','#7fb3cc'),'#2f4c5e')],'plusLogo',24)
+# Title: every letter is one thick smooth line with cut corners, on a dark body, two-tone like the old arcade signs.
+GLYPHS={'S':(18,'M15 3H6L3 6V9L6 12H12L15 15V18L12 21H3'),'W':(26,'M3 3V18L6 21H10L13 18V8M13 18L16 21H20L23 18V3'),'A':(18,'M3 21V7L7 3H11L15 7V21M3 14.500H15'),'R':(18,'M3 21V3H12L15 6V10.500L12 13.500H3M10 13.500L15 21'),
+'M':(26,'M3 21V6L6 3H10L13 6V16M13 6L16 3H20L23 6V21'),'E':(17,'M14.500 3H6L3 6V18L6 21H14.500M3 12H13'),'N':(18,'M3 21V3L15 21V3'),'P':(18,'M3 21V3H12L15 6V11.500L12 14.500H3'),'L':(16,'M3 3V18L6 21H13.500'),'U':(18,'M3 3V18L6 21H12L15 18V3')}
+def logosvg(word,cls,face,side):
+  x=0;d=''
+  for ch in word:
+    w,p=GLYPHS[ch];d+='<path transform="translate(%g)" d="%s"/>'%(x,p.replace('.500','.5'));x+=w+2
+  g='g'+word
+  return ('<svg class="%s" viewBox="-1 -1 %g 29" aria-hidden="true"><defs><linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24"><stop offset="0" stop-color="%s"/><stop offset=".52" stop-color="%s"/><stop offset=".53" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient><g id="%s">%s</g></defs>'
+    '<g fill="none" stroke-width="5.6" stroke-linejoin="round" stroke-linecap="butt"><use href="#%s" y="2.700" stroke="%s"/><use href="#%s" y="1.400" stroke="%s"/><use href="#%s" stroke="url(#%s)"/></g></svg>'
+    %(cls,x,g,*face,'p'+word,d,'p'+word,side,'p'+word,side,'p'+word,g))
+LOGO=logosvg('SWARM','logo',('#fffaf0','#f0e9da','#d9d0bd','#c3b9a5'),'#3c3a4c')+logosvg('ARENA','logo',('#ffd98a','#f3bd58','#e2a03c','#cf8628'),'#5f3a12')
+PLUSLOGO=logosvg('PLUS','plusLogo',('#cfeaf5','#a9d6e8','#8cc2d8','#79b0c8'),'#24414f')
+SHOTS={n:'data:image/webp;base64,'+base64.b64encode(open('shots/'+n+'.webp','rb').read()).decode() for n in ('Space','Jungle','Desert','Glacier','Volcano','Reef','City','Moon')} # real pictures of the maps, 16:9
 # ---- What's new: every DONE line of plus/features/*.md, embedded at build time ----
 import glob,os,json
 PLUS_LOG={}
@@ -215,15 +202,16 @@ markup=('<canvas id="stage" hidden></canvas><div id="fade" hidden></div><canvas 
  '<div id="loadout"></div>'
  '<dialog id="draft"><div id="reason"></div><h2>CHOOSE AN UPGRADE</h2><div id="cards"></div><div class="hint"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or tap a card</span><span>·</span><span>each card is offered once</span><span>·</span><span>rarer cards in later rounds</span></div></dialog>\n'
  '<main>'
- '<div class="hTop"><button id="profChip" type="button" title="Your profile"></button><button id="statBtn" type="button" title="Your stats"></button><button id="shipBtn" type="button" title="Design your own ship"></button><button id="loadBtn" type="button" title="Choose your ultimate and tactical" hidden></button></div>'
- '<div class="hCol"><h1 aria-label="Swarm Arena Plus">'+LOGO+PLUSLOGO+'</h1><div class="hSay"><div id="mode">SOLO</div><p id="desc"></p></div>'
+ '<div class="hTop"><h1 aria-label="Swarm Arena Plus">'+LOGO+PLUSLOGO+'</h1><button id="statBtn" type="button" title="Your stats"></button><button id="profChip" type="button" title="Your profile"></button></div>'
+ '<div class="hCol"><div class="hSay"><div id="mode">SOLO</div><p id="desc"></p></div><div class="hMap"><b id="mapName"></b><p id="mapSay"></p></div>'
  '<div id="netBar" class="seg wide" role="group" aria-label="Play solo or online"><button id="soloTab" type="button" class="on">SOLO</button><button id="onlineTab" type="button">ONLINE</button></div>'
- '<div class="field stack" id="mapField"><span class="lab">Map <b id="mapName"></b></span><div id="maps" role="group" aria-label="Map"></div><select id="realm" aria-label="Map" hidden><option value="Space">Space</option><option value="Jungle">Jungle</option><option value="Desert">Desert</option><option value="Glacier">Glacier</option></select></div>'
- '<div class="hRow"><div class="field stack"><span class="lab">Players</span><div id="matchSetup"><div id="seats" class="seg wide" role="group" aria-label="Players"><button type="button" onclick="selectCount(2)">2</button><button type="button" onclick="selectCount(4)">4</button><button type="button" onclick="selectCount(6)">6</button><button type="button" onclick="selectCount(8)" class="active">8</button></div></div></div>'
- '<div class="field stack" id="viewField"><span class="lab">View</span><div id="viewSeg" class="seg wide" role="group" aria-label="View"><button type="button" data-v="fixed">ARENA</button><button type="button" data-v="chase">3RD PERSON</button><button type="button" data-v="first">1ST PERSON</button></div></div></div>'
- '<div class="hCards" role="group" aria-label="Match options"><button id="modeBtn" type="button" data-opt="modeGrid"></button><button id="botBtn" type="button" data-opt="ruleDiff"></button><button id="rndBtn" type="button" data-opt="roundsField"></button><button id="moreBtn" type="button" data-opt="runField"></button></div>'
- '<div class="hGo"><button class="primary" id="go" type="button"><span>PLAY SWARM</span>'+pix_arrow+'</button><button id="tutBtn" type="button" hidden></button></div><a id="getExe" href="https://yosef-m-naeem.github.io/swarm-arena/plus/SwarmArena.exe" download="SwarmArena.exe" hidden></a></div>'
+ '<div class="hGo"><button class="primary" id="go" type="button"><span>PLAY SWARM</span>'+pix_arrow+'</button><button id="tutBtn" type="button" hidden></button><a id="getExe" href="https://yosef-m-naeem.github.io/swarm-arena/plus/SwarmArena.exe" download="SwarmArena.exe" hidden></a></div>'
+ '<div class="hSet"><div class="hRow"><div class="field stack"><span class="lab">Players</span><div id="matchSetup"><div id="seats" class="seg wide" role="group" aria-label="Players"><button type="button" onclick="selectCount(2)">2</button><button type="button" onclick="selectCount(4)">4</button><button type="button" onclick="selectCount(6)">6</button><button type="button" onclick="selectCount(8)" class="active">8</button></div></div></div>'
+ '<div class="field stack" id="viewField"><span class="lab">View</span><div id="viewSeg" class="seg wide" role="group" aria-label="View"><button type="button" data-v="fixed">Arena</button><button type="button" data-v="chase">3rd person</button><button type="button" data-v="first">1st person</button></div></div></div>'
+ '<div class="hCards" role="group" aria-label="Match options"><button id="modeBtn" type="button" data-opt="modeGrid"></button><button id="botBtn" type="button" data-opt="ruleDiff"></button><button id="rndBtn" type="button" data-opt="roundsField"></button><button id="moreBtn" type="button" data-opt="runField"></button></div></div></div>'
+ '<div class="hShip" role="group" aria-label="Your ship"><button id="shipBtn" type="button" title="Design your own ship"></button><button id="loadBtn" type="button" title="Choose your ultimate and tactical" hidden></button></div>'
  '<div id="netPanel" hidden><h2>ONLINE</h2><div id="netForm"><label class="lab" for="nick">Your name</label><input id="nick" maxlength="8" placeholder="PLAYER" autocomplete="off"><button id="hostBtn" type="button" class="primary sm">HOST A LOBBY</button><label class="lab" for="joinCode">Have a code?</label><div class="row"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="joinBtn" type="button">JOIN</button></div></div><div id="lobby"></div><div id="netStatus" role="status"></div><button id="netLeave" type="button" hidden>LEAVE LOBBY</button></div>'
+ '<div class="field stack" id="mapField"><div id="maps" role="group" aria-label="Map"></div><select id="realm" aria-label="Map" hidden><option value="Space">Space</option><option value="Jungle">Jungle</option><option value="Desert">Desert</option><option value="Glacier">Glacier</option></select></div>'
  '<div class="hBot"><div id="hub" role="toolbar" aria-label="Menus"></div><footer aria-label="Controls"></footer></div></main>\n'
  +NAV+
  '<div id="toasts" role="status" aria-live="polite" popover="manual"></div><div id="feed" aria-hidden="true"></div>'
@@ -245,7 +233,7 @@ paint=ln(463,501).replace("line(-170,520,170,520,c,5);neon(-164,558,164,558,c,4)
 hud=ln(503,593)
 theme=ln(594,596).replace("cache=''});","cache='';ensureView()});")
 lic='\n'.join(L[1050:])
-js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('icons.js'),P('mapev.js'),P('ev_storm.js'),P('breaker.js'),P('loadout.js'),P('hulls.js'),P('hullform.js'),g1,P('audio.js'),P('p3.js'),P('fpv.js'),P('cockpit.js'),P('controls.js'),P('nav.js'),P('hud.js'),P('gfx.js'),P('world.js'),P('ads.js'),P('lands.js'),P('fx.js'),P('ev_wild.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('tutor.js'),P('home.js'),P('p5.js')])
+js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('icons.js'),P('mapev.js'),P('ev_storm.js'),P('breaker.js'),P('loadout.js'),P('hulls.js'),P('hullform.js'),g1,P('audio.js'),P('p3.js'),P('fpv.js'),P('cockpit.js'),P('controls.js'),P('nav.js'),P('hud.js'),P('gfx.js'),P('world.js'),P('ads.js'),P('lands.js'),P('fx.js'),P('ev_wild.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('ui_plus.js'),P('tutor.js'),'const SHOTS='+json.dumps(SHOTS)+';\n'+P('home.js'),P('p5.js')])
 out=head+'\n'+three+'\n'+js+'\n'+lic
 open('Swarm_Arena.html','w',encoding='utf-8').write(out)
 open('check.js','w').write(js.replace('</script><script>','').replace('</script></html>',''))

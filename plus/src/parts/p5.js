@@ -76,7 +76,7 @@ function frame(now){
  squash=sin(cfg.angle*tau/360);tilt=cos(cfg.angle*tau/360);squashFx=squash;
  scale=Math.min(W*(playing?.94:portrait?.94:.61)/1250,H*(playing?.86:portrait?.45:.74)/(1280*squash+90*tilt));
  let key=[playing,cfg.angle,W,H].join();const real=!!view;
- $('stage').hidden=!real;$('fade').hidden=playing||!real;
+ $('stage').hidden=!real;$('fade').hidden=playing;
  if(!view){$('depth').disabled=true;$('depth').textContent='2D'}if(!real&&cache!==key){paint();cache=key}
  g.setTransform(1,0,0,1,0,0);if(real)g.clearRect(0,0,cv.width,cv.height);else g.drawImage(back,0,0);g.setTransform(d,0,0,d,0,0);
  let f=room.fuse,phase=f*1.25+f*f*.32,red=f>0&&phase%1<.4;
