@@ -118,7 +118,7 @@ function netLeave(){
  colPick.want=colPick.mine!=null?{0:colPick.mine}:{};
  room.seats=room.seats.map(()=>null);applyIdentity();renderLobby()
 }
-async function netOpen(asHost,forced){ // forced: lobby code chosen by host migration (social.js)
+async function netOpen(asHost,forced,again){ // forced: lobby code chosen by host migration (social.js); again: second try of a join that got no answer
  ac??=new AudioContext();
  const code=forced||(asHost?mkCode():$('joinCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''));
  if(!asHost&&code.length<4){setStatus('Type the lobby code first.');return}
@@ -132,7 +132,7 @@ async function netOpen(asHost,forced){ // forced: lobby code chosen by host migr
  if(Net.code!==code){link.close();return}
  Net.link=link;
  if(asHost){netSet({h:1,v:NETV,nick:myNick()});netLobby();setStatus('Share the code. Friends pick ONLINE, type it and press JOIN.')}
- else{netSet({g:1,v:NETV,nick:myNick(),cp:colPick.mine,shp:SHIP.mine(),ld:LOADOUT.net()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&!Net.hostSeen){netLeave();setStatus('No lobby found with code '+code+'.')}},10000)}
+ else{netSet({g:1,v:NETV,nick:myNick(),cp:colPick.mine,shp:SHIP.mine(),ld:LOADOUT.net()});Net.joinT=setTimeout(()=>{if(Net.role==='client'&&Net.seat==null){const seen=Net.hostSeen;if(!again&&!forced)return netOpen(false,code,1);netLeave();setStatus(seen?'The lobby did not answer. Press JOIN again.':'No lobby found with code '+code+'.')}},again||forced?10000:5000)}
  renderLobby()
 }
 function netPeers(list){
@@ -225,7 +225,7 @@ function guestPeers(list){
  if(!host){
   if(Net.hostSeen&&!Net.hostGoneT)Net.hostGoneT=setTimeout(()=>{Net.hostGoneT=0;if(Net.role!=='client')return;const was=playing;netLeave();if(was)mode(false);setStatus('The host left the lobby.')},4000);
   return}
- clearTimeout(Net.hostGoneT);Net.hostGoneT=0;Net.hostSeen=true;clearTimeout(Net.joinT);
+ clearTimeout(Net.hostGoneT);Net.hostGoneT=0;Net.hostSeen=true;if(Net.seat!=null)clearTimeout(Net.joinT);
  const st=host.st,lob=st.lob;if(!lob||typeof lob!=='object')return;
  const no=(lob.no||[]).find(x=>x[0]===Net.myId);if(no){netLeave();setStatus(String(no[1]).slice(0,120));return}
  if(host.st.v!==NETV){netLeave();setStatus(NETV_TXT);return}

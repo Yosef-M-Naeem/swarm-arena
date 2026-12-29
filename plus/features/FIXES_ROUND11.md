@@ -15,3 +15,4 @@
 15. DONE A rare MADE BY GOCHILA ad on every map: airship, seaplane, rocket, moon flag, balloons, ski plane, dragon, helicopter
 16. DONE Faster with many balls in play
 17. DONE The three classes are closer in strength
+18. DONE Joining a friend's lobby tries again by itself when the first try gets lost
