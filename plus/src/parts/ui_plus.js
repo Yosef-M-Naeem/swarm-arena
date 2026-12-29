@@ -230,7 +230,7 @@ const UIP=(()=>{
   return '<h3>Music</h3>'+(sg.length?'<div class="jl">'+sg.map(([k,n],i)=>'<button data-x="song:'+ue(k)+'" class="'+(juke.on===k?'on':'')+'" aria-pressed="'+(juke.on===k)+'"><em>'+String(i+1).padStart(2,'0')+'</em>'+pix(juke.on===k?'pause':'play')+'<span>'+ue(n)+'</span>'+(P.songs[k]?'':'<small>NEW</small>')+'</button>').join('')+'</div>'+(juke.on?'<button class="ghost" data-x="stop">Back to the normal soundtrack</button>':''):'<p class="hint">No tracks found.</p>')+
    '<h3>Sound effects</h3><div class="sfxg">'+sfxList().map(([k,n])=>'<button data-x="sfx:'+ue(k)+'">'+pix('play')+'<span>'+ue(n)+'</span></button>').join('')+'</div><p class="hint">Volumes live in Settings → Game &amp; Audio. '+CTL.glyph('sound')+' mutes everything.</p>'}
  // ---------- how to play ----------
- function helpHTML(){const k=a=>CTL.glyph(a);
+ function helpHTML(){const T=isTouch()?{move:'Dragging',look:'your thumb',camMode:'The camera button'}:{},k=a=>T[a]||CTL.glyph(a);
   return '<button class="primary sm" data-x="tut">'+pix('play')+' START THE TUTORIAL</button><p class="hint">Short lessons. You learn by doing, and you can pick any one.</p>'+
   '<ol class="howto">'+[
    ['ball','Defend your goal','The bowl pours out balls. A ball in your goal costs a life.'],
