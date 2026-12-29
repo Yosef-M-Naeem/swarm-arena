@@ -9,7 +9,7 @@ const LOADOUT=(()=>{
   {id:'twin',name:'Twin',desc:'A second ship guards the other half.',bars:[3,4,3],icon:'lo_twin',time:()=>TWIN},
   {id:'over',name:'Overdrive',desc:'Shots charge at once. Every ball you hit or shoot is super hot.',bars:[5,2,3],icon:'lo_over',time:()=>OVER}];
  const TACS=[
-  {id:'smoke',name:'Smoke',desc:'A cloud hides the balls from a rival.',bars:[4,1,3],icon:'lo_smoke',cd:9},
+  {id:'smoke',name:'Smoke',desc:'A cloud hides the balls from a rival.',bars:[4,1,3],icon:'lo_smoke',cd:10.5},
   {id:'freeze',name:'Freeze',desc:'Ice locks the ship where it lands.',bars:[4,1,4],icon:'lo_freeze',cd:7.5},
   {id:'wall',name:'Wall',desc:'Bricks in front of you stop 3 balls.',bars:[1,5,2],icon:'lo_wall',cd:10},
   {id:'hook',name:'Hook',desc:'Yanks a ball to you, even a held one.',bars:[3,2,5],icon:'lo_hook',cd:16},
@@ -26,11 +26,11 @@ const LOADOUT=(()=>{
   {id:'rec',name:'Recharge',desc:'How soon magnet, pulse and tactical are back',f:(m,d)=>{m.cool+=.06*d}}];
  const CLASSES=[
   {id:'razor',name:'Razor',role:'Attack',desc:'Fast and slim. Strikes first.',ult:'over',tac:'dash',at:[8,2,4,7,4,5]},
-  {id:'bastion',name:'Bastion',role:'Defence',desc:'Wide and heavy. Nothing gets past.',ult:'shield',tac:'wall',at:[3,8,5,3,7,4]},
-  {id:'phantom',name:'Phantom',role:'Control',desc:'Long magnet. Now you see it...',ult:'twin',tac:'smoke',at:[6,4,8,4,3,5]},
+  {id:'bastion',name:'Bastion',role:'Defence',desc:'Wide and heavy. Nothing gets past.',ult:'shield',tac:'wall',at:[4,7,5,4,7,3]},
+  {id:'phantom',name:'Phantom',role:'Control',desc:'Long magnet. Now you see it...',ult:'twin',tac:'smoke',at:[6,5,7,4,3,5]},
   {id:'custom',name:'Custom',role:'Your own',desc:'Your body, your powers, your numbers.'}];
  const cls=k=>CLASSES.find(c=>c.id===k)||CLASSES[3];
- const OVER=7,OVC=3,TWIN=10,FREEZE=1.5,SMOKE=5.2,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
+ const OVER=7,OVC=3,TWIN=11.5,FREEZE=1.5,SMOKE=5.2,SMR=140,MINE=2.6,MR=165,HOOKR=520,DASHV=1700,ASSIST=42;
  const KIND=['shell','smoke','wall','mine','hook','curve'],tau2=Math.PI*2;
  const ult=id=>ULTS.find(u=>u.id===id)||ULTS[0],tac=id=>TACS.find(u=>u.id===id)||null,ti=id=>TACS.findIndex(u=>u.id===id);
  const rnd=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.floor(Math.random()*l.length)],R=Math.round,W=(r,s,x,y)=>Engine.toW(r.c,s,x,y),L=(r,s,x,y)=>Engine.toL(r.c,s,x,y);
@@ -174,6 +174,7 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
  const ICE=K(0xbfe6f6),ICE2=K(0xf2fbff),STEEL=K(0x3c4152),INK=K(0xf4f0e6),SM=[K(0xb9bcc6),K(0xa4a8b4),K(0xced0d6),K(0x9094a2)],o7=[],COL={smoke:SM[0],freeze:ICE,mine:STEEL};
  const twins=[],mem=new Map(),streak=[];let T=0;
  const twin=i=>twins[i]??=(()=>{const g=seats[i].ship.clone();g.traverse(o=>{if(o.isMesh){o.geometry=BREAKER.whole(o.geometry);o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.castShadow=false}});g.visible=false;seats[i].g.add(g);return {g,k:0,x:0}})();
+ {const q=seats[0].ship.children[0],m=new THREE.Mesh(q.geometry,q.material.clone());m.material.transparent=true;m.visible=false;world.add(m)} // never drawn: the twin's see-through shader is built with the others, not in the middle of a match
  const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
  return {
   fx(e){const [k,x,y,s]=e,pc=PC[s]||INK;
