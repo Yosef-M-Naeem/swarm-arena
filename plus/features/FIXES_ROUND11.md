@@ -16,3 +16,4 @@
 16. DONE Faster with many balls in play
 17. DONE The three classes are closer in strength
 18. DONE Joining a friend's lobby tries again by itself when the first try gets lost
+19. DONE The Windows app button on the start screen works again

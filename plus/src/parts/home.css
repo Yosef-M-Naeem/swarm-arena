@@ -11,7 +11,7 @@
 .seg.wide{display:flex;border-radius:var(--rad)}.seg.wide button{flex:1;min-height:36px;padding:0 6px;white-space:nowrap}
 .seg button:disabled{opacity:.45;cursor:default}
 main{position:fixed;left:0;top:0;width:calc(100vw/var(--hz));height:calc(100dvh/var(--hz));zoom:var(--hz);padding:18px 32px 12px;display:grid;grid-template:auto minmax(0,1fr) auto auto/380px minmax(0,1fr) 270px;gap:14px 24px;pointer-events:none}
-main button,main input,#netPanel{pointer-events:auto}
+main a,main button,main input,#netPanel{pointer-events:auto}
 main:not([hidden])~nav{zoom:var(--hz);top:18px;right:32px;gap:6px}
 /* top: the name of the game, and you */
 .hTop{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding-right:284px;min-width:0;height:44px}
