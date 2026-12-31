@@ -94,6 +94,7 @@ Engine.step=function(r){
    if(has(p,'Snowball')&&h%5===0&&(p.m.stk||0)<40){p.m.stk=(p.m.stk||0)+1;CXdirty=true}
    if(has(p,'Metronome')&&h%6===0)cxHot(r,b,p,s);
    else if(has(p,'Crit Lens')&&Math.random()<.2)cxHot(r,b,p,s);
+   if(h%8===0&&b&&!b.t&&!b.bomb)for(const n in BIO.RET)if(has(p,n)){b.t=BIO.RET[n];cxFx(r,s,'crit',b.x,b.y);break}
    if(has(p,'Mitosis')&&h%10===0)cxSplit(r,b,s)}
   else if(t==='g'){const s=e[3],dmg=e[4],a=e[5],v=r.P[s];if(!dmg||!v)continue;cc(v).lostLv=r.lv;
    if(has(v,'Spite')&&v.guard<3&&v.lives>0){v.guard++;cxFx(r,s,'shield')}
@@ -170,7 +171,7 @@ upgradeCard=function(i,j){
  if(c[3]>=10)h=h.replace(/(<svg[^>]*>)[\s\S]*?<\/svg>/,(m,a)=>a+'<circle cx="80" cy="55" r="51" opacity=".3" stroke-dasharray="2 7"/>'+cxArt(c[3],c[0])+'</svg>');
  const cls=(v.foil?.has(i)?' foil':'')+(k==='curse'?' cursed':'');
  if(cls)h=h.replace('<button class="','<button class="'+cls.trim()+' ');
- let tag=v.foil?.has(i)?'FOIL · COUNTS TWICE':k==='curse'?'CURSED':k==='evo'?'EVOLUTION':'',chip='';
+ let tag=v.foil?.has(i)?'FOIL · COUNTS TWICE':k==='curse'?'CURSED':k==='evo'?'EVOLUTION':BIO.own[c[0]]?BIO.name(BIO.own[c[0]]).toUpperCase()+' ONLY':'',chip='';
  if(c[2]<4){const n=setCount(p,c[3]),sb=CARDS.findIndex(q=>q[5]?.k==='set'&&q[5].cat===c[3]);if(sb>=0&&!p.taken.has(sb)&&n>0)chip='<span class="chip">SET '+Math.min(3,n+1)+'/3'+(n+1>=3?' · '+CARDS[sb][0]:'')+'</span>';
   const ev=CARDS.find(q=>q[5]?.k==='evo'&&q[5].need.includes(c[0])&&!p.taken.has(CI[q[0]]));if(ev){const other=ev[5].need.find(n=>n!==c[0]);chip+='<span class="chip evo">'+(has(p,other)?'UNLOCKS ':'+ '+other+' → ')+ev[0]+'</span>'}}
  else if(k==='evo')chip='<span class="chip evo">'+c[5].need.join(' + ')+'</span>';

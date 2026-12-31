@@ -122,7 +122,7 @@ const MEV=(()=>{
  // a ball crosses seat s's goal line: returns the damage it does
  function goal(r,s,b,dmg,x,y){
   const m=r.me,p=r.P[s];
-  if(b.t==='fr'&&dmg>p.guard&&!(p.fx.icd>0)){p.fx.ice=2;p.fx.icd=5;ev(r,'mevf',R(x),R(y),s)}
+  if(b.t==='fr'&&dmg>p.guard&&!(p.fx.icd>0)){p.fx.ice=2;p.fx.jam=0;p.fx.icd=5;ev(r,'mevf',R(x),R(y),s)}
   if(!m||m.st!=='on')return dmg;
   if(r.biome==='City'){const K=b.last;
    if(s===m.boss){if(K>=0&&K!==s){m.hp--;{r.P[K].score+=60;Engine.ultGain(r.P[K],.06)}ev(r,'mevh',R(x),R(y),K,m.hp);if(m.hp<=0)finish(r,1,K)}return 0}
@@ -174,7 +174,7 @@ function mevHud(){
  const m=room.me;if(!m||!playing)return;const i=MEV.info(room),small=W<760,rm=window.PLUS_A11Y?.rm;
  // the shared event bar: top left, quiet while it fills, clear when it is nearly full or the event runs
  if(room.mode!=='potato'&&(+cfg.evRate>0||m.st!=='idle')){hudRects();
-  const Z=HUDZ,on=m.st!=='idle',up=W<=H,w=Math.round((up?200:small?168:220)*Math.min(Z,1.3)),h=Math.round((on?46:29)*Z),x=up?Math.round(W/2-w/2):W>=960?16:12,y=up?hud.btm+7:14,f=Math.round((m.st==='on'?m.t/m.dur:on?1:m.bar)*80)/80,hot=m.bar>.75&&!on,lit=on||hot&&(rm||Math.sin(clock*5)>0);
+  const Z=HUDZ,on=m.st!=='idle',up=W<=H,w=Math.round((up?200:small?168:220)*Math.min(Z,1.3)),h=Math.round((on?46:29)*Z),x=up?Math.round(W/2-w/2):W>=960?16:DECK_?.on?6:12,y=up?hud.btm+7:14,f=Math.round((m.st==='on'?m.t/m.dur:on?1:m.bar)*80)/80,hot=m.bar>.75&&!on,lit=on||hot&&(rm||Math.sin(clock*5)>0);
   let goal='';if(on){goal=i.goal;if(m.st==='on'){if(room.biome==='City')goal=m.boss===0?'ARMOUR '+m.hp+'/'+m.hpm+' · HOLD TO FIRE':'BUST '+names[m.boss]+' · '+m.hp+'/'+m.hpm;else if(room.biome==='Volcano')goal='VOLCANO '+m.hp+'/'+m.hpm;else if(room.biome==='Jungle')goal='SPIDER '+m.hp+'/'+m.hpm}else goal=m.st==='spin'?'THE ROULETTE IS SPINNING':'GET READY'}
   const sec=m.st==='on'?Math.ceil(m.t)+' S':on?'!':'';g.globalAlpha=on||hot?1:FPV.was?.6:.75;
   if(hud.evY!==y+h){hud.evY=y+h;$('feed').style.top=y+h+8+'px'}
@@ -187,7 +187,7 @@ function mevHud(){
   g.save();rrect(x+1,y+1,w-2,h-2,11);g.clip();g.fillStyle=b.col;const o=rm?0:(clock*18)%14;for(const q of [0,1]){for(let j=-2;j<4;j++){const X=q?x+w-34*z+j*14:x-8+j*14,Y=y;g.beginPath();g.moveTo(X+o,Y+5);g.lineTo(X+o+7,Y+5);g.lineTo(X+o+11,Y);g.lineTo(X+o+4,Y);g.fill()}}g.restore();
   hcap(b.small,W/2,y+19*z,b.col,'center',10);ptext(b.name,W/2,y+46*z,4,UI.ink,'center',false);HUDZ=z*fz;b.lines.forEach((l,k)=>hcap(l,W/2,y+(78+k*18)*z,UI.ink,'center',11));HUDZ=Z0;g.globalAlpha=1}}
  const q=mevRes;if(q){const t=clock-q.t;if(t>2.6)mevRes=null;else{g.globalAlpha=Math.min(1,t*5)*Math.min(1,(2.6-t)*3);const s=W<520?2:3.2,w=Math.max(pxWidth(q.txt,s),capW(q.sub,11))+44,h=(q.sub?66:46)*HUDZ,y=hud.btm+12;hplate(W/2-w/2,y,w,h,q.col+'aa');ptext(q.txt,W/2,y+24*HUDZ,s,q.col,'center',false);if(q.sub)hcap(q.sub,W/2,y+49*HUDZ,UI.ink,'center',11);g.globalAlpha=1}}
- if(view&&room.P[0].fx?.ice>0){const [x,y]=view.ship(0);ptext(room.P[0].fx.ice.toFixed(1),x,y-34,2.5,'#cfe8f0')}
+ if(view&&room.P[0].fx?.ice>0){const [x,y]=view.ship(0);ptext(room.P[0].fx.ice.toFixed(1),x,y-34,2.5,room.P[0].fx.jam?'#f4dc8c':'#cfe8f0')}
  if(view&&m.st==='on'&&room.biome==='City')for(let k=1;k<room.N;k++){if(room.P[k].lives<=0)continue;const [x,y]=view.label(k);hcap(k===m.boss?'MAFIA':'COP',x,y-32<(hud.btm||0)?y+20:y-20,k===m.boss?i.col:'#9dbdf2','center',9,true)}
  if(view&&MEV.is(room,'Desert')){const [ox,oy]=Engine.toW(room.c,0,room.P[0].u,room.c.PY);for(const q2 of room.balls)if(!q2.z&&MEV.hidden(room,q2.x,q2.y)&&Math.hypot(q2.x-ox,q2.y-oy)<300){const [x,y]=fieldPoint(q2.x,q2.y);g.globalAlpha=.85;disc(x,y,4.5,C[q2.last]||UI.ink);g.globalAlpha=1}}
 }

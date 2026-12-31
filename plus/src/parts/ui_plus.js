@@ -125,9 +125,9 @@ const UIP=(()=>{
    (win>=0?'<p class="pb">'+pix('trophy')+' Winner: <b style="color:'+C[win]+'">'+ue(names[win])+'</b> · '+R.P[win].score+' points'+(R.rounds?' after '+Math.min(R.round,R.rounds)+' rounds':'')+'</p>':'')}
  // power-up legend (help + pause): VISUALS' ICONS[kind] when present, else a coloured letter tile
  const puIcon=(k,d)=>ICONS[k]?ICONS[k].svg():'<span class="puG" style="background:'+(d.col||'#8a8ea1')+'">'+ue(d.g||k[0])+'</span>';
- const PU_TXT={sh:'Blocks the next goal against you',wd:'Wider paddle for a while',sl:'Slows every ball near you',mb:'Splits a ball into three',fz:'Freezes rivals for a moment',hp:'Gives back one life',mg:'Stronger, longer magnet',bn:'Bonus points for your next goal',bomb:'Hold it, then launch with the Bomb button',bm:'Hold it, then launch with the Bomb button'};
- function puLegend(){let L=[];try{if(typeof PICKUPS!=='undefined')L=Object.entries(PICKUPS)}catch{}if(!L.find(e=>e[0]==='bomb'||e[0]==='bm'||/bomb/i.test(e[1].name||'')))L.push(['bomb',{name:'Bomb',g:'B',col:'#e0614f'}]);
-  return '<h3>Power-ups</h3><ul class="puLeg">'+L.map(([k,d])=>'<li>'+puIcon(k,d)+'<div><b>'+ue(d.name||k)+'</b><span>'+ue(d.desc||PU_TXT[k]||'')+'</span></div></li>').join('')+'</ul>'}
+ const PU_TXT={sh:'Blocks the next goal against you',wd:'Wider paddle for a while',sl:'Slows every ball near you',mb:'Splits a ball into three',fz:'Freezes rivals for a moment',hp:'Gives back one life',mg:'Stronger, longer magnet',bn:'Bonus points for your next goal',sg:'Your ball turns into the power ball of this map',bomb:'Hold it, then launch with the Bomb button',bm:'Hold it, then launch with the Bomb button'};
+ function puLegend(){let L=[];try{if(typeof PICKUPS!=='undefined')L=PU_KEYS.map(k=>[k,PICKUPS[k]])}catch{}if(!L.find(e=>e[0]==='bomb'||e[0]==='bm'||/bomb/i.test(e[1].name||'')))L.push(['bomb',{name:'Bomb',g:'B',col:'#e0614f'}]);
+  return '<h3>Power-ups</h3><ul class="puLeg">'+L.map(([k,d])=>'<li>'+puIcon(k,d)+'<div><b>'+ue(d.name||k)+(BIO.puOf[k]?' <small>'+ue(BIO.name(BIO.puOf[k]))+' only</small>':'')+'</b><span>'+ue(d.desc||PU_TXT[k]||'')+'</span></div></li>').join('')+'</ul>'}
  function graph(series,order){
   const w=560,h=150,pad=[8,8,18,34],n=series.length,max=Math.max(10,...series.flat());const X=i=>pad[3]+(w-pad[1]-pad[3])*(n>1?i/(n-1):0),Y=v=>h-pad[2]-(h-pad[0]-pad[2])*v/max;
   let s='<svg class="graph" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Score over time for every player">';
@@ -210,7 +210,7 @@ const UIP=(()=>{
   const found=seenN();
   let h='<p class="hint">'+found+' of '+CARDS.length+' discovered. Cards you have picked show how often.</p><div class="seg tierSeg"><button data-x="tier:-1" class="'+(codexTier<0?'on':'')+'">ALL</button>'+tiers.map((t,i)=>'<button data-x="tier:'+i+'" class="'+(codexTier===i?'on':'')+'">'+t[0]+'</button>').join('')+'</div><div class="codex">';
   CARDS.forEach((c,i)=>{if(codexTier>=0&&c[2]!==codexTier)return;const {picked:n,seen}=cdx(c[0]),kind=typeof kindOf==='function'?kindOf(i):'',t=tiers[c[2]]||tiers[0],cat=cats[c[3]]||['',''];
-   h+='<div class="cc'+(seen?'':' unseen')+'" style="--rar:'+t[1]+'"><small>'+ue(cat[0])+(kind&&kind!=='card'?' · '+ue(kind):'')+'<em>'+t[0]+'</em></small><b>'+ue(c[0])+'</b><span>'+ue(c[1])+'</span><i>'+(n?'Picked ×'+n:seen?'Seen':'Not found yet')+'</i></div>'});
+   h+='<div class="cc'+(seen?'':' unseen')+'" style="--rar:'+t[1]+'"><small>'+ue(cat[0])+(kind&&kind!=='card'?' · '+ue(kind):'')+(BIO.own[c[0]]?' · '+ue(BIO.name(BIO.own[c[0]])):'')+'<em>'+t[0]+'</em></small><b>'+ue(c[0])+'</b><span>'+ue(c[1])+'</span><i>'+(n?'Picked ×'+n:seen?'Seen':'Not found yet')+'</i></div>'});
   return h+'</div>'}
  // ---------- jukebox / sound test ----------
  const juke={on:false};

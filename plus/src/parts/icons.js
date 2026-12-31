@@ -21,6 +21,7 @@ const VEC=(()=>{
   x:'M5 2.300l7 7 7-7L21.700 5l-7 7 7 7-2.700 2.700-7-7-7 7L2.300 19l7-7-7-7z',check:'M20 4l2.800 2.800L9.500 20 1.500 12l2.800-2.800 5.200 5.200z',arrow:'M13 4l9 8-9 8v-5.500H2v-5h11z',back:'M11 4l-9 8 9 8v-5.500h11v-5H11z',fire:FIRE,skull:SKULL,
   coin:O(12,12,10)+'M12 6.500L17.500 12 12 17.500 6.500 12z',cards:'~M2.500 6L12 2.500l1.300 3.500H7v12.500l-1 .4z|M9 7.500h12.500v14H9z',
   die:'M5 2.500h14L21.500 5v14L19 21.500H5L2.500 19V5zM6.500 6.500v3h3v-3zM10.500 10.500v3h3v-3zM14.500 14.500v3h3v-3z',tag:'M2.500 2.500h9l10 10-9 9-10-10zM6.800 5a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z',prism:'M12 2L23 21H1z|^M12 6.500V18.500H5z',
+  cloud:'M7.500 18.500a5 5 0 0 1-.8-9.900 6 6 0 0 1 11.300 1.200 4.500 4.500 0 0 1-.5 8.700z|~M4 20.500h8v2H4zM14 20.500h5.500v2H14z|^M8 11.500l3-3h2.500l-4 4.200H8z',drop:'M12 1.500c4 5 7 8.600 7 12.500a7 7 0 0 1-14 0c0-3.900 3-7.500 7-12.500z|^M8.300 13.500h2.200a2.600 2.600 0 0 0 2 2.600v2.200a4.600 4.600 0 0 1-4.200-4.800z',orbit:O(12,12,4.600)+'|sM4.500 17.500C1.500 14 5 9 10.500 6s11-3.500 12-1.500-2 7-7.500 10.300-8.700 4.700-10.500 2.700',
   // items on the floor and in the hand
   sh:'M12 1.800l9 3V13l-4 6-5 3.500z|~M12 1.800l-9 3V13l4 6 5 3.500z|^M12 5.500v13l2.500-1.800L17.500 12V7.300z',wd:'M7 4.500v4.700h10V4.500l6.500 7.500-6.500 7.500v-4.700H7v4.700L.5 12z|^M7.500 11h9v2h-9z',sl:'M4 2h16v3.500L14.500 12l5.500 6.500V22H4v-3.500L9.500 12 4 5.500z|^M8 5.500h8L12 10zM8.500 19.500L12 15l3.500 4.500z',
   mb:O(6.700,7.500,5)+O(17.300,7.500,5)+O(12,17,5)+'|^M4.500 6.500h2v2h-2zM15.100 6.500h2v2h-2zM9.800 16h2v2h-2z',fz:'s'+FLAKE,hp:HEART+'|^M10.600 7.500h2.800v2.900h2.900v2.700h-2.900V16h-2.800v-2.900H7.700v-2.700h2.900z',mg:MAG,bn:O(12,12,10)+'|_M12 5.500l6.500 6.500-6.500 6.500L5.500 12z|^M12 8.500l3.500 3.500-3.500 3.500L8.500 12z',bomb:BOMB,
@@ -28,8 +29,8 @@ const VEC=(()=>{
   boost:'M3 4h5l6 8-6 8H3l6-8zM12 4h5l6 8-6 8h-5l6-8z',emo:'M3 3h18v13h-9l-6 5.500V16H3zM7 7v3h2.500V7zM14.500 7v3H17V7zM8 11.500V13h8v-1.500z',
   // powers (loadout)
   lo_shield:'sM3 17.500a9 9.500 0 0 1 18 0|^M6.500 15a5.800 6.500 0 0 1 4.200-5.700v2.200A4 4.500 0 0 0 8.500 15z|M1.500 18.500h21v3h-21z',lo_twin:'~M5.500 3.500h13l3.500 4V10H2V7.500z|M5.500 13h13l3.500 4v3.500H2V17z|^M9 16h6v2H9z',
-  lo_over:'sM3.300 19.500a10.200 10.200 0 1 1 17.400 0|~M1.500 19.200h6v3h-6zM16.500 19.200h6v3h-6z|M17.800 5.200l-3 9.600a3.100 3.100 0 1 1-4.300-3.100z|^M10.800 13.800h2.400v2.400h-2.400z',lo_smoke:'M7.500 18.500a5 5 0 0 1-.8-9.900 6 6 0 0 1 11.300 1.200 4.500 4.500 0 0 1-.5 8.700z|~M4 20.500h8v2H4zM14 20.500h5.500v2H14z|^M8 11.500l3-3h2.500l-4 4.200H8z',
-  lo_freeze:O(12,12,10.800)+'|_M11 4h2v16h-2zM4.600 8.600l1-1.700 13.800 8.500-1 1.700zM19.400 8.600l-1-1.700L4.600 15.400l1 1.700z',lo_wall:'M1.500 4.500h10V9h-10zM13 4.500h9.500V9H13zM1.500 15.500h10V20h-10zM13 15.500h9.500V20H13z|~M1.500 10.200H6v4.100H1.500zM7.500 10.200h9v4.100h-9zM18 10.200h4.500v4.100H18z',
+  lo_over:'sM3.300 19.500a10.200 10.200 0 1 1 17.400 0|~M1.500 19.200h6v3h-6zM16.500 19.200h6v3h-6z|M17.800 5.200l-3 9.600a3.100 3.100 0 1 1-4.300-3.100z|^M10.800 13.800h2.400v2.400h-2.400z',lo_vanish:'~M12 4c5 0 8.700 3 11 8-2.300 5-6 8-11 8S3.300 17 1 12c2.300-5 6-8 11-8z|'+O(12,12,3.600)+'|_M20.500 2l2 2L4 22.500l-2-2z|M19 1.500l1.600 1.600L3.600 20.100 2 18.500z',
+  lo_freeze:O(12,12,10.800)+'|_M13.200 4.500 7 13h4l-1.200 6.500L17 10.600h-4.200z',lo_wall:'M1.500 4.500h10V9h-10zM13 4.500h9.500V9H13zM1.500 15.500h10V20h-10zM13 15.500h9.500V20H13z|~M1.500 10.200H6v4.100H1.500zM7.500 10.200h9v4.100h-9zM18 10.200h4.500v4.100H18z',
   lo_hook:'sM15 6.500V15a5.500 5.500 0 0 1-11 0v-1|M.8 15.500L4 9.500l3.200 6z|s'+O(15,4,2.300),lo_dash:'M10.500 4.500l12 7.500-12 7.500z|~M1 7h8v2.800H1zM3.500 14.200H9V17H3.500z',lo_mine:'sM12 .5v5M12 18.500v5M.5 12h5M18.500 12h5M4 4l3.500 3.500M16.500 16.500L20 20M20 4l-3.500 3.500M7.500 16.500L4 20|'+O(12,12,6.800)+'|^'+O(12,12,2.400),
   lo_curve:'sM5 16C5.500 9.500 8.500 7.500 14 7.500|M13.500 2l9.500 5.500-9.500 5.500z|'+O(5,19,3.500),
   // emotes
@@ -44,7 +45,7 @@ const VEC=(()=>{
   for(const [k,p] of L){const c=/[\^h]/.test(k)?LIGHT:/[_d]/.test(k)?DARK:col;q.globalAlpha=a0*a*(k==='~'?.5:1);if(/[lshd]/.test(k)){q.lineWidth=k==='l'?1.9:2.4;q.lineCap=q.lineJoin=k==='l'?'round':'butt';if(k!=='l')q.lineJoin='miter';q.strokeStyle=c;q.stroke(p)}else{q.fillStyle=c;q.fill(p,'evenodd')}}q.restore()}
  return {svg,inner,draw,names:Object.keys(D)}})();
 const ICONS=(()=>{const I={},C={sh:'#8fc3d9',wd:'#f0b44c',sl:'#9aa7e8',mb:'#7cc6d6',fz:'#cfe8f0',hp:'#6fd89e',mg:'#e08ab8',bn:'#e8b83c',bomb:'#e0614f',pulse:'#f4f0e6',ult:'#f0c050',mag:'#e08ab8',
-  lo_shield:'#8fc3d9',lo_twin:'#b9a6ea',lo_over:'#f28a3c',lo_smoke:'#b4b8c4',lo_freeze:'#9fdcf4',lo_wall:'#d08a5a',lo_hook:'#d8d2c4',lo_dash:'#6fd89e',lo_mine:'#e08ab8',lo_curve:'#7cc6d6'},
+  lo_shield:'#8fc3d9',lo_twin:'#b9a6ea',lo_over:'#f28a3c',lo_vanish:'#b9a6ea',lo_freeze:'#f2d06a',lo_wall:'#d08a5a',lo_hook:'#d8d2c4',lo_dash:'#6fd89e',lo_mine:'#e08ab8',lo_curve:'#7cc6d6'},
  al={bm:'bomb',shield:'sh',freeze:'fz',heal:'hp',wide:'wd',stasis:'sl',multi:'mb',magnet:'mg',bounty:'bn'};
  for(const k in C){let u='';const v={col:C[k],px:1,vec:k,draw(q,cx,cy,s,a=1){VEC.draw(q,k,cx,cy,Math.max(1,s)*8.4,C[k],a)},svg:cls=>VEC.svg(k,cls,C[k]),
   url:()=>u||(u='data:image/svg+xml,'+encodeURIComponent(VEC.svg(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" color="'+C[k]+'"').replace('class="px "','fill="'+C[k]+'"')))};

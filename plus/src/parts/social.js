@@ -72,7 +72,7 @@ const SOC=(()=>{
  let drew=false;
  function draw(){
   requestAnimationFrame(draw);
-  const dpr=Math.min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight;
+  const dpr=Math.min(2,devicePixelRatio||1),w=W,h=H;
   if(fx.width!==Math.round(w*dpr)||fx.height!==Math.round(h*dpr)){fx.width=Math.round(w*dpr);fx.height=Math.round(h*dpr)}
   if(drew){fg.setTransform(1,0,0,1,0,0);fg.clearRect(0,0,fx.width,fx.height);drew=false}
   if(!playing)return;

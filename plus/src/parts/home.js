@@ -30,10 +30,24 @@ const HOME=(()=>{
 const c=L.cls(g.ship),n=c.name,row=(x,l)=>'<span class="ldr"><span class="ldi">'+icon(x?.icon)+'</span><span><small>'+l+'</small><b>'+ue(x?.name||'None')+'</b></span></span>';set(lb,'<span class="shC"><b>'+n+'</b><small>'+c.role+'</small><i>Change</i></span>'+row(u,'Ultimate')+row(t,'Tactical'));lb.setAttribute('aria-label','Ship class: '+n+', '+(u?.name||'ultimate')+' and '+(t?.name||'tactical')+'. Change');lb.title=c.desc}
   if(T){const S=UIP.profile.S,fresh=!S.tut&&!S.matches;set(tb,pix('question')+'<span>Tutorial</span>');tb.classList.toggle('new',fresh);tb.title=fresh?'New here? Start with this':'Learn how to play'}}
  $('loadBtn').onclick=()=>LOADOUT.openPicker();$('tutBtn').onclick=()=>{ac??=new AudioContext();ac.resume();TUTOR.open()};
- // ---------- the Windows app, for people who play in a browser on a computer (not inside the app itself, not on phones) ----------
- {const x=$('getExe');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Windows app</span>';
-  x.title='Download for Windows (.exe, 2 MB)';x.setAttribute('aria-label',x.title);x.hidden=!!window.chrome?.webview||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
-  x.onclick=()=>UIP.toast('star','DOWNLOADING','Open SwarmArena.exe. If Windows asks: More info, then Run anyway')}
+ // ---------- the apps: Windows for people at a computer, Android for people on a phone. Not inside the apps themselves, not on iPhones.
+ // The files on the site are locked (app/lock.mjs): without the password nobody can open them, so it is asked for here and never leaves this page ----------
+ {const x=$('getExe'),ua=navigator.userAgent,inApp=!!window.chrome?.webview||/SwarmArenaApp/.test(ua),droid=/Android/i.test(ua),other=/iPhone|iPad|Mobile/i.test(ua)&&!droid||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  const F=droid?{n:'Android app',f:'SwarmArena.apk',t:'application/vnd.android.package-archive',how:'Open the file. If your phone asks: allow this source, then Install.'}:{n:'Windows app',f:'SwarmArena.exe',t:'application/octet-stream',how:'Open the file. If Windows asks: More info, then Run anyway.'};
+  x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>'+F.n+'</span>';x.title='Download the '+F.n;x.setAttribute('aria-label',x.title);x.hidden=inApp||other;
+  const d=document.createElement('dialog');d.id='dlDlg';d.setAttribute('aria-labelledby','dlT');
+  d.innerHTML='<form><h2 id="dlT">'+F.n.toUpperCase()+'</h2><p>'+F.f+' needs a password. Ask the person who sent you here.</p><label class="lab" for="dlP">Password</label><input id="dlP" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><p id="dlM" role="status"></p><div class="dlB"><button type="button" class="ghost" data-x>Cancel</button><button class="primary sm">DOWNLOAD</button></div></form>';document.body.append(d);
+  const inp=d.querySelector('#dlP'),msg=d.querySelector('#dlM'),go=d.querySelector('.primary'),say=(t,bad)=>{msg.textContent=t;msg.className=bad?'bad':''};let file=null,busy=false;
+  const load=()=>file??=fetch('https://yosef-m-naeem.github.io/swarm-arena/plus/'+F.f+'.enc').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>{file=null;return null});
+  x.onclick=()=>{clearInput();say('');inp.value='';d.showModal();inp.focus();load()};d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-x]'))d.close()});
+  d.querySelector('form').onsubmit=async e=>{e.preventDefault();if(busy||!inp.value)return;const S=window.crypto?.subtle;if(!S)return say('Open the game at its https address to download.',1);busy=go.disabled=true;say('One moment');
+   try{const b=await load();if(!b)return say('No connection. Try again.',1);const u=new Uint8Array(b);let raw;
+    try{const k=await S.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:u.slice(0,16),iterations:600000},await S.importKey('raw',new TextEncoder().encode(inp.value.trim()),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);raw=await S.decrypt({name:'AES-GCM',iv:u.slice(16,28)},k,u.slice(28))}catch{inp.select();return say('Wrong password.',1)}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([raw],{type:F.t}));a.download=F.f;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Downloaded. '+F.how)}
+   finally{busy=go.disabled=false}}}
+ // the Android app asks these: its back button, and leaving the app in the middle of a match
+ window.appBack=()=>{const o=[...document.querySelectorAll('dialog[open]')].pop();if(o){if(o.id!=='draft')o.close();return true}if(!playing)return false;pause();return true};
+ window.appAway=()=>{if(playing&&!paused&&!Net.role)pause()};
  // ---------- value cards + match options dialog ----------
  const dlg=$('optDlg'),box=dlg.querySelector('.moBody');
  // rows that other parts add next to the players row belong in the dialog
@@ -52,7 +66,7 @@ const c=L.cls(g.ship),n=c.name,row=(x,l)=>'<span class="ldr"><span class="ldi">'
   for(const b of $('seats').children){b.setAttribute('aria-pressed',b.classList.contains('active'));b.disabled=guest}for(const b of $('netBar').children)b.setAttribute('aria-pressed',b.classList.contains('on'));FPV.seg();
   for(const b of $('modeGrid').children){const on=b.dataset.mode===c.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
   $('modeSay').textContent=rulesDesc();
-  const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards',!(c.brk??1)&&'No ship breaking'].filter(Boolean);
+  const run=$('runMod'),more=[run&&run.selectedIndex>0&&run.options[run.selectedIndex].text,INP.couch&&!onlineMode&&'2 players',c.assist&&'Assist',!c.types&&'Plain balls',!c.pickups&&'No items',!c.hazards&&'No hazards',!(c.brk??1)&&'No ship breaking',c.mix&&'Mix match'].filter(Boolean);
   card('modeBtn','Mode',m.name,m.desc);card('botBtn','Bots',c.mode==='practice'?'None':RULES.diffInfo(getDifficulty()).name,'How good the bots are');card('rndBtn','Rounds',cfg.rounds||5,'Rounds in a match');
   card('moreBtn','More',more.length>1?more.length+' changed':more[0]||'Standard',more.join(', ')||'Run modifier, two players on one screen, balls, items, hazards');
   main.classList.toggle('res',!/^\s*(SOLO|ONLINE)/.test($('mode').textContent));main.classList.toggle('lob',onlineMode&&!!Net.role);

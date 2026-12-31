@@ -79,3 +79,4 @@ body.rm dialog::backdrop,body.rm #pauseMenu{backdrop-filter:none}
 .xpRes{padding:10px 14px}.xpRes+*{margin-top:8px}
 
 #built{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:25;pointer-events:none;background:#0b0e18f0;border:1px solid #ffffff2a;border-radius:99px;padding:14px 24px;font:600 16px Space,system-ui,sans-serif;color:#ece7da}#built[hidden]{display:none}
+@media(max-aspect-ratio:9/10){#cards .ctag{width:auto!important;left:auto!important;right:12px!important;transform:none!important}}

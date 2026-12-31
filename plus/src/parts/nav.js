@@ -13,6 +13,7 @@ const NAV=(()=>{
 .navF{outline:3px solid var(--acc)!important;outline-offset:2px!important;box-shadow:0 0 0 2px #07080e,0 0 0 7px #f0b44c33!important}
 .primary.navF{outline-color:#fff!important;box-shadow:0 0 0 2px #07080e!important}input[type=range].navF{outline-offset:5px!important}main .navF{outline-offset:-3px!important;box-shadow:none!important}main .primary.navF{outline-offset:-5px!important}.navApp{outline-style:dashed!important}
 body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
+@supports not selector(:popover-open){#navBar,#navKey{display:none!important}}
 #navBar{position:fixed;inset:auto;left:50%;bottom:4px;transform:translateX(-50%);margin:0;padding:3px 14px;border:0;background:#07080ef2;color:#cfcbc0;font:600 11px Space,system-ui,sans-serif;letter-spacing:.033em;white-space:nowrap;pointer-events:none;gap:16px;align-items:center;border-radius:var(--r1)}#navBar:popover-open{display:flex}#navBar>span{display:inline-flex;gap:6px;align-items:center}
 @media(max-aspect-ratio:9/10){#navBar{display:none!important}}
 #navSel,#navKb{width:min(380px,94vw);padding:18px}#navSel h2,#navKb h2{font-size:14px;margin-bottom:12px}#navSel>div{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto;padding:4px}
@@ -163,7 +164,7 @@ body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
  // mouse: a click on a text field opens the pad in the Mouse only scheme; with a keyboard at hand a small key button does it
  const kbtn=document.createElement('button');kbtn.id='navKey';kbtn.type='button';kbtn.tabIndex=-1;kbtn.popover='manual';kbtn.title='On-screen keys';kbtn.setAttribute('aria-label','On-screen keys');kbtn.innerHTML='<svg viewBox="0 0 12 8"><path d="M1 0h10l1 1v6l-1 1H1L0 7V1zM1 1v6h10V1z" fill-rule="evenodd"/><path d="M2 2h1v1H2zM4 2h1v1H4zM6 2h1v1H6zM8 2h2v1H8zM3 5h6v1H3z"/></svg>';
  document.addEventListener('click',e=>{const t=e.target;if(e.isTrusted&&isText(t)&&!t.readOnly&&CTL.dev==='mouse'&&CTL.scheme==='mouse')keypad(t)});
- function keyBtn(t){if(kbtn.matches(':popover-open'))kbtn.hidePopover();kbtn.remove();if(!t)return;(t.closest('dialog')||document.body).append(kbtn);kbtn.showPopover();const r=t.getBoundingClientRect();kbtn.style.left=r.right-36+'px';kbtn.style.top=r.top+(r.height-30)/2+'px'}
+ function keyBtn(t){if(!kbtn.showPopover)return;if(kbtn.matches(':popover-open'))kbtn.hidePopover();kbtn.remove();if(!t)return;(t.closest('dialog')||document.body).append(kbtn);kbtn.showPopover();const r=t.getBoundingClientRect();kbtn.style.left=r.right-36+'px';kbtn.style.top=r.top+(r.height-30)/2+'px'}
  document.addEventListener('focusin',e=>{const t=e.target;if(t===kbtn)return;keyBtn(isText(t)&&CTL.dev==='mouse'&&CTL.scheme!=='mouse'?t:null)});
  document.addEventListener('focusout',e=>{if(e.target!==kbtn&&e.relatedTarget!==kbtn)keyBtn(null)});
  kbtn.addEventListener('pointerdown',e=>e.preventDefault());kbtn.onclick=()=>{const t=document.activeElement;if(isText(t))keypad(t)};
@@ -179,7 +180,7 @@ body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
     if(pad&&[...cur.querySelectorAll(TABS)].some(e=>shown(e)&&e.children.length>1))h.push([g('tabs'),'Tabs']);if(pad&&main())h.push([g('scroll'),'Scroll'])}}
   const s=h.map(x=>'<span>'+x[0]+x[1]+'</span>').join('');
   if(s!==sig){sig=s;bar.innerHTML=s}
-  const open=bar.matches(':popover-open');if(!s){if(open)bar.hidePopover()}else if(!open||redo){if(open)bar.hidePopover();bar.showPopover()}}
+  if(!bar.showPopover)return;/* old browsers */const open=bar.matches(':popover-open');if(!s){if(open)bar.hidePopover()}else if(!open||redo){if(open)bar.hidePopover();bar.showPopover()}}
  const shownId=id=>{const e=$(id);return !!e&&shown(e)};
  // ---------- photo mode ----------
  function photo(gp){if(!gp||CTL.dev!=='pad')return;const c=VFX.photoCam,z=v=>Math.abs(v)<.18?0:v,x=z(gp.axes[0]||0)+z(gp.axes[2]||0),y=z(gp.axes[1]||0)+z(gp.axes[3]||0),t=(gp.buttons[7]?.value||0)-(gp.buttons[6]?.value||0);

@@ -6,7 +6,7 @@ const COCKPIT=(()=>{
  const NONE=()=>false,A={make,hides:NONE,panel:null,on:()=>FPV.in&&!!A.panel};
  // Screen layout. One unit (u) is a whole number of device pixels.
  function layout(){
-  const touch=!$('mobile').hidden,land=W/H>=1,u0=Math.max((W<520?1.5:1.3)*d,H*d/675*2)*HUDZ,mr=touch?$('mobile').getBoundingClientRect():null,narrow=W*d*.97/280<u0||land&&mr&&W/2+140*u0/d>mr.left-6;
+  const touch=!$('mobile').hidden&&!DECK_?.on,land=W/H>=1,u0=Math.max((W<520?1.5:1.3)*d,H*d/675*2)*HUDZ,mr=touch?$('mobile').getBoundingClientRect():null,narrow=W*d*.97/280<u0||land&&mr&&W/2+140*u0/d>mr.left-6;
   const wide=narrow?196:280,u=Math.max(1,Math.min(Math.round(u0),Math.floor(W*d*.98/wide),Math.max(1.3*d,Math.floor(H*d*.22/54))));
   return {u,w:wide,h:54,side:narrow?68:108,css:u/d,lift:mr&&W/2+wide*u/d/2>mr.left-4?Math.round(H-mr.top+6):5,btn:mr?H-mr.top:0}}
  const fovOf=()=>{const b=cfg.fpFov||74;return W/H<1?Math.min(92,b+16):b};
@@ -193,7 +193,7 @@ const COCKPIT=(()=>{
    // hood: exactly on the paddle line, exactly as wide as the paddle
    hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/(1-BREAKER.STEP*(p.brk||0))/55;(hoodB??=BREAKER.body(hood)).set(p.lives>0?p.brk||0:0);neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
    if(p.lives<lives)hit=1;lives=p.lives;hit=Math.max(0,hit-dt*.85);
-   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ovr+=((p.ovr>0?1:0)-ovr)*Math.min(1,dt*4);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
+   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ovr+=((p.ovr>0?1:0)-ovr)*Math.min(1,dt*4);ice+=((p.fx?.ice>0&&!p.fx.jam||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
    {const L=sunU.uSun.value.copy(sun.position);L.x-=F.eye[0]*2.2;L.applyAxisAngle(ZA,-F.roll*4-cab.rotation.z);L.applyQuaternion(TQ.copy(world.quaternion).invert()).normalize();sunU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.4*hit))}
    sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);

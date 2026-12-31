@@ -630,14 +630,15 @@ function retroView(){
   world.quaternion.identity();world.position.set(0,0,0);world.updateMatrixWorld(true);
   renderer.setPixelRatio(Math.min(QL==='high'?2:1.5,d));renderer.setSize(W,H,false);
   camera.aspect=W/H;camera.clearViewOffset();
-  const a=(deep?Math.max(18,cfg.angle*.55):cfg.angle)*Math.PI/180;camera.fov=deep?66:45;camera.updateProjectionMatrix();
+  const phone=playing&&DECK_?.on&&W<H*1.15,a=(deep?Math.max(18,cfg.angle*.55):phone?Math.max(70,cfg.angle):cfg.angle)*Math.PI/180; // an upright phone looks from higher up: the arena fills the picture
+  camera.fov=deep?66:45;camera.updateProjectionMatrix();
   camera.up.set(0,Math.cos(a),-Math.sin(a));camUp.copy(camera.up);
   const markers=[];
   for(let i=0;i<N;i++){const pin=(x,y,z)=>{const [wx,wz]=toW(i,x,y);markers.push([wx,wz,z])};
    for(let h of [0,90])pin((A+60)*TAN,A+60,h);pin(0,A+64,50)}
   const menu=!playing,wide=W/H>=.9;
   menuNow=menu;
-  const top=H*(menu?.08:.17),bottom=H-(menu?H*.08:Math.min(60,Math.max(40,H*.08)));
+  const dk=playing&&DECK_?.on,top=dk?Math.max(58,Math.min(H*.17,DECK_.up?104:74)):H*(menu?.08:.17),bottom=dk?H-22:H-(menu?H*.08:Math.min(60,Math.max(40,H*.08)));
   let shift=0;
   const fits=dist=>{
    let low=Infinity,high=-Infinity,edge=Infinity;
@@ -647,7 +648,7 @@ function retroView(){
    }
    shift=(top+bottom-high-low)/2;
    const need=menu&&wide?W*.2:Math.min(W*.05,36);
-   return edge>need&&high-low<bottom-top
+   return edge>(dk?12:need)&&high-low<bottom-top
   };
   let near=700,far=30000;
   for(let j=0;j<18;j++){const mid=(near+far)/2;if(fits(mid))far=mid;else near=mid}
@@ -707,7 +708,7 @@ function retroView(){
  // =================== MAP EVENTS (mapev.js) + ultimate shield: everything they show in the arena ===================
  const EVC=col(MAPEV[BIOME]?.col||'#f0b44c');
  // ice block for frozen paddles, hat and siren lights for mafia and cops
- const iceG=new THREE.BoxGeometry(1,34,44),iceMt=new THREE.MeshBasicMaterial({color:0xbfe8f8,transparent:true,opacity:.5,depthWrite:false}),deco=seats.map(v=>{const ice=new THREE.Mesh(iceG,iceMt);ice.visible=false;v.g.add(ice);const o={ice};if(KIND===6){o.hat=fxs.hatG(std);v.g.add(o.hat);o.hat.visible=false;o.hat.scale.setScalar(.8);o.sr=[0,1].map(j=>{const b=new THREE.Mesh(fxs.sirenG,lampMat());b.visible=false;v.g.add(b);
+ const iceG=new THREE.BoxGeometry(1,34,44),iceMt=new THREE.MeshBasicMaterial({color:0xbfe8f8,transparent:true,opacity:.5,depthWrite:false}),jamMt=new THREE.MeshBasicMaterial({color:0xf2d06a,transparent:true,opacity:.2,depthWrite:false}),deco=seats.map(v=>{const ice=new THREE.Mesh(iceG,iceMt);ice.visible=false;v.g.add(ice);const o={ice};if(KIND===6){o.hat=fxs.hatG(std);v.g.add(o.hat);o.hat.visible=false;o.hat.scale.setScalar(.8);o.sr=[0,1].map(j=>{const b=new THREE.Mesh(fxs.sirenG,lampMat());b.visible=false;v.g.add(b);
    const m=new THREE.Mesh(v.ship.children[0].geometry,b.material);b.top=new THREE.Raycaster(new THREE.Vector3(j?9:-9,60,0),new THREE.Vector3(0,-1,0)).intersectObject(m)[0]?.point.y??9;return b})}return o}); // the lamps sit on the hull, however flat it is
  let volc=null,lava=null,volcY=-190,volcHit=0,spider=null,stormK=0,ship=null,bowlUp=0,puffT=0,orbT=0;
  if(KIND===4){const v=fxs.volcano(MEV.VR);volc=new THREE.Group();volc.add(v.m);world.add(volc);lava=v.u;volc.visible=false}
@@ -739,7 +740,7 @@ function retroView(){
   if(playing&&dt>0&&(m.st==='warn'||m.st==='idle'&&m.bar>.6)&&(puffT-=dt)<=0){puffT=m.st==='warn'?.12:1.2-m.bar;const a=Math.random()*tau,r=60+Math.random()*(A-120),X=Math.cos(a)*r,Y=Math.sin(a)*r;fxs.burst(KIND===3?'snow':KIND===4?'ember':'fine',X,Y,3,{n:5,col:KIND===3?0xffffff:EVC,col2:0xf4f0e6,speed:24,up:KIND===4?210:120,r:10});if(KIND===4||KIND===2)fxs.burst('dust',X,Y,2,{n:2,col:KIND===4?0x5a504c:0xd8b080,up:40,alpha:.22})}
   for(let i=0;i<N;i++){const p=SP[i];
    // frozen, mafia, cops
-   const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1}
+   const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1;const jam=!!p.fx.jam;dd.ice.material=jam?jamMt:iceMt;if(jam&&dt>0&&Math.random()<.22){const [jx,jy]=toW(i,p.u+(Math.random()*2-1)*width(p),PY);fxs.burst('spark',jx,jy,16,{n:3,col:0xf2d06a,col2:0xfff6d8,speed:90,up:80,size:.7})}}
    if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.in);if(boss)dd.hat.position.set(p.u,y+21+Math.sin(T*3)*1.2,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.in);if(cop){b.position.set(p.u+(j?9:-9),y+b.top-.6,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(RED?.8:.42+.58*(.5+.5*Math.sin(T*6+j*Math.PI)))}})
     if(m.st==='spin')floorU.uAim.value[i]=m.lit===i?1:floorU.uAim.value[i]*.9;else if(boss)floorU.uAim.value[i]=Math.max(floorU.uAim.value[i],.7)}}
   // roulette wheel on the bowl's lamps points at the lit seat
@@ -940,7 +941,7 @@ function retroView(){
   ship:s=>{if(FPV.in&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseX:u=>project(0,PY,10)[0]+u*span(),
   mouseU:x=>(x-project(0,PY,10)[0])/span(),
-  label:s=>{const [x,z]=toW(s,0,A+92);const q=project(x,z,FPV.was?78:40);if(FPV.was)q[1]-=16;return q},
+  label:s=>{const [x,z]=toW(s,0,A+92);const q=project(x,z,FPV.was?78:40);if(FPV.was)q[1]-=16;else if(DECK_?.on)q[0]=Math.max(38,Math.min(W-38,q[0]));return q},
   effect(e){let [x,y]=project(e.x,e.y,fl(e.x,e.y)+12);let k=project(e.x+1,e.y,0)[0]-project(e.x,e.y,0)[0];g.save();g.translate(x,y);g.scale(k,k*squash);g.translate(-e.x,-e.y)}}
 }
 let view,sceneKey='';

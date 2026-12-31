@@ -26,7 +26,8 @@ function mode(on){
 // Couch 2P: the second human sits on the opposite side and plays on the arrow keys (or a second controller)
 let couchSeat=null,t2=0,prevAlt2=false;
 const P2KEYS=new Set(['k:ArrowLeft','k:ArrowRight','k:ArrowUp','k:ArrowDown','k:ShiftRight','k:Enter','k:NumpadEnter']);
-function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;FPV.reset();LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();FPV.tip();
+function beginMatch(){if(isTouch()&&!document.fullscreenElement&&!/SwarmArenaApp/.test(navigator.userAgent))document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch?.(()=>{}); // a phone screen is small enough without the browser's bars
+ ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;FPV.reset();LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();FPV.tip();
  if(!Net.role&&INP.couch){couchSeat=room.N/2;room.seats[couchSeat]={couch:1};room.P[couchSeat].name='P2';names[couchSeat]='P2';t2=0;sceneKey='';ensureView();note='P2: ← → MOVE · ↑ MAGNET · ↓ FIRE';until=clock+4}}
 function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch()}
 $('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'){if(!Net.spec&&Net.seat!=null){netSet({rdy:Net.mine.rdy?0:1});sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);renderLobby()}return}if(onlineMode&&!Net.role)return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};
@@ -103,12 +104,12 @@ function ptrMove(e){
   const mx=e.movementX||0;if(Math.abs(mx)>250)return; // drop warp spikes some browsers emit on lock/re-centre
   VC.x+=mx*INP.sens;const sp=Math.max(40,view?.span?.()||scale*230),mid=view?view.mouseX?.(0)??W/2:cx,k=holding()?1.9:1.03;
   VC.x=Math.max(mid-sp*k,Math.min(mid+sp*k,VC.x));lastPtr={x:VC.x,y:VC.y}}
- else{lastPtr={x:e.clientX,y:e.clientY};VC.x=e.clientX;VC.y=e.clientY;
+ else{const X=e.clientX-(DECK_?.x||0);lastPtr={x:X,y:e.clientY};VC.x=X;VC.y=e.clientY;
   if(!playing||paused||(e.pointerType==='mouse'&&!CTL.pointer()))return;
   if(e.pointerType==='mouse'&&e.target!==cv&&e.target.closest?.('dialog,button,input,select'))return;
   if(e.pointerType==='touch'&&INP.touch==='stick')return}
  ptrT=target=Math.max(-1,Math.min(1,view?view.mouseU(VC.x):(VC.x-cx)/(scale*115)));
- if(e.pointerType==='touch'&&holding())aimAt(room.P[0],e.clientX,e.clientY)}
+ if(e.pointerType==='touch'&&holding())aimAt(room.P[0],e.clientX-(DECK_?.x||0),e.clientY)}
 var ptrT=null; // last absolute pointer position (paddle units): the paddle returns to it once the magnet lets go, so it never 'sticks' where the catch happened
 cv.onpointermove=e=>{if(e.pointerType!=='mouse')ptrMove(e)};
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse')ptrMove(e)});
@@ -146,7 +147,7 @@ const TICON=Object.fromEntries(['mag','pulse','boost','bomb','emo'].map(k=>[k,VE
  $('emoT').onpointerdown=e=>{e.preventDefault();if(typeof SOC!=='undefined')SOC.toggleBar()};
 })();
 function touchLayout(){const on=playing&&isTouch(),m=$('mobile'),z=$('tStick');m.classList.toggle('lefty',!!INP.left);z.classList.toggle('lefty',!!INP.left);
- z.hidden=!on||INP.touch!=='stick'&&!FPV.want(); /* first person: the finger looks, so the stick is needed to move */$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on')}
+ z.hidden=!on||INP.touch!=='stick'&&!FPV.want(); /* first person: the finger looks, so the stick is needed to move */$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on');DECK_?.sync()}
 // ---- haptics: gamepad rumble (vibrationActuator) and phone vibration ----
 function rumble(strong,weak,ms,pad){if(!INP.rumble)return;const m=INP.rumble===1?.45:1,gp=pad||CTL.pad();
  try{gp?.vibrationActuator?.playEffect?.('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:Math.min(1,strong*m),weakMagnitude:Math.min(1,weak*m)})?.catch?.(()=>{})}catch{}}
@@ -163,6 +164,7 @@ function feel(k,x,y,s,e){
   else if(k==='boom'){rumble(.8,.6,260,pd);if(!me)haptic(40)}
   else if(k==='lv'){rumble(0,.25,60,pd)}}
 }
+var DECK_,prevPull=false; // the phone panel (deck.js)
 function input(dt){
  let p=room.P[0],gp=NAV.busy()?null:CTL.pad(),ax=gp?.axes[0]||0,dz=INP.dz;
  const P1=a=>{if(couchSeat==null)return CTL.act(a);return CTL.all(a).some(c=>c&&!P2KEYS.has(c)&&(c[0]==='g'?!!gp&&CTL.held(+c.slice(2)):!!keys[c]))};
@@ -171,7 +173,7 @@ function input(dt){
  const magRaw=P1('mag');if(INP.toggle&&magRaw&&!magPrev)magLatch=!magLatch;magPrev=magRaw;
  const fp=FPV.on();if(fp){FPV.look(dt,gp,Number(P1('aimR'))-Number(P1('aimL')));const v=Number(P1('lookD'))-Number(P1('lookU'));if(v)FPV.turn(0,v*dt*1.1);ptrT=null}
  const pull=INP.toggle?magLatch:(!!keys.mag||magRaw),stx=stick.on?(Math.abs(stick.x)>.12?stick.x:0):0;
- let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);if(move)ptrT=null; // keys take over until the mouse moves again
+ let move=Number(P1('right'))-Number(P1('left'))+ax+stx;if(move)ptrT=null; // keys take over until the mouse moves again
  dashT=Math.max(0,dashT-dt);
  p.fast=P1('boost')||!!keys.boostT||dashT>0;
  const lim=padLim(p);
@@ -188,6 +190,7 @@ function input(dt){
  fireBuf=Math.max(0,fireBuf-dt);
  if(fireNow){p.fire=true;if(INP.buffer&&pull&&!p.mag&&p.cd>0)fireBuf=.18}
  else if(fireBuf>0&&p.mag&&!p.pulse){p.fire=true;fireBuf=0}
+ if(DECK_?.on&&prevPull&&!pull&&p.mag&&!p.pulse&&!NAV.busy())p.fire=true;prevPull=pull; // on a phone, letting go of the magnet shoots: one thumb is enough
  p.pull=pull;p.alt=alt;
  if(pull&&Math.abs(gp?.axes[2]||0)>Math.max(.16,dz))p.aim=gp.axes[2];
  if(pull&&stick.on&&Math.abs(stick.x)>.12)p.aim=Math.max(-1,Math.min(1,stick.x));

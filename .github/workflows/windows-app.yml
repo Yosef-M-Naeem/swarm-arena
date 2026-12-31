@@ -13,9 +13,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get install -y -q g++-mingw-w64-x86-64 >/dev/null && VERSION=1.4.0.0 bash plus/app/build.sh
+      - run: sudo apt-get install -y -q g++-mingw-w64-x86-64 >/dev/null && VERSION=1.5.0.0 bash plus/app/build.sh
       - uses: actions/upload-artifact@v4
-        with: { name: SwarmArena, path: plus/app/dist/SwarmArena.exe }
+        with: { name: SwarmArena, path: plus/app/dist/SwarmArena.exe, retention-days: 1 }
   start:
     needs: build
     strategy:
