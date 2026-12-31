@@ -12,6 +12,11 @@ bt=$(echo "$sdk"/bt/*) jar=$(echo "$sdk"/pf/*)/android.jar
 t=$(mktemp -d)
 mkdir -p "$t/assets" "$t/cls" "$app/dist"; cp "$app/../index.html" "$app/../peerjs.min.js" "$t/assets/"
 grep -q '</html>' "$t/assets/index.html"
+# a test build starts with the simplest graphics: emulated phones have no graphics card
+[ -z "${DEBUG:-}" ] || python3 - "$t/assets/index.html" <<'E'
+import sys
+p=sys.argv[1];s=open(p).read();i=s.index('<script');open(p,'w').write(s[:i]+"<script>localStorage.swarmVfx??=JSON.stringify({cam:'fixed',quality:'low',preset:'low'});localStorage.swarmTutor??=JSON.stringify({done:[],seen:1})</script>"+s[i:])
+E
 "$bt/aapt2" compile --dir "$here/res" -o "$t/res.zip"
 "$bt/aapt2" link ${DEBUG:+--debug-mode} -I "$jar" --manifest "$here/AndroidManifest.xml" --version-name "$VERSION" --version-code "$CODE" -A "$t/assets" -o "$t/a.apk" "$t/res.zip"
 javac -nowarn --release 11 -cp "$jar" -d "$t/cls" "$here"/src/*.java
