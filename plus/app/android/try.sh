@@ -2,13 +2,14 @@
 # Starts plus/app/dist/SwarmArena.apk (a DEBUG=1 build) on a running emulator: upright, on its side, a match, the back button. Pictures and the log go to out/.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); P=io.github.yosefmnaeem.swarmarena; mkdir -p out
-shot(){ adb exec-out screencap -p > "out/$1.png"; }
+shot(){ for i in 1 2 3 4 5; do adb exec-out screencap -p > "out/$1.png" && [ -s "out/$1.png" ] && return; sleep 3; adb wait-for-device; done; }
 adb install -r "$here/../dist/SwarmArena.apk"; adb logcat -c
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 adb shell am start -W -n $P/.Main; sleep 25; shot home
+if [ "${OLD:-}" = 1 ]; then adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -o 'One update needed'; exit; fi # Android 11 as it was shipped: the page engine is too old, the app must say so
 adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof $P | tr -d '\r')"
 js(){ node "$here/js.mjs" "$1"; }
-js 'JSON.stringify({w:innerWidth,h:innerHeight,ua:navigator.userAgent.slice(-60),gl:view?.ready?.(),hidden:$("getExe").hidden,secure:isSecureContext})'
+js 'JSON.stringify({w:innerWidth,h:innerHeight,ua:navigator.userAgent.slice(-60),gl:!!view?.ready?.(),hidden:$("getExe").hidden,secure:isSecureContext})'
 js '$("go").click();1'; sleep 3; js 'document.querySelector("[data-l=go]").click();1'; sleep 20; shot upright
 js 'JSON.stringify({playing,deck:DECK.on,up:DECK.up,W,H,clock,balls:room.balls.length,ready:view.ready()})' | tee out/up.txt; grep -q '"playing":true,"deck":true,"up":true' out/up.txt
 adb shell settings put system user_rotation 1; sleep 8; shot side

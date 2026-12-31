@@ -34,6 +34,8 @@ public class Main extends Activity {
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
     s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setSupportZoom(false);
+    java.util.regex.Matcher old = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(s.getUserAgentString());
+    if (old.find() && Integer.parseInt(old.group(1)) < 105) { tooOld(); return; }
     s.setUserAgentString(s.getUserAgentString() + " SwarmArenaApp");
     web.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.println(m.messageLevel() == ConsoleMessage.MessageLevel.ERROR ? android.util.Log.ERROR : android.util.Log.INFO, "SwarmArena", m.message()); return true; }
@@ -56,6 +58,13 @@ public class Main extends Activity {
     setContentView(web);
     full();
     web.loadUrl(DIR);
+  }
+
+  // the game is drawn by Android System WebView, which Google Play keeps up to date; a very old one cannot run it
+  void tooOld() {
+    new android.app.AlertDialog.Builder(this).setTitle("One update needed").setMessage("Swarm Arena needs a newer Android System WebView. It is free in the Play Store.").setCancelable(false)
+      .setPositiveButton("Open Play Store", (d, w) -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))); } catch (Exception e) { } finish(); })
+      .setNegativeButton("Close", (d, w) -> finish()).show();
   }
 
   @SuppressWarnings("deprecation") void full() {

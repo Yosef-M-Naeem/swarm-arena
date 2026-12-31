@@ -173,7 +173,7 @@ function input(dt){
  const magRaw=P1('mag');if(INP.toggle&&magRaw&&!magPrev)magLatch=!magLatch;magPrev=magRaw;
  const fp=FPV.on();if(fp){FPV.look(dt,gp,Number(P1('aimR'))-Number(P1('aimL')));const v=Number(P1('lookD'))-Number(P1('lookU'));if(v)FPV.turn(0,v*dt*1.1);ptrT=null}
  const pull=INP.toggle?magLatch:(!!keys.mag||magRaw),stx=stick.on?(Math.abs(stick.x)>.12?stick.x:0):0;
- let move=Number(P1('right'))-Number(P1('left'))+ax+(pull?0:stx);if(move)ptrT=null; // keys take over until the mouse moves again
+ let move=Number(P1('right'))-Number(P1('left'))+ax+stx;if(move)ptrT=null; // keys take over until the mouse moves again
  dashT=Math.max(0,dashT-dt);
  p.fast=P1('boost')||!!keys.boostT||dashT>0;
  const lim=padLim(p);

@@ -116,7 +116,7 @@ function seatLabel(i,x,y){
  if(hud.btm&&y-h/2<hud.btm+4&&Math.abs(x-W/2)<(W/2-(hud.topX||0))+w/2)y=hud.btm+4+h/2;
  if(DECK_?.on&&!FPV.was)x=Math.max(w/2+4,Math.min(W-w/2-4,x)); // names stay whole at the edge of a small picture
  const far=FPV.was&&Math.abs(x-W/2)<W*.09?.7:1;g.globalAlpha=alive?far:.6;
- cached('s'+i,nm+lv+(p.chip||0)+C[i]+alive+gd+u+max,x-w/2,y-h/2,w,h,()=>{hplate(0,0,w,h,u&&alive?UI.acc+'99':UI.edge,UI.plate,7);const m=alive?h/2-1.5*Z:h/2;let X=9;ptext(nm,X,m,s,alive?C[i]:UI.mute,'left',false);X+=nw+8;
+ cached('s'+i,nm+lv+(p.chip||0)+C[i]+alive+gd+u+max+(hud.aim===i),x-w/2,y-h/2,w,h,()=>{hplate(0,0,w,h,hud.aim===i?UI.ink:u&&alive?UI.acc+'99':UI.edge,hud.aim===i?'#39415c':UI.plate,7);const m=alive?h/2-1.5*Z:h/2;let X=9;ptext(nm,X,m,s,alive?C[i]:UI.mute,'left',false);X+=nw+8;
   if(!alive){hcap('OUT',X-4,m,UI.mute,'left',9);return}
   ptext(lv,X,m,s,p.lives===1?UI.warn:UI.ink,'left',false);X+=pxWidth(lv,s)+3;if(gd){hico('shield',X+ic/2,m,11,'#8fc3d9');X+=ic+3}if(u)hico('ult',X+ic/2,m,12,UI.acc);
   const n=p.lives-(p.chip||0);if(p.lives>max)hbar(7,h-5,w-14,2.5,1,C[i]);else hsteps(7,h-5,w-14,2.5,n,max,C[i])});
