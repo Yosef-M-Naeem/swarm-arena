@@ -1,14 +1,16 @@
-// ===== FLYING ADS: one carrier per map pulls the words MADE BY GOCHILA past the arena, as rarely as the city Zeppelin always came by =====
+// ===== FLYING ADS: one carrier per map pulls the words 'made by Gochila' past the arena, as rarely as the city Zeppelin always came by =====
 // One mesh, one material and one picture of the text for all maps. Rhythm (measured on the old Zeppelin): one turn in 2 pi / .013 = 483 s, 161 s of it in view.
 // It always flies beyond the far edge of the arena, so it can never cover the floor or a ball. Tests: ADS.show() brings it into view at once.
 const ADS=(()=>{
- const TXT='MADE BY GOCHILA',tau=Math.PI*2,PER=tau/.013,WIN=230,MID=29.5,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),ss=(a,b,v)=>{v=cl((v-a)/(b-a),0,1);return v*v*(3-2*v)};
+ const TXT='made by Gochila',tau=Math.PI*2,PER=tau/.013,WIN=230,MID=29.5,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),ss=(a,b,v)=>{v=cl((v-a)/(b-a),0,1);return v*v*(3-2*v)};
  let pic=null,cur=null;
  // top of the picture: the words on one line (1024 x 140), below on two lines for the flag (640 x 320)
  function text(){if(pic)return pic;const c=document.createElement('canvas');c.width=1024;c.height=512;pic=new THREE.CanvasTexture(c);pic.anisotropy=8;pic.userData={keep:true};
-  const put=(s,x,y,w,h)=>{const g=c.getContext('2d');let z=h;do g.font='700 '+--z+'px Space,system-ui,sans-serif';while(z>20&&(g.measureText(s).width>w||z>h));g.fillText(s,x,y)};
-  const draw=()=>{const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,512);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';put(TXT,512,74,944,130);put('MADE BY',320,262,580,140);put('GOCHILA',320,402,580,140);pic.needsUpdate=true};
-  draw();document.fonts?.load('700 90px Space').then(draw,()=>{});return pic}
+  // two hands: a quiet 'made by' and the name in brush letters
+  const w=(g,s,x,y,z)=>{g.font=(s==='Gochila'?'400 '+z+'px Gochi':'500 '+z+'px Space')+',system-ui,sans-serif';g.fillText(s,x,y);return g.measureText(s).width};
+  const draw=()=>{const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,512);g.fillStyle='#fff';g.textBaseline='alphabetic';g.textAlign='left';if('letterSpacing' in g)g.letterSpacing='5px';w(g,'made by',150,92,60);if('letterSpacing' in g)g.letterSpacing='1px';w(g,'Gochila',462,106,132);
+   g.textAlign='center';if('letterSpacing' in g)g.letterSpacing='6px';w(g,'made by',320,262,74);if('letterSpacing' in g)g.letterSpacing='1px';w(g,'Gochila',314,412,170);if('letterSpacing' in g)g.letterSpacing='0px';pic.needsUpdate=true};
+  draw();Promise.all([document.fonts?.load('500 90px Space'),document.fonts?.load('90px Gochi','Gochila')]).then(draw,()=>{});return pic}
 
  // ---------- models: +x = forward, +z = towards you. aP = hub + how a part moves: 1 propeller, 2 rotor, 3 cloth, 4 wing, 5 flame, 6 cloth on a flagpole. aQ = roll ----------
  // k: 0 paint, 1 lamp, 2 the text, 3 glass
@@ -95,18 +97,18 @@ const ADS=(()=>{
     void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vW),a=vC,c;float al=1.,tx=texture2D(uAd,vU).r;
      if(vK<.5||vK>2.5){c=lit(a,n,.4)+a*(uAmbS*.25+.05);c+=uSunC*pow(max(dot(n,normalize(v+uSunW)),0.),40.)*.25+uTop*pow(1.-max(dot(n,v),0.),4.)*.3;if(vK>2.5)c=mix(c,skyAt(vec3(n.x,abs(n.y),n.z)),.3)+uSunC*pow(max(dot(reflect(-v,n),uSunD2),0.),60.)*.6;c=air(c,vW);}
      else if(vK<1.5){c=a;al=${G.LAMP};}
-     else{float t=smoothstep(.3,.62,tx);vec3 li=uAmbS*.95+uSunC*(.3+.35*max(dot(n,uSunW),0.))+.2;vec3 bg=a*li*(1.+n.x*.9*(1.-uLit));vec3 k=mix(uInk*li,uInk*uB*1.05,uLit);c=mix(bg,k,t);c=mix(c,air(c,vW),.35);if(uLit>.5&&t>.5&&uB>.72)al=${G.LAMP};}
+     else{float t=smoothstep(.3,.62,tx);vec3 li=uAmbS*.95+uSunC*(.3+.35*max(dot(n,uSunW),0.))+.2;vec3 bg=a*li*(1.+n.x*.9*(1.-uLit));vec3 k=mix(uInk*li,uInk*uB*.95,uLit);c=mix(bg,k,t);c=mix(c,air(c,vW),.55);if(uLit>.5&&t>.5&&uB>.72)al=${G.LAMP};}
      gl_FragColor=vec4(c,al);}`});
   const o=G.add(S.g,mat(),2);o.visible=false;o.rotation.order='YXZ';
-  let gnd=null;if(S.ground){const [d,r]=S.at,x=Math.sin(d*Math.PI/180)*r,z=-Math.cos(d*Math.PI/180)*r;gnd=G.add(S.ground,o.material,2);gnd.position.set(x,24,z);gnd.scale.setScalar(1.25)}
+  let gnd=null;if(S.ground){const [d,r]=S.at,x=Math.sin(d*Math.PI/180)*r,z=-Math.cos(d*Math.PI/180)*r;gnd=G.add(S.ground,o.material,2);gnd.position.set(x,24,z);gnd.scale.setScalar(.85)}
   const v=new THREE.Vector3(),f=new THREE.Vector3(),A=G.A,P={yaw:0,tilt:0,x:0,z:0,y:0,X:1,s:1,off:0};let T=0,off=0,hold=null,fp=false,ok=false;
   // where it flies. Seat view: a straight line far beyond the arena, below the top row of the display. From above: the strip between the display and the far edge of the arena.
-  function path(cam){if(fp){Object.assign(P,{yaw:0,tilt:0,x:0,z:-800,y:FPV.chase?325:275,X:2300,s:1});ok=true;return}
+  function path(cam){if(fp){Object.assign(P,{yaw:0,tilt:0,x:0,z:-800,y:FPV.chase?315:265,X:2300,s:.8});ok=true;return}
    if(ok&&(VFX.photoOn||(typeof view!=='undefined'&&view?.replaying())))return; // free camera and replays: it keeps its way
    ok=true;cam.getWorldDirection(f);const e=cam.projectionMatrix.elements,yaw=Math.atan2(-f.x,-f.z),sx=-Math.sin(yaw),sz=-Math.cos(yaw),cx=cam.position.x,cz=cam.position.z,D=-(cx*sx+cz*sz)+A+150;
    v.set(sx*(A+20),78,sz*(A+20)).project(cam);const top=cl(v.y,-.6,.9),ny=top+(1-top)*.36,
     d=(q,o)=>{o.set(cx+sx*D,q,cz+sz*D).project(cam);return o.y};let lo=-3000,hi=3000;for(let i=0;i<22;i++){const q=(lo+hi)/2;d(q,v)<ny?lo=q:hi=q}
-   v.set(cx+sx*D,lo,cz+sz*D);const dist=v.sub(cam.position).dot(f),half=dist/e[0];P.s=Math.min(1.15,(1-top)*.62*dist/e[5]/S.h,half*1.5/S.len);
+   v.set(cx+sx*D,lo,cz+sz*D);const dist=v.sub(cam.position).dot(f),half=dist/e[0];P.s=.8*Math.min(1.15,(1-top)*.62*dist/e[5]/S.h,half*1.5/S.len);
    Object.assign(P,{yaw,tilt:Math.atan2(cam.position.y-lo,D)*.7,x:cx+sx*D,z:cz+sz*D,y:lo,X:half*1.46,off:e[8]*half})}
   const A0={mesh:o,
    // q -1..1 = where on its way (0 = in the middle), dir 1 = flies to the right, still = it stays there

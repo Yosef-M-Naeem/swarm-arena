@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Starts plus/app/dist/SwarmArena.apk (a DEBUG=1 build) on a running emulator: upright, on its side, a match, the back button. Pictures and the log go to out/.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); P=io.github.yosefmnaeem.swarmarena; mkdir -p out
+shot(){ adb exec-out screencap -p > "out/$1.png"; }
+adb install -r "$here/../dist/SwarmArena.apk"; adb logcat -c
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
+adb shell am start -W -n $P/.Main; sleep 25; shot home
+adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof $P | tr -d '\r')"
+js(){ node "$here/js.mjs" "$1"; }
+js 'JSON.stringify({w:innerWidth,h:innerHeight,ua:navigator.userAgent.slice(-60),gl:view?.ready?.(),hidden:$("getExe").hidden,secure:isSecureContext})'
+js '$("go").click();1'; sleep 3; js 'document.querySelector("[data-l=go]").click();1'; sleep 20; shot upright
+js 'JSON.stringify({playing,deck:DECK.on,up:DECK.up,W,H,clock,balls:room.balls.length,ready:view.ready()})' | tee out/up.txt; grep -q '"playing":true,"deck":true,"up":true' out/up.txt
+adb shell settings put system user_rotation 1; sleep 8; shot side
+js 'JSON.stringify({playing,deck:DECK.on,up:DECK.up,W,H,clock})' | tee out/side.txt; grep -q '"up":false' out/side.txt
+# a real finger on the stick, then the back button (pause) and back to the home screen of the phone and into the game again
+js 'window.u0=room.P[0].u;1'; read -r w h < <(js 'innerWidth+" "+innerHeight'); s=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); k=$(python3 -c "print(max(map(int,'$s'.split('x')))/$w)")
+pt(){ python3 -c "print(int($1*$k))"; }
+adb shell input swipe "$(pt 70)" "$(pt $((h-70)))" "$(pt 125)" "$(pt $((h-70)))" 1500; js '"moved "+(room.P[0].u-u0).toFixed(0)' | tee out/move.txt
+adb shell input keyevent 4; sleep 2; js 'JSON.stringify({paused})' | tee out/back.txt; grep -q '"paused":true' out/back.txt; shot pause
+adb shell input keyevent 3; sleep 3; adb shell am start -W -n $P/.Main; sleep 4; js 'JSON.stringify({again:playing,paused})'
+js 'new Promise(r=>{const s=document.createElement("script");s.src="peerjs.min.js";s.onload=()=>r("peerjs "+typeof Peer);s.onerror=()=>r("peerjs FAILED");document.head.append(s)})' | tee out/peer.txt; grep -q function out/peer.txt
+adb logcat -d -s SwarmArena:* AndroidRuntime:E > out/log.txt; cat out/log.txt | tail -30; ! grep -q 'FATAL EXCEPTION' out/log.txt

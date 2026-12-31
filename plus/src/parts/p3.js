@@ -26,7 +26,8 @@ function mode(on){
 // Couch 2P: the second human sits on the opposite side and plays on the arrow keys (or a second controller)
 let couchSeat=null,t2=0,prevAlt2=false;
 const P2KEYS=new Set(['k:ArrowLeft','k:ArrowRight','k:ArrowUp','k:ArrowDown','k:ShiftRight','k:Enter','k:NumpadEnter']);
-function beginMatch(){ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;FPV.reset();LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();FPV.tip();
+function beginMatch(){if(isTouch()&&!document.fullscreenElement&&!/SwarmArenaApp/.test(navigator.userAgent))document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch?.(()=>{}); // a phone screen is small enough without the browser's bars
+ ensureView();mode(true);acc=0;last=performance.now();effects=[];until=0;tick=-1;paused=false;banner=null;FPV.reset();LOCK.want();$('pause').innerHTML=pauseIcon;$('go').blur();FPV.tip();
  if(!Net.role&&INP.couch){couchSeat=room.N/2;room.seats[couchSeat]={couch:1};room.P[couchSeat].name='P2';names[couchSeat]='P2';t2=0;sceneKey='';ensureView();note='P2: ← → MOVE · ↑ MAGNET · ↓ FIRE';until=clock+4}}
 function startSolo(){sound(240,.4,900);room.seats=room.seats.map(()=>null);room.seats[0]={};if(Net.role==='host')netStart();Engine.startGame(room);beginMatch()}
 $('go').onclick=()=>{ac??=new AudioContext();ac.resume();if(Net.role==='client'){if(!Net.spec&&Net.seat!=null){netSet({rdy:Net.mine.rdy?0:1});sound(Net.mine.rdy?700:400,.06,Net.mine.rdy?900:300,'square',.02);renderLobby()}return}if(onlineMode&&!Net.role)return;if(Net.role==='host'&&typeof SOC!=='undefined'&&SOC.hostGate())return;startSolo()};

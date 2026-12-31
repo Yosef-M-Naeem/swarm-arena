@@ -4,7 +4,7 @@ def ln(a,b): return '\n'.join(L[a-1:b])
 P=lambda f: open('parts/'+f,encoding='utf-8').read()
 head=ln(1,49)
 import base64
-FONT="@font-face{font-family:Space;font-weight:300 700;src:url(data:font/woff2;base64,"+base64.b64encode(open('fonts/space.woff2','rb').read()).decode()+") format('woff2')}" # Space Grotesk, all weights (OFL, fonts/OFL.txt)
+FONT="@font-face{font-family:Space;font-weight:300 700;src:url(data:font/woff2;base64,"+base64.b64encode(open('fonts/space.woff2','rb').read()).decode()+") format('woff2')}@font-face{font-family:Gochi;src:url(data:font/woff2;base64,"+base64.b64encode(open('fonts/gochila.woff2','rb').read()).decode()+") format('woff2')}" # Gochi: 7 letters of a brush script, for the sign (OFL, fonts/OFL-gochila.txt). Space Grotesk, all weights (OFL, fonts/OFL.txt)
 # ---- UI head (UI agent): the page CSS and markup are rebuilt from scratch; only the embedded @font-face lines are kept ----
 # Title: every letter is one thick smooth line with cut corners, on a dark body, two-tone like the old arcade signs.
 GLYPHS={'S':(18,'M15 3H6L3 6V9L6 12H12L15 15V18L12 21H3'),'W':(26,'M3 3V18L6 21H10L13 18V8M13 18L16 21H20L23 18V3'),'A':(18,'M3 21V7L7 3H11L15 7V21M3 14.500H15'),'R':(18,'M3 21V3H12L15 6V10.500L12 13.500H3M10 13.500L15 21'),
@@ -205,7 +205,7 @@ markup=('<canvas id="stage" hidden></canvas><div id="fade" hidden></div><canvas 
  '<div class="hTop"><h1 aria-label="Swarm Arena Plus">'+LOGO+PLUSLOGO+'</h1><button id="statBtn" type="button" title="Your stats"></button><button id="profChip" type="button" title="Your profile"></button></div>'
  '<div class="hCol"><div class="hSay"><div id="mode">SOLO</div><p id="desc"></p></div><div class="hMap"><b id="mapName"></b><p id="mapSay"></p></div>'
  '<div id="netBar" class="seg wide" role="group" aria-label="Play solo or online"><button id="soloTab" type="button" class="on">SOLO</button><button id="onlineTab" type="button">ONLINE</button></div>'
- '<div class="hGo"><button class="primary" id="go" type="button"><span>PLAY SWARM</span>'+pix_arrow+'</button><button id="tutBtn" type="button" hidden></button><a id="getExe" href="https://yosef-m-naeem.github.io/swarm-arena/plus/SwarmArena.exe" download="SwarmArena.exe" hidden></a></div>'
+ '<div class="hGo"><button class="primary" id="go" type="button"><span>PLAY SWARM</span>'+pix_arrow+'</button><button id="tutBtn" type="button" hidden></button><button id="getExe" type="button" hidden></button></div>'
  '<div class="hSet"><div class="hRow"><div class="field stack"><span class="lab">Players</span><div id="matchSetup"><div id="seats" class="seg wide" role="group" aria-label="Players"><button type="button" onclick="selectCount(2)">2</button><button type="button" onclick="selectCount(4)">4</button><button type="button" onclick="selectCount(6)">6</button><button type="button" onclick="selectCount(8)" class="active">8</button></div></div></div>'
  '<div class="field stack" id="viewField"><span class="lab">View</span><div id="viewSeg" class="seg wide" role="group" aria-label="View"><button type="button" data-v="fixed">Arena</button><button type="button" data-v="chase">3rd person</button><button type="button" data-v="first">1st person</button></div></div></div>'
  '<div class="hCards" role="group" aria-label="Match options"><button id="modeBtn" type="button" data-opt="modeGrid"></button><button id="botBtn" type="button" data-opt="ruleDiff"></button><button id="rndBtn" type="button" data-opt="roundsField"></button><button id="moreBtn" type="button" data-opt="runField"></button></div></div></div>'
