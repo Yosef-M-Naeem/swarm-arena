@@ -2,8 +2,10 @@
 # Starts plus/app/dist/SwarmArena.apk (a DEBUG=1 build) on a running emulator: upright, on its side, a match, the back button. Pictures and the log go to out/.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); P=io.github.yosefmnaeem.swarmarena; mkdir -p out
-shot(){ for i in 1 2 3 4 5; do adb exec-out screencap -p > "out/$1.png" && [ -s "out/$1.png" ] && return; sleep 3; adb wait-for-device; done; }
+pic(){ f=$(mktemp --suffix=.jpg); ffmpeg -loglevel error -y -i "out/$1.png" -vf scale=-2:640 -q:v 9 "$f" && echo "PIC $1 $(base64 -w0 "$f")"; } # also in the log, small
+shot(){ for i in 1 2 3 4 5; do adb exec-out screencap -p > "out/$1.png" && [ -s "out/$1.png" ] && { pic "$1"; return; }; sleep 3; adb wait-for-device; done; }
 adb install -r "$here/../dist/SwarmArena.apk"; adb logcat -c
+adb shell wm size 540x1200; adb shell wm density 210 # no graphics card there: fewer pixels
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 adb shell am start -W -n $P/.Main; sleep 25; shot home
 if [ "${OLD:-}" = 1 ]; then adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -o 'One update needed'; exit; fi # Android 11 as it was shipped: the page engine is too old, the app must say so
