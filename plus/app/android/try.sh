@@ -13,14 +13,16 @@ adb shell settings put secure immersive_mode_confirmations confirmed # Android's
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 adb shell am start -W -n $P/.Main; sleep 15
 # right after the first start the system restarts its own services and takes every app with it that uses them: start again then
-for i in 1 2 3; do [ -n "$(adb shell pidof $P)" ] || { echo 'started again'; adb shell am start -W -n $P/.Main; sleep 15; }; done; sleep 10; shot home; sleep 10; shot home2
+for i in 1 2 3; do [ -n "$(adb shell pidof $P)" ] || { echo 'started again'; adb shell am start -W -n $P/.Main; sleep 15; }; done; sleep 10; shot home
 if [ "${OLD:-}" = 1 ]; then adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -o 'One update needed'; exit; fi # Android 11 as it was shipped: the page engine is too old, the app must say so
 adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof $P | tr -d '\r')"
 js(){ node "$here/js.mjs" "$1"; }
 js 'JSON.stringify({w:innerWidth,h:innerHeight,ua:navigator.userAgent.slice(-60),gl:!!view?.ready?.(),hidden:$("getExe").hidden,secure:isSecureContext})'
+# with the 3D picture held still for a moment the page must be complete (a phone without a graphics card is too busy to draw both)
+js 'window.d0=view.draw;view.draw=()=>{};1'; sleep 6; shot still; js 'view.draw=d0;1'
 # real fingers: page pixels to screen pixels (density 210), next to the camera strip at the top (upright) or left (on its side)
 at(){ js "(()=>{const r=document.querySelector('$1').getBoundingClientRect(),k=210/160,p=innerWidth<innerHeight,X=(p?540:1200)-innerWidth*k,Y=(p?1200:540)-innerHeight*k;return Math.round(X+(r.x+r.width*${2:-.5})*k)+' '+Math.round(Y+(r.y+r.height/2)*k)})()"; }
-adb shell input tap $(at '#go'); sleep 3; adb shell input tap $(at '[data-l=go]'); sleep 20; shot upright
+adb shell input tap $(at '#go'); sleep 6; shot ship; adb shell input tap $(at '[data-l=go]'); sleep 20; shot upright
 js 'JSON.stringify({playing,deck:DECK.on,up:DECK.up,W,H,clock,balls:room.balls.length,ready:view.ready()})' | tee out/up.txt; grep -q '"playing":true,"deck":true,"up":true' out/up.txt
 adb shell settings put system user_rotation 1; for i in $(seq 12); do sleep 5; [ "$(js 'innerWidth>innerHeight')" = true ] && break; adb shell cmd window user-rotation lock 1 || true; done; sleep 5; shot side
 js 'JSON.stringify({playing,deck:DECK.on,up:DECK.up,W,H,clock})' | tee out/side.txt; grep -q '"up":false' out/side.txt
