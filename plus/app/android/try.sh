@@ -7,7 +7,7 @@ trap bye EXIT
 pic(){ python3 -c "import sys,io,base64;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((700,700));b=io.BytesIO();i.save(b,'JPEG',quality=55);print('PIC',sys.argv[2],base64.b64encode(b.getvalue()).decode())" "out/$1.png" "$1" || true; } # also in the log, small
 shot(){ for i in 1 2 3 4 5; do adb exec-out screencap -p > "out/$1.png" && [ -s "out/$1.png" ] && { pic "$1"; return; }; sleep 3; adb wait-for-device; done; }
 for i in $(seq 30); do [ -n "$(adb shell pidof com.google.android.gms.persistent)" ] && break; sleep 2; done
-adb install -r "$here/../dist/SwarmArena.apk"; adb logcat -c
+adb install -r "$here/../dist/SwarmArena.apk"; adb logcat -c; adb shell settings put global hide_error_dialogs 1
 adb shell wm size 540x1200; adb shell wm density 210 # no graphics card there: fewer pixels
 adb shell settings put secure immersive_mode_confirmations confirmed # Android's own hint about full screen, once
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
@@ -19,7 +19,14 @@ adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof $P
 js(){ node "$here/js.mjs" "$1"; }
 js 'JSON.stringify({w:innerWidth,h:innerHeight,ua:navigator.userAgent.slice(-60),gl:!!view?.ready?.(),hidden:$("getExe").hidden,secure:isSecureContext})'
 # with the 3D picture held still for a moment the page must be complete (a phone without a graphics card is too busy to draw both)
-js 'window.d0=view.draw;view.draw=()=>{};1'; sleep 6; shot still; js 'view.draw=d0;1'
+js 'window.d0=view.draw;view.draw=()=>{};1'; sleep 6; shot still
+if [ -n "${LOOK:-}" ]; then
+  js 'JSON.stringify(["netBar","maps","go"].map(i=>{const r=$(i).getBoundingClientRect();return [i,Math.round(r.y),Math.round(r.height)]}))'
+  js 'const m=document.querySelector("main");m.style.opacity=.99;1'; sleep 4; shot lookA
+  js 'document.querySelector("main").style.display="none";1'; sleep 3; js 'document.querySelector("main").style.display="";1'; sleep 4; shot lookB
+  js '$("arena").style.visibility="hidden";$("stage").style.visibility="hidden";1'; sleep 4; shot lookC; exit
+fi
+js 'view.draw=d0;1'
 # real fingers: page pixels to screen pixels (density 210), next to the camera strip at the top (upright) or left (on its side)
 at(){ js "(()=>{const r=document.querySelector('$1').getBoundingClientRect(),k=210/160,p=innerWidth<innerHeight,X=(p?540:1200)-innerWidth*k,Y=(p?1200:540)-innerHeight*k;return Math.round(X+(r.x+r.width*${2:-.5})*k)+' '+Math.round(Y+(r.y+r.height/2)*k)})()"; }
 adb shell input tap $(at '#go'); sleep 6; shot ship; adb shell input tap $(at '[data-l=go]'); sleep 20; shot upright
