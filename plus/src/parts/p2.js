@@ -856,8 +856,9 @@ function setDifficulty(id){const i=BOT_LEVELS.findIndex(l=>l.id===id);if(i<0)ret
 function rulesMenu(){
  if(typeof document==='undefined'||!$('matchSetup'))return;
  if(!$('ruleTog')){
-  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield'],['brk','SHIP BREAKING','A fully charged shot breaks a piece off a ship that only blocks it. Pulse it in time to defend'],['mix','MIX MATCH','Balls, items and cards of all maps are mixed up here. Off: every map only has its own']];
-  $('matchSetup').closest('.field').insertAdjacentHTML('afterend','<div class="field" id="rulesField"><span class="lab">Bots</span><div class="seg" id="ruleDiff" role="group" aria-label="Bot difficulty">'+BOT_LEVELS.map(l=>'<button type="button" data-d="'+l.id+'" title="'+l.desc+'">'+l.name.toUpperCase()+'</button>').join('')+'</div></div><div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog" role="group" aria-label="Extras">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div>');
+  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield'],['brk','SHIP BREAKING','A fully charged shot breaks a piece off a ship that only blocks it. Pulse it in time to defend']];
+  $('matchSetup').closest('.field').insertAdjacentHTML('afterend','<div class="field" id="rulesField"><span class="lab">Bots</span><div class="seg" id="ruleDiff" role="group" aria-label="Bot difficulty">'+BOT_LEVELS.map(l=>'<button type="button" data-d="'+l.id+'" title="'+l.desc+'">'+l.name.toUpperCase()+'</button>').join('')+'</div></div><div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog" role="group" aria-label="Extras">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div><div class="field" id="mixField"><span class="lab">Mix match</span><div><div class="seg" id="mixSeg" role="group" aria-label="Mix match"><button type="button">OFF</button><button type="button">ON</button></div><p>Off: every map has its own balls, items and cards. On: those of all maps are mixed up here.</p></div></div>');
+  [...$('mixSeg').children].forEach((b,i)=>b.onclick=()=>RULES.set('mix',i));
   for(const b of $('ruleDiff').children)b.onclick=()=>setDifficulty(b.dataset.d);
   for(const b of $('ruleTog').children)b.onclick=()=>RULES.set(b.dataset.k,RULES[b.dataset.k]?0:1);
  }
@@ -866,6 +867,7 @@ function rulesMenu(){
 function rulesMenuSync(){
  const c=RULES.cur(),guest=Net.role==='client';
  if($('ruleDiff'))for(const b of $('ruleDiff').children){const on=b.dataset.d===getDifficulty();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest||c.mode==='practice'}
+ if($('mixSeg'))[...$('mixSeg').children].forEach((b,i)=>{const on=!!c.mix===!!i;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest});
  if($('ruleTog'))for(const b of $('ruleTog').children){const on=!!c[b.dataset.k];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
  if(!playing&&$('desc')&&/^\s*(SOLO|ONLINE)/.test($('mode').textContent))$('desc').textContent=rulesDesc(); // a result line stays until the setup changes
 }

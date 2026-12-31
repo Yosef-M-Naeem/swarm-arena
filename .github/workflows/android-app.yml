@@ -29,7 +29,7 @@ jobs:
       - run: |
           nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emu.log 2>&1 &
           for i in $(seq 60); do sleep 4; [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; done; tail -4 emu.log; $ANDROID_HOME/platform-tools/adb logcat -G 4M
-          [ "$i" -lt 60 ] || { echo 'the phone did not start'; exit 1; }; sleep 25
+          [ "$i" -lt 60 ] || { echo 'the phone did not start'; exit 1; }; sleep 45
       - env: { OLD: "${{ matrix.api == 30 && 1 || 0 }}" }
         run: PATH=$ANDROID_HOME/platform-tools:$PATH bash plus/app/android/try.sh
       - if: always()

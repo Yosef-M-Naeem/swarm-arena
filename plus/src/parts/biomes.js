@@ -1,5 +1,5 @@
 // ===== BIO: what belongs to which map. Every map has its own power ball, side ball, floor item and cards; nothing of it shows up on another map
-// unless MIX MATCH is on (RULES.mix, Match options > Extras). Practice always mixes: there you try everything. =====
+// unless MIX MATCH is on (RULES.mix, Match options). Practice always mixes: there you try everything. =====
 // sig = the power ball, side = second ball, pu = floor item, cards = names in CARDS (p1.js), say = one line for the start screen
 const BIO=(()=>{
  const M={

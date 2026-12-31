@@ -233,8 +233,9 @@ footer{flex:1;min-width:0;height:24px;overflow:hidden;display:flex;flex-wrap:wra
 #modeGrid button:hover{border-color:var(--ink)}#modeGrid .on{background:var(--ink);color:#0b0c14;border-color:var(--ink)}#modeGrid button:disabled{opacity:.45;cursor:default}
 #modeSay{margin:10px 0 14px;min-height:34px;font-size:12px;line-height:1.4;color:#b4b6c4}
 .moBody{display:grid;gap:12px}.moBody .field{padding-top:12px;border-top:1px solid var(--line)}.moBody .field>div{min-width:0}.moBody .seg{border-radius:var(--rad)}.moBody .seg button{min-height:36px;min-width:40px;padding:0 11px;letter-spacing:.038em}#ruleSay{font-size:11px;color:var(--mute)}
-.moBody .field{order:6}#rulesField{order:1}#roundsField{order:2}#rulesOpts{order:3}.moBody .socField{order:4}#runField{order:5}
+.moBody .field{order:6}#rulesField{order:1}#roundsField{order:2}#rulesOpts{order:3}#mixField{order:3}.moBody .socField{order:4}#runField{order:5}
 #runField>div{display:flex;align-items:center;gap:12px;flex:1}#runField select{min-height:40px;flex:none}#runDesc{margin:0}
+#mixField>div{display:flex;align-items:center;gap:12px;flex:1}#mixSeg{flex:none}#mixField p{margin:0;font-size:12px;line-height:1.4;color:#b4b6c4}@media(max-width:560px){#ruleTog{display:grid!important;grid-template-columns:repeat(3,1fr);height:auto!important}#ruleTog button{padding:0 4px}#mixField>div{display:block}#mixField p{margin-top:8px}}
 /* before a match */
 #lobbyDlg{width:min(520px,calc(94vw/var(--tz)));padding:0}#lobbyDlg .shHead small{display:block;margin-top:5px;font-size:11px;letter-spacing:.033em;color:var(--mute)}.lbBody{padding:4px 18px 16px;display:grid;gap:14px}
 .lSlots{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lSlot{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r1);font-size:12px;letter-spacing:.033em;white-space:nowrap}.lSlot i{width:14px;height:14px;flex:none}.lSlot small{margin-left:auto;color:var(--mute);font-size:10px}.lSlot.me{border-color:var(--acc)}
@@ -1486,8 +1487,9 @@ function setDifficulty(id){const i=BOT_LEVELS.findIndex(l=>l.id===id);if(i<0)ret
 function rulesMenu(){
  if(typeof document==='undefined'||!$('matchSetup'))return;
  if(!$('ruleTog')){
-  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield'],['brk','SHIP BREAKING','A fully charged shot breaks a piece off a ship that only blocks it. Pulse it in time to defend'],['mix','MIX MATCH','Balls, items and cards of all maps are mixed up here. Off: every map only has its own']];
-  $('matchSetup').closest('.field').insertAdjacentHTML('afterend','<div class="field" id="rulesField"><span class="lab">Bots</span><div class="seg" id="ruleDiff" role="group" aria-label="Bot difficulty">'+BOT_LEVELS.map(l=>'<button type="button" data-d="'+l.id+'" title="'+l.desc+'">'+l.name.toUpperCase()+'</button>').join('')+'</div></div><div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog" role="group" aria-label="Extras">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div>');
+  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield'],['brk','SHIP BREAKING','A fully charged shot breaks a piece off a ship that only blocks it. Pulse it in time to defend']];
+  $('matchSetup').closest('.field').insertAdjacentHTML('afterend','<div class="field" id="rulesField"><span class="lab">Bots</span><div class="seg" id="ruleDiff" role="group" aria-label="Bot difficulty">'+BOT_LEVELS.map(l=>'<button type="button" data-d="'+l.id+'" title="'+l.desc+'">'+l.name.toUpperCase()+'</button>').join('')+'</div></div><div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog" role="group" aria-label="Extras">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div><div class="field" id="mixField"><span class="lab">Mix match</span><div><div class="seg" id="mixSeg" role="group" aria-label="Mix match"><button type="button">OFF</button><button type="button">ON</button></div><p>Off: every map has its own balls, items and cards. On: those of all maps are mixed up here.</p></div></div>');
+  [...$('mixSeg').children].forEach((b,i)=>b.onclick=()=>RULES.set('mix',i));
   for(const b of $('ruleDiff').children)b.onclick=()=>setDifficulty(b.dataset.d);
   for(const b of $('ruleTog').children)b.onclick=()=>RULES.set(b.dataset.k,RULES[b.dataset.k]?0:1);
  }
@@ -1496,6 +1498,7 @@ function rulesMenu(){
 function rulesMenuSync(){
  const c=RULES.cur(),guest=Net.role==='client';
  if($('ruleDiff'))for(const b of $('ruleDiff').children){const on=b.dataset.d===getDifficulty();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest||c.mode==='practice'}
+ if($('mixSeg'))[...$('mixSeg').children].forEach((b,i)=>{const on=!!c.mix===!!i;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest});
  if($('ruleTog'))for(const b of $('ruleTog').children){const on=!!c[b.dataset.k];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.disabled=guest}
  if(!playing&&$('desc')&&/^\s*(SOLO|ONLINE)/.test($('mode').textContent))$('desc').textContent=rulesDesc(); // a result line stays until the setup changes
 }
@@ -1597,7 +1600,7 @@ const ICONS=(()=>{const I={},C={sh:'#8fc3d9',wd:'#f0b44c',sl:'#9aa7e8',mb:'#7cc6
 function iconDraw(k,g2,x,y,s,a){const i=ICONS[k];if(i)i.draw(g2,x,y,s,a);return !!i}
 
 // ===== BIO: what belongs to which map. Every map has its own power ball, side ball, floor item and cards; nothing of it shows up on another map
-// unless MIX MATCH is on (RULES.mix, Match options > Extras). Practice always mixes: there you try everything. =====
+// unless MIX MATCH is on (RULES.mix, Match options). Practice always mixes: there you try everything. =====
 // sig = the power ball, side = second ball, pu = floor item, cards = names in CARDS (p1.js), say = one line for the start screen
 const BIO=(()=>{
  const M={
@@ -4517,6 +4520,7 @@ const NAV=(()=>{
 .navF{outline:3px solid var(--acc)!important;outline-offset:2px!important;box-shadow:0 0 0 2px #07080e,0 0 0 7px #f0b44c33!important}
 .primary.navF{outline-color:#fff!important;box-shadow:0 0 0 2px #07080e!important}input[type=range].navF{outline-offset:5px!important}main .navF{outline-offset:-3px!important;box-shadow:none!important}main .primary.navF{outline-offset:-5px!important}.navApp{outline-style:dashed!important}
 body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
+@supports not selector(:popover-open){#navBar,#navKey{display:none!important}}
 #navBar{position:fixed;inset:auto;left:50%;bottom:4px;transform:translateX(-50%);margin:0;padding:3px 14px;border:0;background:#07080ef2;color:#cfcbc0;font:600 11px Space,system-ui,sans-serif;letter-spacing:.033em;white-space:nowrap;pointer-events:none;gap:16px;align-items:center;border-radius:var(--r1)}#navBar:popover-open{display:flex}#navBar>span{display:inline-flex;gap:6px;align-items:center}
 @media(max-aspect-ratio:9/10){#navBar{display:none!important}}
 #navSel,#navKb{width:min(380px,94vw);padding:18px}#navSel h2,#navKb h2{font-size:14px;margin-bottom:12px}#navSel>div{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto;padding:4px}
@@ -4667,7 +4671,7 @@ body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
  // mouse: a click on a text field opens the pad in the Mouse only scheme; with a keyboard at hand a small key button does it
  const kbtn=document.createElement('button');kbtn.id='navKey';kbtn.type='button';kbtn.tabIndex=-1;kbtn.popover='manual';kbtn.title='On-screen keys';kbtn.setAttribute('aria-label','On-screen keys');kbtn.innerHTML='<svg viewBox="0 0 12 8"><path d="M1 0h10l1 1v6l-1 1H1L0 7V1zM1 1v6h10V1z" fill-rule="evenodd"/><path d="M2 2h1v1H2zM4 2h1v1H4zM6 2h1v1H6zM8 2h2v1H8zM3 5h6v1H3z"/></svg>';
  document.addEventListener('click',e=>{const t=e.target;if(e.isTrusted&&isText(t)&&!t.readOnly&&CTL.dev==='mouse'&&CTL.scheme==='mouse')keypad(t)});
- function keyBtn(t){if(kbtn.matches(':popover-open'))kbtn.hidePopover();kbtn.remove();if(!t)return;(t.closest('dialog')||document.body).append(kbtn);kbtn.showPopover();const r=t.getBoundingClientRect();kbtn.style.left=r.right-36+'px';kbtn.style.top=r.top+(r.height-30)/2+'px'}
+ function keyBtn(t){if(!kbtn.showPopover)return;if(kbtn.matches(':popover-open'))kbtn.hidePopover();kbtn.remove();if(!t)return;(t.closest('dialog')||document.body).append(kbtn);kbtn.showPopover();const r=t.getBoundingClientRect();kbtn.style.left=r.right-36+'px';kbtn.style.top=r.top+(r.height-30)/2+'px'}
  document.addEventListener('focusin',e=>{const t=e.target;if(t===kbtn)return;keyBtn(isText(t)&&CTL.dev==='mouse'&&CTL.scheme!=='mouse'?t:null)});
  document.addEventListener('focusout',e=>{if(e.target!==kbtn&&e.relatedTarget!==kbtn)keyBtn(null)});
  kbtn.addEventListener('pointerdown',e=>e.preventDefault());kbtn.onclick=()=>{const t=document.activeElement;if(isText(t))keypad(t)};
@@ -4683,7 +4687,7 @@ body[data-dev=pad],body[data-dev=pad] *{cursor:none!important}
     if(pad&&[...cur.querySelectorAll(TABS)].some(e=>shown(e)&&e.children.length>1))h.push([g('tabs'),'Tabs']);if(pad&&main())h.push([g('scroll'),'Scroll'])}}
   const s=h.map(x=>'<span>'+x[0]+x[1]+'</span>').join('');
   if(s!==sig){sig=s;bar.innerHTML=s}
-  const open=bar.matches(':popover-open');if(!s){if(open)bar.hidePopover()}else if(!open||redo){if(open)bar.hidePopover();bar.showPopover()}}
+  if(!bar.showPopover)return;/* old browsers */const open=bar.matches(':popover-open');if(!s){if(open)bar.hidePopover()}else if(!open||redo){if(open)bar.hidePopover();bar.showPopover()}}
  const shownId=id=>{const e=$(id);return !!e&&shown(e)};
  // ---------- photo mode ----------
  function photo(gp){if(!gp||CTL.dev!=='pad')return;const c=VFX.photoCam,z=v=>Math.abs(v)<.18?0:v,x=z(gp.axes[0]||0)+z(gp.axes[2]||0),y=z(gp.axes[1]||0)+z(gp.axes[3]||0),t=(gp.buttons[7]?.value||0)-(gp.buttons[6]?.value||0);

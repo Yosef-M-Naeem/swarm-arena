@@ -2,13 +2,16 @@
 # Starts plus/app/dist/SwarmArena.apk (a DEBUG=1 build) on a running emulator: upright, on its side, a match, the back button. Pictures and the log go to out/.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); P=io.github.yosefmnaeem.swarmarena; mkdir -p out
-trap 'echo "--- log"; adb logcat -d | grep -iE "swarmarena|AndroidRuntime|F DEBUG|chromium|lowmemory|lmkd|libc    " | grep -v "^PIC" | cut -c1-260 | tail -60; grep -E "MemFree|MemAvail" <(adb shell cat /proc/meminfo)' EXIT
+trap 'echo "--- log"; adb logcat -d | grep -iE "swarmarena|AndroidRuntime|F DEBUG|chromium|lowmemory|lmkd|libc    " | grep -v "^PIC" | cut -c1-260 | grep -vE 'AppsFilter|Access denied|BroadcastQueue|dexopt|DexInv' | tail -25; grep -E "MemFree|MemAvail" <(adb shell cat /proc/meminfo)' EXIT
 pic(){ python3 -c "import sys,io,base64;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((700,700));b=io.BytesIO();i.save(b,'JPEG',quality=55);print('PIC',sys.argv[2],base64.b64encode(b.getvalue()).decode())" "out/$1.png" "$1" || true; } # also in the log, small
 shot(){ for i in 1 2 3 4 5; do adb exec-out screencap -p > "out/$1.png" && [ -s "out/$1.png" ] && { pic "$1"; return; }; sleep 3; adb wait-for-device; done; }
+for i in $(seq 30); do [ -n "$(adb shell pidof com.google.android.gms.persistent)" ] && break; sleep 2; done
 adb install -r "$here/../dist/SwarmArena.apk"; adb logcat -c
 adb shell wm size 540x1200; adb shell wm density 210 # no graphics card there: fewer pixels
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
-adb shell am start -W -n $P/.Main; sleep 25; shot home
+adb shell am start -W -n $P/.Main; sleep 15
+# right after the first start the system restarts its own services and takes every app with it that uses them: start again then
+for i in 1 2 3; do [ -n "$(adb shell pidof $P)" ] || { echo 'started again'; adb shell am start -W -n $P/.Main; sleep 15; }; done; sleep 10; shot home
 if [ "${OLD:-}" = 1 ]; then adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -o 'One update needed'; exit; fi # Android 11 as it was shipped: the page engine is too old, the app must say so
 adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof $P | tr -d '\r')"
 js(){ node "$here/js.mjs" "$1"; }

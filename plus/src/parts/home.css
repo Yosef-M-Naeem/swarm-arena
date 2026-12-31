@@ -74,8 +74,9 @@ footer{flex:1;min-width:0;height:24px;overflow:hidden;display:flex;flex-wrap:wra
 #modeGrid button:hover{border-color:var(--ink)}#modeGrid .on{background:var(--ink);color:#0b0c14;border-color:var(--ink)}#modeGrid button:disabled{opacity:.45;cursor:default}
 #modeSay{margin:10px 0 14px;min-height:34px;font-size:12px;line-height:1.4;color:#b4b6c4}
 .moBody{display:grid;gap:12px}.moBody .field{padding-top:12px;border-top:1px solid var(--line)}.moBody .field>div{min-width:0}.moBody .seg{border-radius:var(--rad)}.moBody .seg button{min-height:36px;min-width:40px;padding:0 11px;letter-spacing:.038em}#ruleSay{font-size:11px;color:var(--mute)}
-.moBody .field{order:6}#rulesField{order:1}#roundsField{order:2}#rulesOpts{order:3}.moBody .socField{order:4}#runField{order:5}
+.moBody .field{order:6}#rulesField{order:1}#roundsField{order:2}#rulesOpts{order:3}#mixField{order:3}.moBody .socField{order:4}#runField{order:5}
 #runField>div{display:flex;align-items:center;gap:12px;flex:1}#runField select{min-height:40px;flex:none}#runDesc{margin:0}
+#mixField>div{display:flex;align-items:center;gap:12px;flex:1}#mixSeg{flex:none}#mixField p{margin:0;font-size:12px;line-height:1.4;color:#b4b6c4}@media(max-width:560px){#ruleTog{display:grid!important;grid-template-columns:repeat(3,1fr);height:auto!important}#ruleTog button{padding:0 4px}#mixField>div{display:block}#mixField p{margin-top:8px}}
 /* before a match */
 #lobbyDlg{width:min(520px,calc(94vw/var(--tz)));padding:0}#lobbyDlg .shHead small{display:block;margin-top:5px;font-size:11px;letter-spacing:.033em;color:var(--mute)}.lbBody{padding:4px 18px 16px;display:grid;gap:14px}
 .lSlots{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lSlot{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r1);font-size:12px;letter-spacing:.033em;white-space:nowrap}.lSlot i{width:14px;height:14px;flex:none}.lSlot small{margin-left:auto;color:var(--mute);font-size:10px}.lSlot.me{border-color:var(--acc)}
