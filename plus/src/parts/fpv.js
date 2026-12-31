@@ -25,7 +25,7 @@ const FPV=(()=>{
   teach:null,
   tip(){if(!F.on())return;const L=a=>(CTL.binds()[a]||[]).filter(Boolean).map(CTL.label)[0]||'',l=L('left'),r=L('right'),v=L('camMode'),pad=CTL.scheme==='pad',touch=isTouch(),mouse=F.mouseSteers();
    const mv=touch?'THUMB STICK MOVES':pad?'LEFT STICK MOVES':mouse?'MOUSE MOVES YOUR SHIP':l&&r?l+' '+r+' MOVE YOUR SHIP':'';
-   const lk=touch?'DRAG THE '+(INP.left?'LEFT':'RIGHT')+' SIDE TO LOOK':pad?'RIGHT STICK LOOKS':mouse?'HOLD '+L('mag')+' TO AIM':CTL.pointer()?'MOUSE LOOKS':L('aimL')+' '+L('aimR')+' LOOK';
+   const lk=touch?(DECK_.up?'DRAG THE PICTURE TO LOOK':'DRAG THE '+(INP.left?'LEFT':'RIGHT')+' SIDE TO LOOK'):pad?'RIGHT STICK LOOKS':mouse?'HOLD '+L('mag')+' TO AIM':CTL.pointer()?'MOUSE LOOKS':L('aimL')+' '+L('aimR')+' LOOK';
    const bo=touch?'':(!pad&&!mouse&&INP.dash?'TAP TWICE':L('boost'))+' = BOOST';
    F.teach={t:clock+(F.learned?4:14),a:mv,b:[lk,bo,!touch&&v?v+' = VIEW':'',!touch&&F.chase&&L('cam')?L('cam')+' = CAMERA':''].filter(Boolean).join(' · '),u:room.P[0].u,moved:0}},
   reset(){F.REST=F.chase?tpRest():seat(F.back).rest;F.yaw=0;F.pitch=F.REST;F.lift=F.lv=F.padY=0;F.seat=0;F.u=room.P[0].u;F.roll=0;F.lx=null},

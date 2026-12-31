@@ -174,7 +174,7 @@ function mevHud(){
  const m=room.me;if(!m||!playing)return;const i=MEV.info(room),small=W<760,rm=window.PLUS_A11Y?.rm;
  // the shared event bar: top left, quiet while it fills, clear when it is nearly full or the event runs
  if(room.mode!=='potato'&&(+cfg.evRate>0||m.st!=='idle')){hudRects();
-  const Z=HUDZ,on=m.st!=='idle',up=W<=H,w=Math.round((up?200:small?168:220)*Math.min(Z,1.3)),h=Math.round((on?46:29)*Z),x=up?Math.round(W/2-w/2):W>=960?16:12,y=up?hud.btm+7:14,f=Math.round((m.st==='on'?m.t/m.dur:on?1:m.bar)*80)/80,hot=m.bar>.75&&!on,lit=on||hot&&(rm||Math.sin(clock*5)>0);
+  const Z=HUDZ,on=m.st!=='idle',up=W<=H,w=Math.round((up?200:small?168:220)*Math.min(Z,1.3)),h=Math.round((on?46:29)*Z),x=up?Math.round(W/2-w/2):W>=960?16:DECK_?.on?6:12,y=up?hud.btm+7:14,f=Math.round((m.st==='on'?m.t/m.dur:on?1:m.bar)*80)/80,hot=m.bar>.75&&!on,lit=on||hot&&(rm||Math.sin(clock*5)>0);
   let goal='';if(on){goal=i.goal;if(m.st==='on'){if(room.biome==='City')goal=m.boss===0?'ARMOUR '+m.hp+'/'+m.hpm+' · HOLD TO FIRE':'BUST '+names[m.boss]+' · '+m.hp+'/'+m.hpm;else if(room.biome==='Volcano')goal='VOLCANO '+m.hp+'/'+m.hpm;else if(room.biome==='Jungle')goal='SPIDER '+m.hp+'/'+m.hpm}else goal=m.st==='spin'?'THE ROULETTE IS SPINNING':'GET READY'}
   const sec=m.st==='on'?Math.ceil(m.t)+' S':on?'!':'';g.globalAlpha=on||hot?1:FPV.was?.6:.75;
   if(hud.evY!==y+h){hud.evY=y+h;$('feed').style.top=y+h+8+'px'}

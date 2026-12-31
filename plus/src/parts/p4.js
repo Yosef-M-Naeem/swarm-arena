@@ -630,14 +630,15 @@ function retroView(){
   world.quaternion.identity();world.position.set(0,0,0);world.updateMatrixWorld(true);
   renderer.setPixelRatio(Math.min(QL==='high'?2:1.5,d));renderer.setSize(W,H,false);
   camera.aspect=W/H;camera.clearViewOffset();
-  const a=(deep?Math.max(18,cfg.angle*.55):cfg.angle)*Math.PI/180;camera.fov=deep?66:45;camera.updateProjectionMatrix();
+  const phone=playing&&DECK_?.on&&W<H*1.15,a=(deep?Math.max(18,cfg.angle*.55):phone?Math.max(70,cfg.angle):cfg.angle)*Math.PI/180; // an upright phone looks from higher up: the arena fills the picture
+  camera.fov=deep?66:45;camera.updateProjectionMatrix();
   camera.up.set(0,Math.cos(a),-Math.sin(a));camUp.copy(camera.up);
   const markers=[];
   for(let i=0;i<N;i++){const pin=(x,y,z)=>{const [wx,wz]=toW(i,x,y);markers.push([wx,wz,z])};
    for(let h of [0,90])pin((A+60)*TAN,A+60,h);pin(0,A+64,50)}
   const menu=!playing,wide=W/H>=.9;
   menuNow=menu;
-  const top=H*(menu?.08:.17),bottom=H-(menu?H*.08:Math.min(60,Math.max(40,H*.08)));
+  const dk=playing&&DECK_?.on,top=dk?Math.max(58,Math.min(H*.17,DECK_.up?104:74)):H*(menu?.08:.17),bottom=dk?H-22:H-(menu?H*.08:Math.min(60,Math.max(40,H*.08)));
   let shift=0;
   const fits=dist=>{
    let low=Infinity,high=-Infinity,edge=Infinity;
@@ -647,7 +648,7 @@ function retroView(){
    }
    shift=(top+bottom-high-low)/2;
    const need=menu&&wide?W*.2:Math.min(W*.05,36);
-   return edge>need&&high-low<bottom-top
+   return edge>(dk?12:need)&&high-low<bottom-top
   };
   let near=700,far=30000;
   for(let j=0;j<18;j++){const mid=(near+far)/2;if(fits(mid))far=mid;else near=mid}
@@ -940,7 +941,7 @@ function retroView(){
   ship:s=>{if(FPV.in&&s===0)return [W/2,H*.68];const [x,y,z]=shipW(s);return project(x,z,y)},
   mouseX:u=>project(0,PY,10)[0]+u*span(),
   mouseU:x=>(x-project(0,PY,10)[0])/span(),
-  label:s=>{const [x,z]=toW(s,0,A+92);const q=project(x,z,FPV.was?78:40);if(FPV.was)q[1]-=16;return q},
+  label:s=>{const [x,z]=toW(s,0,A+92);const q=project(x,z,FPV.was?78:40);if(FPV.was)q[1]-=16;else if(DECK_?.on)q[0]=Math.max(38,Math.min(W-38,q[0]));return q},
   effect(e){let [x,y]=project(e.x,e.y,fl(e.x,e.y)+12);let k=project(e.x+1,e.y,0)[0]-project(e.x,e.y,0)[0];g.save();g.translate(x,y);g.scale(k,k*squash);g.translate(-e.x,-e.y)}}
 }
 let view,sceneKey='';

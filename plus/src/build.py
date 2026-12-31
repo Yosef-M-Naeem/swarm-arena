@@ -226,14 +226,14 @@ three=L[49]
 # the list of settings of a shader is asked for at its first use, not right after the order to build it: so all shaders build side by side while the page lives on
 for a,b,n in [('const p=h.getUniforms(),m=Cr.seqWithValue(p.seq,u);return i.currentProgram=h,i.uniformsList=m,h}','return i.currentProgram=h,i.uniformsList=null,h}',1),('Cr.upload(pt,c.uniformsList,x,J)','Cr.upload(pt,c.uniformsList||(c.uniformsList=Cr.seqWithValue(y.seq,x)),x,J)',2)]:
   assert three.count(a)==n;three=three.replace(a,b)
-g1=ln(314,318).replace("room.seats[0]={};room.P.forEach((p,i)=>p.name=names[i]);","")
+g1=ln(314,318).replace('W=innerWidth;H=innerHeight;','[W,H]=typeof DECK_=="undefined"?[innerWidth,innerHeight]:DECK_.area(innerWidth,innerHeight);').replace('onresize=resize;','onresize=()=>DECK_?.on?DECK_.sync():resize();').replace("room.seats[0]={};room.P.forEach((p,i)=>p.name=names[i]);","")
 audio=ln(319,385).replace("else if(k==='ld')fx(154,.115,70,'sine',.067)","else if(k==='ld')fx(154,.115,70,'sine',.067)\n else if(k==='mp')fx(420,.1,260,'triangle',.07)")
 helpers=ln(452,462)
 paint=ln(463,501).replace("line(-170,520,170,520,c,5);neon(-164,558,164,558,c,4);","line(-room.c.G,520,room.c.G,520,c,5);neon(-room.c.G,558,room.c.G,558,c,4);")
 hud=ln(503,593)
 theme=ln(594,596).replace("cache=''});","cache='';ensureView()});")
 lic='\n'.join(L[1050:])
-js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('icons.js'),P('mapev.js'),P('ev_storm.js'),P('breaker.js'),P('loadout.js'),P('hulls.js'),P('hullform.js'),g1,P('audio.js'),P('p3.js'),P('fpv.js'),P('cockpit.js'),P('controls.js'),P('nav.js'),P('hud.js'),P('gfx.js'),P('world.js'),P('ads.js'),P('lands.js'),P('fx.js'),P('ev_wild.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),'const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('evpics.js'),P('tutor2.js'),P('ui_plus.js'),P('tutor.js'),'const SHOTS='+json.dumps(SHOTS)+';\n'+P('home.js'),P('p5.js')])
+js='\n'.join([P('p1.js'),ln(93,104),P('p2.js'),P('icons.js'),P('biomes.js'),P('mapev.js'),P('ev_storm.js'),P('breaker.js'),P('loadout.js'),P('hulls.js'),P('hullform.js'),g1,P('audio.js'),P('p3.js'),P('fpv.js'),P('cockpit.js'),P('controls.js'),P('nav.js'),P('hud.js'),P('gfx.js'),P('world.js'),P('ads.js'),P('lands.js'),P('fx.js'),P('ev_wild.js'),P('p4.js'),P('ship.js'),P('p6.js'),P('social.js'),P('meta_cards.js'),P('items.js'),P('deck.js')+'\nDECK_=DECK;','const PLUS_LOG='+json.dumps(PLUS_LOG)+';\n'+P('evpics.js'),P('tutor2.js'),P('ui_plus.js'),P('tutor.js'),'const SHOTS='+json.dumps(SHOTS)+';\n'+P('home.js'),P('p5.js')])
 out=head+'\n'+three+'\n'+js+'\n'+lic
 open('Swarm_Arena.html','w',encoding='utf-8').write(out)
 open('check.js','w').write(js.replace('</script><script>','').replace('</script></html>',''))

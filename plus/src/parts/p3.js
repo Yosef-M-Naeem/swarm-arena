@@ -103,12 +103,12 @@ function ptrMove(e){
   const mx=e.movementX||0;if(Math.abs(mx)>250)return; // drop warp spikes some browsers emit on lock/re-centre
   VC.x+=mx*INP.sens;const sp=Math.max(40,view?.span?.()||scale*230),mid=view?view.mouseX?.(0)??W/2:cx,k=holding()?1.9:1.03;
   VC.x=Math.max(mid-sp*k,Math.min(mid+sp*k,VC.x));lastPtr={x:VC.x,y:VC.y}}
- else{lastPtr={x:e.clientX,y:e.clientY};VC.x=e.clientX;VC.y=e.clientY;
+ else{const X=e.clientX-(DECK_?.x||0);lastPtr={x:X,y:e.clientY};VC.x=X;VC.y=e.clientY;
   if(!playing||paused||(e.pointerType==='mouse'&&!CTL.pointer()))return;
   if(e.pointerType==='mouse'&&e.target!==cv&&e.target.closest?.('dialog,button,input,select'))return;
   if(e.pointerType==='touch'&&INP.touch==='stick')return}
  ptrT=target=Math.max(-1,Math.min(1,view?view.mouseU(VC.x):(VC.x-cx)/(scale*115)));
- if(e.pointerType==='touch'&&holding())aimAt(room.P[0],e.clientX,e.clientY)}
+ if(e.pointerType==='touch'&&holding())aimAt(room.P[0],e.clientX-(DECK_?.x||0),e.clientY)}
 var ptrT=null; // last absolute pointer position (paddle units): the paddle returns to it once the magnet lets go, so it never 'sticks' where the catch happened
 cv.onpointermove=e=>{if(e.pointerType!=='mouse')ptrMove(e)};
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse')ptrMove(e)});
@@ -146,7 +146,7 @@ const TICON=Object.fromEntries(['mag','pulse','boost','bomb','emo'].map(k=>[k,VE
  $('emoT').onpointerdown=e=>{e.preventDefault();if(typeof SOC!=='undefined')SOC.toggleBar()};
 })();
 function touchLayout(){const on=playing&&isTouch(),m=$('mobile'),z=$('tStick');m.classList.toggle('lefty',!!INP.left);z.classList.toggle('lefty',!!INP.left);
- z.hidden=!on||INP.touch!=='stick'&&!FPV.want(); /* first person: the finger looks, so the stick is needed to move */$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on')}
+ z.hidden=!on||INP.touch!=='stick'&&!FPV.want(); /* first person: the finger looks, so the stick is needed to move */$('emoT').hidden=!Net.role;stick.on=false;z.classList.remove('on');DECK_?.sync()}
 // ---- haptics: gamepad rumble (vibrationActuator) and phone vibration ----
 function rumble(strong,weak,ms,pad){if(!INP.rumble)return;const m=INP.rumble===1?.45:1,gp=pad||CTL.pad();
  try{gp?.vibrationActuator?.playEffect?.('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:Math.min(1,strong*m),weakMagnitude:Math.min(1,weak*m)})?.catch?.(()=>{})}catch{}}
@@ -163,6 +163,7 @@ function feel(k,x,y,s,e){
   else if(k==='boom'){rumble(.8,.6,260,pd);if(!me)haptic(40)}
   else if(k==='lv'){rumble(0,.25,60,pd)}}
 }
+var DECK_,prevPull=false; // the phone panel (deck.js)
 function input(dt){
  let p=room.P[0],gp=NAV.busy()?null:CTL.pad(),ax=gp?.axes[0]||0,dz=INP.dz;
  const P1=a=>{if(couchSeat==null)return CTL.act(a);return CTL.all(a).some(c=>c&&!P2KEYS.has(c)&&(c[0]==='g'?!!gp&&CTL.held(+c.slice(2)):!!keys[c]))};
@@ -188,6 +189,7 @@ function input(dt){
  fireBuf=Math.max(0,fireBuf-dt);
  if(fireNow){p.fire=true;if(INP.buffer&&pull&&!p.mag&&p.cd>0)fireBuf=.18}
  else if(fireBuf>0&&p.mag&&!p.pulse){p.fire=true;fireBuf=0}
+ if(DECK_?.on&&prevPull&&!pull&&p.mag&&!p.pulse&&!NAV.busy())p.fire=true;prevPull=pull; // on a phone, letting go of the magnet shoots: one thumb is enough
  p.pull=pull;p.alt=alt;
  if(pull&&Math.abs(gp?.axes[2]||0)>Math.max(.16,dz))p.aim=gp.axes[2];
  if(pull&&stick.on&&Math.abs(stick.x)>.12)p.aim=Math.max(-1,Math.min(1,stick.x));

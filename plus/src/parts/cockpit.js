@@ -6,7 +6,7 @@ const COCKPIT=(()=>{
  const NONE=()=>false,A={make,hides:NONE,panel:null,on:()=>FPV.in&&!!A.panel};
  // Screen layout. One unit (u) is a whole number of device pixels.
  function layout(){
-  const touch=!$('mobile').hidden,land=W/H>=1,u0=Math.max((W<520?1.5:1.3)*d,H*d/675*2)*HUDZ,mr=touch?$('mobile').getBoundingClientRect():null,narrow=W*d*.97/280<u0||land&&mr&&W/2+140*u0/d>mr.left-6;
+  const touch=!$('mobile').hidden&&!DECK_?.on,land=W/H>=1,u0=Math.max((W<520?1.5:1.3)*d,H*d/675*2)*HUDZ,mr=touch?$('mobile').getBoundingClientRect():null,narrow=W*d*.97/280<u0||land&&mr&&W/2+140*u0/d>mr.left-6;
   const wide=narrow?196:280,u=Math.max(1,Math.min(Math.round(u0),Math.floor(W*d*.98/wide),Math.max(1.3*d,Math.floor(H*d*.22/54))));
   return {u,w:wide,h:54,side:narrow?68:108,css:u/d,lift:mr&&W/2+wide*u/d/2>mr.left-4?Math.round(H-mr.top+6):5,btn:mr?H-mr.top:0}}
  const fovOf=()=>{const b=cfg.fpFov||74;return W/H<1?Math.min(92,b+16):b};

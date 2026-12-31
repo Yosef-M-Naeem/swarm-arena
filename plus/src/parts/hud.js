@@ -88,10 +88,10 @@ function stamp2d(k,w,h,x,y,fn){k+='|'+d+HUDZ;let c=STP.get(k);if(!c){if(STP.size
 const stext=(t,x,y,s,col=UI.ink)=>stamp2d('t'+t+'|'+s+col,pxWidth(t,s)+12*s,26*s*HUDZ,x,y,()=>ptext(t,0,0,s,col)),scap=(t,x,y,col=UI.mute,size=10)=>stamp2d('c'+t+'|'+size+col,capW(t,size)+size*1.4,size*2.6*HUDZ,x,y,()=>hcap(t,0,0,col,'center',size,true));
 const hud={wi:-1,spMax:1,btm:60,nav:null,mob:null};
 // where the page's own buttons are; measured only when the window, the text size or the touch layout changes
-function hudRects(){const m=$('mobile'),k=W+'x'+H+'x'+HUDZ+m.hidden+m.className+playing;if(hud.nk===k)return;hud.nk=k;const r=document.querySelector('nav')?.getBoundingClientRect(),q=m.hidden?null:m.getBoundingClientRect();hud.nav=r&&r.width?r:null;hud.mob=q&&q.height?q:null;hud.evY=null}
+function hudRects(){if(DECK_?.on){hud.mob=null;hud.nav=DECK_.up?document.querySelector('nav').getBoundingClientRect():null;if(hud.nk!=='dk'+W+H){hud.nk='dk'+W+H;hud.evY=null}return}const m=$('mobile'),k=W+'x'+H+'x'+HUDZ+m.hidden+m.className+playing;if(hud.nk===k)return;hud.nk=k;const r=document.querySelector('nav')?.getBoundingClientRect(),q=m.hidden?null:m.getBoundingClientRect();hud.nav=r&&r.width?r:null;hud.mob=q&&q.height?q:null;hud.evY=null}
 // Top centre: round, wave steps, balls still to come, clock. Sudden death: fuse and who touched the ball last.
 function hopper(){
- hudRects();const small=W<520,upright=W<=H,hot=room.fuse>0,Z=HUDZ,h=Math.round((small?34:38)*Z),s=small?1.6:1.8;let y0=upright?56:14;
+ hudRects();const small=W<520,upright=W<=H,hot=room.fuse>0,Z=HUDZ,h=Math.round((small?34:38)*Z),s=small?1.6:1.8;const dk=!!DECK_?.on;let y0=dk?8:upright?56:14;
  if(room.wi!==hud.wi){hud.wi=room.wi;hud.spMax=Math.max(.6,room.spT)}
  const left=room.total-room.spawned,nw=room.waves.length||1,rT=room.rounds||cfg.rounds||0,rV=rT?Math.min(room.lv,rT)+'':String(room.lv),rS=rT?'/'+rT:'',pad=small?11:14,tm=W>=700&&typeof UIP!=='undefined'?UIP.time():null;
  const cols=[{w:capW('ROUND')+6+pxWidth(rV,s)+(rS?capW(rS,11):0),f:x=>{hcap('ROUND',x,h/2,UI.mute,'left');x+=capW('ROUND')+6;ptext(rV,x,h/2,s,UI.ink,'left',false);if(rS)hcap(rS,x+pxWidth(rV,s),h/2+1*Z,UI.mute,'left',11)}}];let key;
@@ -102,7 +102,7 @@ function hopper(){
   cols.push({w:bw,f:x=>{hsteps(x,h/2-3,bw,6,Math.floor(n),nw,UI.ink);if(play&&room.wi<nw){const c=(bw+2)/nw;hbar(x+room.wi*c,h/2-3,c-2,6,prog,UI.acc,UI.dim)}}});
   cols.push({w:19*Z+pxWidth('00',s),f:x=>{hico('ball',x+7*Z,h/2,13,UI.mute);ptext(left,x+19*Z,h/2,s,UI.ink,'left',false)}});
   if(tm!=null)cols.push({w:capW('00:00',12),f:x=>hcap(Math.floor(tm/60)+':'+String(Math.floor(tm%60)).padStart(2,'0'),x,h/2,UI.mute,'left',12)})}
- const total=Math.round(cols.reduce((a,c)=>a+c.w,0)+pad*2*cols.length);let x=W/2-total/2;
+ const total=Math.round(cols.reduce((a,c)=>a+c.w,0)+pad*2*cols.length);let x=dk&&upright?Math.max(6,Math.min(W/2-total/2,(hud.nav?.left||W)-6-total)):dk&&W<900?W-6-total:W/2-total/2;
  if(!upright&&hud.nav&&x+total>hud.nav.left-8){if(hud.nav.left-8-total>W*.24)x=hud.nav.left-8-total;else y0=Math.round(hud.nav.bottom+6)} // clear of the buttons in the corner
  hud.btm=y0+h;hud.topX=x;
  cached('top','t'+room.lv+rT+hot+key,x,y0,total,h,()=>{hplate(0,0,total,h,hot?UI.warn+'aa':UI.edge);let X=0;cols.forEach((c,i)=>{if(i){g.fillStyle=UI.edge;g.fillRect(snap(X),h*.28,1,h*.44)}c.f(X+pad);X+=c.w+pad*2})});
@@ -114,6 +114,7 @@ function seatLabel(i,x,y){
  const p=room.P[i];if(p.disabled)return;const Z=HUDZ,small=W<520,alive=p.lives>0,s=small?1.05:1.2,h=Math.round((alive?small?20:23:18)*Z),max=room.c.LIVES||6,nm=names[i],lv=String(p.lives),nw=pxWidth(nm,s),u=(p.ult||0)>=1,ic=12*Z,gd=p.guard>0;
  const w=Math.round(18+nw+(alive?8+pxWidth(lv,s)+(gd?ic+3:0)+(u?ic+3:0):capW(' OUT',9)));
  if(hud.btm&&y-h/2<hud.btm+4&&Math.abs(x-W/2)<(W/2-(hud.topX||0))+w/2)y=hud.btm+4+h/2;
+ if(DECK_?.on&&!FPV.was)x=Math.max(w/2+4,Math.min(W-w/2-4,x)); // names stay whole at the edge of a small picture
  const far=FPV.was&&Math.abs(x-W/2)<W*.09?.7:1;g.globalAlpha=alive?far:.6;
  cached('s'+i,nm+lv+(p.chip||0)+C[i]+alive+gd+u+max,x-w/2,y-h/2,w,h,()=>{hplate(0,0,w,h,u&&alive?UI.acc+'99':UI.edge,UI.plate,7);const m=alive?h/2-1.5*Z:h/2;let X=9;ptext(nm,X,m,s,alive?C[i]:UI.mute,'left',false);X+=nw+8;
   if(!alive){hcap('OUT',X-4,m,UI.mute,'left',9);return}
@@ -122,9 +123,10 @@ function seatLabel(i,x,y){
  g.globalAlpha=1}
 // Your own panel: lives, held balls (more = slower), magnet and pulse (or the charge while you hold), ultimate along the lower edge.
 function youMeter(){
- const p=room.P[0];if(p.disabled||COCKPIT.on())return; // first person: the dashboard shows all of this
+ if(DECK_?.on&&!hud.dk){try{DECK_.you((w,h)=>{hud.dk=[w,h];youMeter()})}finally{hud.dk=null;hud.you={x:10,y:H-8,w:W-20,h:0}}return}
+ const p=room.P[0],dk=hud.dk,[DW,DH]=dk||[];if(p.disabled||COCKPIT.on()&&!dk)return; // first person: the dashboard shows all of this
  let held=0;for(const b of room.balls)if(b.cap===0)held++;
- const Z=HUDZ,small=W<520,m=hud.mob,side=!!m&&W>H,h=Math.round((small||side?42:46)*Z),w=Math.round(Math.min(side?m.left-24:W-20,(small?330:side?300:400)*Math.min(Z,1.25))),x=side?12:Math.round(W/2-w/2),y=Math.round(m&&!side?m.top-h-12:H-h-(side?10:12)); // phone on its side: in the corner, so your ship stays in view
+ const Z=dk?Math.min(HUDZ,1.15):HUDZ,small=dk?DW<300:W<520,m=hud.mob,side=!!m&&W>H,h=dk?DH-2:Math.round((small||side?42:46)*Z),w=dk?DW-2:Math.round(Math.min(side?m.left-24:W-20,(small?330:side?300:400)*Math.min(Z,1.25))),x=dk?1:side?12:Math.round(W/2-w/2),y=dk?1:Math.round(m&&!side?m.top-h-12:H-h-(side?10:12)); // phone on its side: in the corner, so your ship stays in view
  hud.you={x,y,w,h};
  const last=p.lives===1,rm=window.PLUS_A11Y?.rm,blink=last&&!rm&&Math.floor(clock*2.5)%2,left=LOADOUT.left(p),u=Math.round((left||Math.min(1,p.ult||0))*200)/200,ready=!left&&u>=1,full=held>=MAGMAX,hold=p.mag&&!(p.cd>0),max=room.c.LIVES||6;
  const ch=hold?Math.round(Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p)))*60)/60:0,q=v=>Math.round(v*50)/50,mf=p.cd>0?q(1-p.cd/(cfg.cool||1)):1,pf=p.pc>0?q(1-p.pc/(cfg.pulseCool||1)):1;
@@ -133,13 +135,13 @@ function youMeter(){
   let X=14;hico('heart',X+8*Z,cy,17,c1);X+=22*Z;const n=p.lives>0?String(p.lives):'OUT';ptext(n,X,cy,2,p.lives>0?UI.ink:UI.mute,'left',false);X+=pxWidth(n,2)+9;
   const e=w*.4;if(p.guard){const gx=e-20*Z;hico('shield',gx,cy,14,'#8fc3d9');hcap(p.guard,gx+10*Z,cy,UI.ink,'left',11)}
   if(last)hcap('LAST LIFE',X,cy,UI.warn,'left',10);else if(p.lives>0){const pw=e-X-(p.guard?34*Z:6);if(p.lives>max)hbar(X,cy-3,pw,6,1,c1);else hsteps(X,cy-3,pw,6,p.lives-(p.chip||0),max,c1)}
-  const gp=(small||side?12:14)*Z,bx=w*.52-gp*2;for(let k=0;k<MAGMAX;k++)disc(bx+k*gp,cy,(small||side?4:4.6)*Z,k<held?full?UI.acc:UI.ink:UI.dim);
+  const nar=dk&&w<300,gp=(small||side?12:14)*Z,bx=nar?w*.6:w*.52-gp*2;if(nar&&hold){hico(p.pulse?'pulse':'mag',w*.52,cy,14,ch>=1?UI.acc:UI.ink);hbar(w*.52+12,cy-3,w*.48-28,6,ch,ch>=1?UI.acc:UI.ink)}else for(let k=0;k<MAGMAX;k++)disc(bx+k*gp,cy,(small||side?4:4.6)*Z,k<held?full?UI.acc:UI.ink:UI.dim);
   const rx=w*.65,rw=w-14-rx;
-  if(hold){hico(p.pulse?'pulse':'mag',rx+7*Z,cy,14,ch>=1?UI.acc:UI.ink);hbar(rx+20*Z,cy-3,rw-20*Z,6,ch,ch>=1?UI.acc:UI.ink)}
+  if(nar);else if(hold){hico(p.pulse?'pulse':'mag',rx+7*Z,cy,14,ch>=1?UI.acc:UI.ink);hbar(rx+20*Z,cy-3,rw-20*Z,6,ch,ch>=1?UI.acc:UI.ink)}
   else{const g2=(rw-10)/2;[['mag',mf],['pulse',pf]].forEach(([k,f],j)=>{const a=rx+j*(g2+10);hico(k,a+7*Z,cy,14,f>=1?UI.ink:UI.mute,f>=1?1:.6);hbar(a+19*Z,cy-2.5,g2-19*Z,5,f,f>=1?UI.ink:UI.mute)})}
   hbar(14,h-8*Z,w-28,3.5*Z,u,ready||left?UI.acc:'#b9a6ea','#ffffff1a')});
  if(ready&&!rm){g.globalAlpha=.25+.25*Math.sin(clock*5);g.strokeStyle=UI.acc;g.lineWidth=2;rrect(x-2.5,y-2.5,w+5,h+5,13);g.stroke();g.globalAlpha=1}
- LOADOUT.hud(x,y,w,h);BREAKER.hud(hud.you);
+ if(dk)return;LOADOUT.hud(x,y,w,h);BREAKER.hud(hud.you);
  {const uy=y-10*Z;if(ready){const kb=isTouch()?'':LOADOUT.key('ult');hcap(LOADOUT.name(p)+' READY'+(kb?' · '+kb:''),x+w/2,uy,UI.acc,'center',11)}else if(left)hcap(LOADOUT.name(p),x+w/2,uy,UI.acc,'center',11)}
 }
 function bowl2d(){plane();disc(0,0,room.c?.BOWL||46,'#141724','#5a5e70',3);disc(0,0,(room.c?.BOWL||46)*.6,'#0b0c14','#2a2d3a',2);g.restore()}

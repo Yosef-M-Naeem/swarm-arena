@@ -56,14 +56,16 @@ const PERSONAS=[
 // r = radius, spd = speed factor, dmg = goal damage, grip = magnet grip factor, nomag = magnet-immune, col/em = look
 const BALL_TYPES={
  hv:{name:'Heavy',r:13,spd:.82,dmg:2,grip:.4,mass:2.5,col:0x6a6e7e,em:.04},
- sp:{name:'Splitter',col:0x7cc6d6,em:.18},
- gh:{name:'Ghost',col:0xc4cbe6,em:.35},
+ sp:{name:'Seed ball',ic:'leaf',col:0x7cc6d6,em:.18},
+ gh:{name:'Mirage ball',ic:'ghost',col:0xc4cbe6,em:.35},
  au:{name:'Money ball',ic:'coin',col:0xe8b83c,em:.4,dmg:0},
- sl:{name:'Slick',col:0x9bd88a,em:.15,nomag:1},
- zz:{name:'Zigzag',col:0xd08ac8,em:.18},
+ sl:{name:'Slippery ball',ic:'drop',col:0x9bd88a,em:.15,nomag:1},
+ zz:{name:'Firefly',col:0xd08ac8,em:.18},
  mi:{name:'Mini',r:6,spd:1.22,dmg:1/3,col:0xf2efe6,em:.25},
  md:{name:'Health ball',ic:'heart',col:0x6fd89e,em:.3},
  gi:{name:'Boss ball',ic:'skull',r:28,spd:.62,dmg:5,grip:.12,mass:6,col:0xa84a3c,em:.12},
+ gv:{name:'Gravity ball',ic:'orbit',r:12,spd:.9,mass:2,col:0x9a86e0,em:.4},
+ sm:{name:'Smoke ball',ic:'cloud',r:11,col:0xb4b8c4,em:.12},
  // map-event balls (mapev.js)
  fb:{name:'Fireball',ic:'fire',r:12,spd:1.05,dmg:2,col:0xf07a30,em:.6},fr:{name:'Freeze ball',ic:'snow',r:11,col:0x9fdcf4,em:.35},co:{name:'Comet',ic:'bolt',r:9,spd:1.75,col:0xcfe8ff,em:.7},bu:{name:'Mafia bullet',r:7,spd:2,dmg:1/3,col:0xe8c45a,em:.5},pt:{name:'Hot potato',ic:'bomb',r:11,col:0xe8743a,em:.35},su:{name:'Super ball',ic:'star',r:20,spd:1.1,dmg:2,grip:.6,mass:4,col:0xf6e27a,em:.55},mr:{name:'Moon rock',r:17,spd:.7,dmg:2,grip:.6,mass:2.4,col:0x9a9aa0,em:.06}};
 const BT_KEYS=Object.keys(BALL_TYPES),LV_BY=Object.fromEntries(BOT_LEVELS.map(l=>[l.id,l]));
@@ -79,20 +81,20 @@ const PU_KEYS=Object.keys(PICKUPS);
 const HAZARDS={vn:{name:'Vines',col:'#5f9a4a'},sd:{name:'Sand trap',col:'#c8a060'},dd:{name:'Dust devil',col:'#d8b880'},ic:{name:'Ice slide',col:'#bfe4f2'},ip:{name:'Ice pillar',col:'#e6f6fc'},gw:{name:'Gravity well',col:'#9a86e0'}};
 const HZ_KEYS=Object.keys(HAZARDS);
 const TRICKS=['BANK','TRICK SHOT','REVENGE','MULTI','KO','GOLD STEAL','GOLD'];
-const DAILY_TWISTS=[['swift','Swift balls +15%'],['ghosts','Ghost balls everywhere'],['giants','A boss every round'],['bounty','Double pick-ups'],['wide','Every paddle +20%'],['heavy','Heavy metal'],['storm','Hazards from the start, stronger']];
+const DAILY_TWISTS=[['swift','Swift balls +15%'],['ghosts','Power balls everywhere'],['giants','A boss every round'],['bounty','Double pick-ups'],['wide','Every paddle +20%'],['heavy','Heavy metal'],['storm','Hazards from the start, stronger']];
 const RULES=(()=>{
  let s={};try{s=JSON.parse(localStorage.swarmRules||'{}')}catch{}
- const R={mode:'classic',diff:'normal',types:1,pickups:1,hazards:1,assist:0,brk:1,...s,remote:null};
+ const R={mode:'classic',diff:'normal',types:1,pickups:1,hazards:1,assist:0,brk:1,mix:0,...s,remote:null};
  if(!GAME_MODES.some(m=>m.id===R.mode))R.mode='classic';if(!BOT_LEVELS.some(m=>m.id===R.diff))R.diff='normal';
- R.save=()=>{try{localStorage.swarmRules=JSON.stringify({mode:R.mode,diff:R.diff,types:R.types,pickups:R.pickups,hazards:R.hazards,assist:R.assist,brk:R.brk})}catch{}};
+ R.save=()=>{try{localStorage.swarmRules=JSON.stringify({mode:R.mode,diff:R.diff,types:R.types,pickups:R.pickups,hazards:R.hazards,assist:R.assist,brk:R.brk,mix:R.mix})}catch{}};
  // current effective rules (a guest uses the host's)
  R.cur=()=>R.remote||R;
  R.modeInfo=id=>GAME_MODES.find(m=>m.id===(id||R.cur().mode))||GAME_MODES[0];
  R.diffInfo=id=>BOT_LEVELS.find(m=>m.id===(id||R.cur().diff))||BOT_LEVELS[1];
  // SOCIAL's menu (#botLv, INP.bots 0..3) and RULES share one difficulty
  R.diffNow=()=>{try{if(typeof INP==='object'&&INP&&BOT_LEVELS[INP.bots])return BOT_LEVELS[INP.bots].id}catch{}return R.diff};
- R.pack=()=>[R.mode,R.diffNow(),+R.types,+R.pickups,+R.hazards,+R.assist,+R.brk];
- R.unpack=a=>Array.isArray(a)?{mode:String(a[0]),diff:String(a[1]),types:+a[2],pickups:+a[3],hazards:+a[4],assist:+a[5],brk:+(a[6]??1)}:null;
+ R.pack=()=>[R.mode,R.diffNow(),+R.types,+R.pickups,+R.hazards,+R.assist,+R.brk,+R.mix];
+ R.unpack=a=>Array.isArray(a)?{mode:String(a[0]),diff:String(a[1]),types:+a[2],pickups:+a[3],hazards:+a[4],assist:+a[5],brk:+(a[6]??1),mix:+(a[7]||0)}:null;
  R.daySeed=(d=new Date())=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
  R.daily=(seed=R.daySeed())=>{const rng=mulberry(seed),biomes=['Space','Jungle','Desert','Glacier'],biome=biomes[Math.floor(rng()*4)],t=[...DAILY_TWISTS];const a=t.splice(Math.floor(rng()*t.length),1)[0],b=t.splice(Math.floor(rng()*t.length),1)[0];
   return {seed,biome,twists:[a[0],b[0]],text:[a[1],b[1]],best:R.best('daily-'+seed).score||0}};
@@ -202,7 +204,7 @@ const Engine = (() => {
     if (b === 'Jungle') for (let i = 0; i < 3; i++) H('vn', rnd(200, 260), a0 + i * tau / 3, 62);
     else if (b === 'Desert') { H('sd', 215, a0, 58); H('sd', 215, a0 + Math.PI, 58); H('dd', 265, a0 + Math.PI / 2, 50, .22); }
     else if (b === 'Glacier') { H('ic', 240, a0, 76); H('ic', 240, a0 + Math.PI, 76); H('ip', 300, a0 + Math.PI / 2, 16); H('ip', 300, a0 - Math.PI / 2, 16); }
-    else { H('gw', 230, a0, 170, .16); H('gw', 230, a0 + Math.PI, 170, .16); }
+    else if (b === 'Space') { H('gw', 230, a0, 170, .16); H('gw', 230, a0 + Math.PI, 170, .16); }
   }
   function c0BowlZ(r) { r.c.BOWLZ = Math.max(60, Math.min(320, +cfg.bowlH || 150)); }
   const hzPos = (r, h) => h.o ? [Math.cos(h.a + h.w * r.gt) * h.o, Math.sin(h.a + h.w * r.gt) * h.o] : [h.x, h.y];
@@ -211,8 +213,8 @@ const Engine = (() => {
     if (r.mode === 'potato') { r.waves = Array(Math.round(.4 * (3 + Math.min(r.lv, 5)))).fill(1); r.wk = r.waves.map(() => 'pot'); }
     else if (r.lv >= 2) {
       const ins = (at, n, k) => { at = Math.min(at, r.waves.length); r.waves.splice(at, 0, n); r.wk.splice(at, 0, k); };
-      if (r.lv % 4 === 2) ins(3, 6, 'mi');           // swarm wave
-      if (r.lv % 4 === 3) ins(2, 2, 'au');            // gold rush
+      if (r.lv % 4 === 2) { if (r.opt.types) { const k = BIO.mixed(r) || r.biome === 'Reef' ? 'mi' : BIO.sig(r); ins(3, k === 'mi' ? 6 : 3, k); } } // power wave: the map's own ball, minis on the reef
+      if (r.lv % 4 === 3 && r.opt.types) ins(2, 2, BIO.sig(r));
       if (r.lv % 4 === 0 || twist(r, 'giants')) ins(99, 1, 'gi'); // boss
     }
     const q = +cfg.ballR || 1;
@@ -228,7 +230,7 @@ const Engine = (() => {
     const human = r.seats.some(Boolean), cur = RULES.cur();
     r.mode = human ? cur.mode : 'classic'; r.diff = human ? (RULES.remote ? cur.diff : RULES.diffNow()) : 'normal';
     if (r.mode === 'team' && (count < 4 || r.N < 4)) r.mode = 'classic';
-    r.opt = { types: human ? +cur.types : 1, pickups: human ? +cur.pickups : 0, hazards: human ? +cur.hazards : 1, assist: human ? +cur.assist : 0, brk: human ? +(cur.brk ?? 1) : 1 };
+    r.opt = { types: human ? +cur.types : 1, pickups: human ? +cur.pickups : 0, hazards: human ? +cur.hazards : 1, assist: human ? +cur.assist : 0, brk: human ? +(cur.brk ?? 1) : 1, mix: human ? +(cur.mix || 0) : 0 };
     r.biome = typeof themeKey === 'function' ? themeKey() : 'Space'; r.tw = []; r.rng = null;
     if (r.mode === 'daily') { const d = RULES.daily(); r.tw = d.twists; r.seed = d.seed; r.rng = mulberry(d.seed); r.opt = { types: 1, pickups: 1, hazards: 1, assist: 0, brk: 1 }; }
     resetPlayers(r);offers=[]; LOADOUT.deal(r); try { if (typeof applyIdentity === 'function') applyIdentity(); } catch {}
@@ -347,9 +349,8 @@ const Engine = (() => {
     if (!r.opt.types) return 0;
     const pr = r.mode === 'practice' ? .5 : r.lv < 2 ? (r.spawned > 3 ? .22 : 0) : Math.min(.55, .3 + .04 * (r.lv - 2));
     if (Math.random() >= pr) return 0;
-    const pool = ['au', 'au', 'au', 'md', 'md', 'fr', 'fr', 'fr', 'pt', 'pt', 'fb', 'fb', 'fb', 'co', 'co', 'co', 'hv', 'sp', 'gh', 'sl', 'zz', 'mi'];
-    if (twist(r, 'ghosts')) pool.push('gh', 'gh', 'gh', 'gh'); if (twist(r, 'heavy')) pool.push('hv', 'hv', 'hv', 'hv');
-    if (r.mode === 'king') pool.push('au', 'au');
+    const pool = BIO.balls(r);
+    if (twist(r, 'ghosts') && Math.random() < .6) return BIO.sig(r); if (twist(r, 'heavy')) pool.push('hv', 'hv', 'hv', 'hv');
     return pool[Math.floor(Math.random() * pool.length)];
   }
   const clone = (r, b, ang) => { const ca = Math.cos(ang), sa = Math.sin(ang); return Object.assign(mkBall(b), { id: r.nid++, vx: b.vx * ca - b.vy * sa, vy: b.vx * sa + b.vy * ca, t: 0, brk: 0, trail: [], cap: -1 }); };
@@ -382,6 +383,7 @@ const Engine = (() => {
     else if (k === 'hp') { if (r.mode === 'king') p.score += 100; else p.lives = Math.min(9, p.lives + 1); }
     else if (k === 'mg') tmp(p, 'mg', 10, () => p.m.reach += 60);
     else if (k === 'bn') p.score += 150;
+    else if (k === 'sg') { if (!b.t && !b.bomb) b.t = BIO.of(r).sig; else p.score += 50; }
     r.ev.push(['pg', Math.round(q.x), Math.round(q.y), s, PU_KEYS.indexOf(k)]); return true;
   }
   function tickFx(p, dt) {
@@ -481,7 +483,7 @@ const Engine = (() => {
     r.mt = (r.mt || 0) + dt; r.gt += dt;
     if (r.mode === 'king') r.kt += dt;
     const warm = Math.min(1, r.mt / 90), pace = (cfg.wave || 1) * (.5 + .5 * warm * warm) * (1 + .06 * Math.min(10, r.lv - 1));
-    MEV.tick(r, dt); LOADOUT.tick(r, dt);
+    MEV.tick(r, dt); LOADOUT.tick(r, dt); BIO.tick(r, dt);
     const potWait = (r.mode === 'potato' && r.balls.length > 0) || MEV.hold(r);
     // The next wave starts when every ball of the last one is gone (event balls do not count), or cfg.waveMax seconds
     // after the last wave STARTED, whichever comes first (0 = only when the floor is empty).
@@ -527,7 +529,7 @@ const Engine = (() => {
       r.puT -= dt * (twist(r, 'bounty') ? 2 : 1);
       if (r.puT <= 0 && r.pu.length < 2) {
         r.puT = r.mode === 'practice' ? 6 : rnd(11, 17);
-        const a = Math.random() * tau, d = rnd(110, 300), pool = PU_KEYS.filter(k => k !== 'hp' || r.P.some(p => p.lives > 0 && p.lives < c.LIVES));
+        const a = Math.random() * tau, d = rnd(110, 300), pool = BIO.items(r).filter(k => k !== 'hp' || r.P.some(p => p.lives > 0 && p.lives < c.LIVES));
         const q = { id: r.nid++, k: pool[Math.floor(Math.random() * pool.length)], x: Math.cos(a) * d, y: Math.sin(a) * d, t: 16 };
         r.pu.push(q); r.ev.push(['pu', Math.round(q.x), Math.round(q.y), -1, PU_KEYS.indexOf(q.k)]);
       }
@@ -707,6 +709,7 @@ const Engine = (() => {
           if (mult(p) > mu0) r.ev.push(['cb', Math.round(wx), Math.round(wy), s, mult(p)]);
           if (b.t === 'au') { trick(r, s, 6, 100, wx, wy); b.t = 0; }
           else if (b.t === 'md') { if (r.mode === 'king') p.score += 100; else p.lives = Math.min(c.LIVES, p.lives + 1); r.ev.push(['pg', Math.round(wx), Math.round(wy), s, PU_KEYS.indexOf('hp')]); b.t = 0; }
+          else if (b.t === 'sm') { LOADOUT.puff(r, b, s, wx, wy); b.t = 0; }
           else if (b.t === 'sp') { [b.x, b.y] = toW(c, s, H.x, H.y); [b.vx, b.vy] = toW(c, s, H.vx, H.vy); ch = false; split(r, b, add); }
         }
         if (ch) { b.x = H.x * cs - H.y * sn; b.y = H.x * sn + H.y * cs; b.vx = H.vx * cs - H.vy * sn; b.vy = H.vx * sn + H.vy * cs; }
@@ -782,7 +785,7 @@ const RULES_COL={};
 function RULES_LOOK(b){const t=BALL_TYPES[b.t];if(!t)return null;const c=RULES_COL[b.t]??=new THREE.Color(t.col);return [c,t.em??.15,b.t!=='gh'||Engine.ghostVis(room,b),(t.r||10)/10]}
 const RP=[];// floating popups {x,y,t,txt,col,big}
 function rulesPop(x,y,txt,col,big){if(!isFinite(x)||!isFinite(y))return;const k=RP.filter(o=>clock-o.t<.5&&Math.hypot(o.x-x,o.y-y)<160).length;RP.push({x,y,t:clock,txt,col:col||'#ece7da',big,k});if(RP.length>14)RP.shift()}
-const BANNER_SW={mi:['SWARM WAVE','NINE MINI BALLS · 1/3 DAMAGE EACH','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],gi:['BOSS WAVE','ONE HIT TAKES ALL BUT ONE LIFE','#e0614f']};
+const BANNER_SW={mi:['SWARM WAVE','MINI BALLS · 1/3 DAMAGE EACH','#8fc3d9'],au:['GOLD RUSH','RETURN THEM FOR POINTS','#e8b83c'],fb:['FIRE WAVE','A FIREBALL COSTS 2 LIVES','#f07a30'],fr:['ICE WAVE','A FREEZE BALL IN YOUR GOAL FREEZES YOU','#9fdcf4'],sm:['SMOKE WAVE','THEY BURST INTO SMOKE ON A SHIP','#b4b8c4'],gv:['GRAVITY WAVE','THEY BEND THE PATH OF OTHER BALLS','#9a86e0'],gh:['MIRAGE','NOW YOU SEE THEM, NOW YOU DON\'T','#c4cbe6'],sp:['SEED WAVE','A BLOCKED ONE TURNS INTO 3','#7cc6d6'],sl:['SLIPPERY WAVE','A MAGNET CANNOT HOLD THEM','#9bd88a'],gi:['BOSS WAVE','ONE HIT TAKES ALL BUT ONE LIFE','#e0614f']};
 let rulesResult=null;
 function rulesEvents(){
  for(const e of room.ev){const [k,x,y,s]=e;
@@ -853,7 +856,7 @@ function setDifficulty(id){const i=BOT_LEVELS.findIndex(l=>l.id===id);if(i<0)ret
 function rulesMenu(){
  if(typeof document==='undefined'||!$('matchSetup'))return;
  if(!$('ruleTog')){
-  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield'],['brk','SHIP BREAKING','A fully charged shot breaks a piece off a ship that only blocks it. Pulse it in time to defend']];
+  const tg=[['types','BALLS','Special ball types'],['pickups','ITEMS','Floor pick-ups'],['hazards','HAZARDS','Biome hazards'],['assist','ASSIST','Start each round with a 1-goal shield'],['brk','SHIP BREAKING','A fully charged shot breaks a piece off a ship that only blocks it. Pulse it in time to defend'],['mix','MIX MATCH','Balls, items and cards of all maps are mixed up here. Off: every map only has its own']];
   $('matchSetup').closest('.field').insertAdjacentHTML('afterend','<div class="field" id="rulesField"><span class="lab">Bots</span><div class="seg" id="ruleDiff" role="group" aria-label="Bot difficulty">'+BOT_LEVELS.map(l=>'<button type="button" data-d="'+l.id+'" title="'+l.desc+'">'+l.name.toUpperCase()+'</button>').join('')+'</div></div><div class="field" id="rulesOpts"><span class="lab">Extras</span><div class="seg" id="ruleTog" role="group" aria-label="Extras">'+tg.map(([k,n,t])=>'<button type="button" data-k="'+k+'" title="'+t+'" aria-pressed="false">'+n+'</button>').join('')+'</div></div>');
   for(const b of $('ruleDiff').children)b.onclick=()=>setDifficulty(b.dataset.d);
   for(const b of $('ruleTog').children)b.onclick=()=>RULES.set(b.dataset.k,RULES[b.dataset.k]?0:1);
@@ -898,7 +901,7 @@ function rulesApply(m,my,R){
 }
 function rulesGuestStart(cf){
  RULES.remote=RULES.unpack(cf.ru)||RULES.remote;const c=RULES.cur(),r=room;
- r.mode=c.mode;r.diff=c.diff;r.opt={types:c.types,pickups:c.pickups,hazards:c.hazards,assist:c.assist,brk:c.brk??1};
+ r.mode=c.mode;r.diff=c.diff;r.opt={types:c.types,pickups:c.pickups,hazards:c.hazards,assist:c.assist,brk:c.brk??1,mix:c.mix||0};
  r.tw=c.mode==='daily'?RULES.daily().twists:[];r.seed=c.mode==='daily'?RULES.daily().seed:0;rulesResult=null;
 }
 // Install: wrap the shared overlay and event pump (called once from p6 after every part is defined)

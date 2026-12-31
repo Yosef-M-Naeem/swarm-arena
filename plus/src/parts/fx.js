@@ -401,6 +401,7 @@ function make(o){
    else if(b.hot>0)ribbon(s,b.x,h,b.y,.26*tk,R0*.95,1,.56,.24,.66,1,.85,o_.r,o_.g,o_.b);
    else if(q==='bu')ribbon(s,b.x,h,b.y,.13,R0*.55,1,.86,.5,.8,0,.9);
    else if(b.bolt>0)ribbon(s,b.x,h,b.y,.24*tk,R0*.8,o_.r,o_.g,o_.b,.7,0,.8);
+   else if(q==='gv')ribbon(s,b.x,h,b.y,.34*tk,R0*1.05,.72,.62,1,.6,1,.7,.36,.26,.7);
    else if(q==='mr')ribbon(s,b.x,h,b.y,.3*tk,R0*.9,.72,.72,.76,.3,1,.1);
    else if(m>0)ribbon(s,b.x,h,b.y,.17*tk,R0*.74,o_.r,o_.g,o_.b,.42*m,0,.5);
    if(!live||dt<=0)continue;
@@ -408,6 +409,8 @@ function make(o){
     if(q==='fb'&&rnd()<dt*16*amt)emit(b.x,h,b.y,b.vx*.1,26,b.vy*.1,.5,.3,.26,.25,2,6,15,2+(rnd()*4|0),.6,2,-40,0,4)}
    else if(q==='co'){for(let n=rate(s,60,dt);n--;)emit(b.x+(rnd()-.5)*10,h+(rnd()-.5)*8,b.y+(rnd()-.5)*10,(rnd()-.5)*60+b.vx*.2,(rnd()-.3)*50,(rnd()-.5)*60+b.vy*.2,.4+rnd()*.7,.8,.93,1,1,1.2+rnd()*.8,.2,rnd()<.25?10:0,.9,1.8,z>2?-1:60,0,5)}
    else if(q==='mr'){for(let n=rate(s,z>2?30:9,dt);n--;)emit(b.x+(rnd()-.5)*14,h-4,b.y+(rnd()-.5)*14,(rnd()-.5)*30,8,(rnd()-.5)*30,.8,.7,.7,.72,0,3,10,2+(rnd()*4|0),.28,2,-2,0,3)}
+   else if(q==='gv'){for(let n=rate(s,34,dt);n--;){const a=rnd()*tau,R=40+rnd()*70;emit(b.x+Math.cos(a)*R,h-2+rnd()*8,b.y+Math.sin(a)*R,b.vx-Math.cos(a)*R*1.9-Math.sin(a)*60,4,b.vy-Math.sin(a)*R*1.9+Math.cos(a)*60,.5,.68,.58,1,.8,1.1,.4,0,.8,.3,-1,0,0)}}
+   else if(q==='sm'){for(let n=rate(s,14,dt);n--;)emit(b.x+(rnd()-.5)*10,h+rnd()*4,b.y+(rnd()-.5)*10,(rnd()-.5)*18+b.vx*.08,12+rnd()*12,(rnd()-.5)*18+b.vy*.08,.9,.72,.74,.8,0,3,9,2+(rnd()*4|0),.3,1.5,-6,0,4)}
    else if(q==='fr'){for(let n=rate(s,15,dt);n--;)emit(b.x+(rnd()-.5)*14,h+(rnd()-.4)*12,b.y+(rnd()-.5)*14,(rnd()-.5)*22,8+rnd()*16,(rnd()-.5)*22,.7+rnd()*.5,.86,.96,1,.5,1.5+rnd(),.6,rnd()<.4?8:0,.85,1.5,20,0,8)}
    else if(b.bomb){for(let n=rate(s,30,dt);n--;)emit(b.x,h+R0*1.15,b.y,(rnd()-.5)*70,40+rnd()*70,(rnd()-.5)*70,.18+rnd()*.25,1,.78,.4,1,.9,.3,1,1,3,240,.03,0);if(rnd()<dt*10*amt)emit(b.x,h+R0*1.2,b.y,0,24,0,.8,.5,.48,.48,0,2,8,2+(rnd()*4|0),.3,1,-10,0,4)}
    else if(b.cz>0){for(let n=rate(s,40,dt);n--;)emit(b.x+(rnd()-.5)*12,h+(rnd()-.5)*10,b.y+(rnd()-.5)*12,(rnd()-.5)*50,(rnd()-.5)*40,(rnd()-.5)*50,.4+rnd()*.5,rnd()<.5?1:.7,.75,rnd()<.5?.6:1,1,1.3,.3,0,.9,1.5,-1,0,6)}}

@@ -78,7 +78,7 @@ const CARDS=[
  ['Heat Seeker','Aimed shots curve onto the goal you aim at',2,3,p=>p.m.seek=1],
  ['Magnet Storm','Magnet reach +45 · charge −25%',2,2,p=>{p.m.reach+=45;p.m.charge+=.25}],
  ['Inferno','Full-charge shots deal +1 damage',2,1,p=>p.m.dmg+=1],
- ['Stasis Field','Balls near your goal slow down 35%',2,7,p=>p.m.slow=1],
+ ['Stasis Field','Cold air slows balls near your goal by 35%',2,7,p=>p.m.slow=1],
  ['Overclock','Cooldown −40% · move +15%',2,5,p=>{p.m.cool+=.4;p.m.speed+=.15}],
  ['Phoenix','Once: knocked out? Come back with 2 lives and 3 seconds of shield',3,9,p=>p.m.phoenix++],
  ['Fortress','Block the next 4 goals · +1 life',3,7,p=>{p.guard+=4;heal(p,1)}],
@@ -106,6 +106,16 @@ const CARDS=[
  ['Juggernaut','Balls you hold never slow you · shots +25%',3,2,p=>p.m.shot+=.25],
  ['Jackpot','Every 2nd return pays 1 coin · shop 25% off',3,10,p=>{}],
  ['Time Dilation','Balls in your half move 30% slower',3,7,p=>{}],
+ // --- one for each map: its power ball ---
+ ['Ember','Every 8th return becomes a fireball',1,6,p=>{}],
+ ['Cold Snap','Every 8th return becomes a freeze ball',1,6,p=>{}],
+ ['Paycheck','Every 8th return becomes a money ball',1,6,p=>{}],
+ ['Smoke Signal','Every 8th return becomes a smoke ball',1,6,p=>{}],
+ ['Singularity','Every 8th return becomes a gravity ball',1,6,p=>{}],
+ ['Mirage','Every 8th return becomes a mirage ball',1,6,p=>{}],
+ ['Seedling','Every 8th return becomes a seed ball',1,6,p=>{}],
+ ['Sea Spray','Every 8th return becomes a slippery ball',1,6,p=>{}],
+ ['Moon Boots','Move speed +20% · pulse radius +20%',2,4,p=>{p.m.speed+=.2;p.m.pulseR+=.2}],
  // --- cursed cards: strong upside, real downside (offered from round 3) ---
  ['Glass Rail','Paddle width +45% · lose 2 lives now',5,11,p=>{p.m.width+=.45;bleed(p,2)},{k:'curse'}],
  ['Blood Pact','Hot shots deal +2 damage · lose 1 life now',5,11,p=>{p.m.dmg+=2;bleed(p,1)},{k:'curse'}],
@@ -116,12 +126,12 @@ const CARDS=[
  ['Gambler','Rerolls are free · lose 1 life now',5,11,p=>{bleed(p,1);p.m.fr=99},{k:'curse'}],
  // --- evolutions: own both cards and this can show up ---
  ['Smart Missile','Every shot you fire is hot · aimed shots seek',4,12,p=>p.m.seek=1,{k:'evo',need:['Heat Seeker','Railgun']}],
- ['Event Horizon','Balls in your half crawl · magnet reach +40',4,12,p=>p.m.reach+=40,{k:'evo',need:['Black Hole','Stasis Field']}],
+ ['Event Horizon','Balls in your half crawl · magnet reach +40',4,12,p=>p.m.reach+=40,{k:'evo',need:['Black Hole','Gravity Well']}],
  ['Bastion','Every round starts with at least 3 shields',4,12,p=>p.guard=Math.max(p.guard,3),{k:'evo',need:['Aegis','Fortress']}],
  ['Firebird','Phoenix recharges every 3 rounds · +1 life',4,12,p=>{p.m.phoenix=Math.max(1,p.m.phoenix);heal(p,1)},{k:'evo',need:['Phoenix','Field Medic']}],
  ['Napalm','Bomb reload 20 s → 8 s · +1 hot damage',4,12,p=>p.m.dmg+=1,{k:'evo',need:['Hot Potato','Inferno']}],
  ['Perpetual Motion','Returns +20% · wall boosts doubled',4,12,p=>p.m.rico+=.2,{k:'evo',need:['Ricochet','Bank Shot']}],
- ['Hivemind','Held balls never slow you · reach +30',4,12,p=>p.m.reach+=30,{k:'evo',need:['Magnet Storm','Featherweight']}],
+ ['Hivemind','Held balls never slow you · reach +30',4,12,p=>p.m.reach+=30,{k:'evo',need:['Magnet Storm','Twin Coil']}],
  ['Compound Interest','Interest cap 10 · +5 coins now',4,12,p=>{p.m.icap+=7;p.m.coin+=5},{k:'evo',need:['Piggy Bank','Midas']}],
  // --- relics: bought in the shop between rounds ---
  ['Lucky Die','1 free reroll every round',6,13,p=>p.m.fr+=1,{k:'relic',cost:5}],
@@ -173,7 +183,7 @@ function cardWid(p){let w=0;if(!p.taken?.size)return 0;if(p.lives===1&&has(p,'Co
 function cardSpd(p){let s=1;if(!p.taken?.size)return 1;if(has(p,'Momentum'))s*=1+Math.min(.4,.04*((room?.lv||1)-1));if(p.lives===1&&has(p,'Cornered'))s*=1.3;if(has(p,'Heavy Core'))s*=.85;if(has(p,'Magnetic Boots'))s*=1.1;return s}
 function cardHeavy(p){if(!p.taken?.size)return 1;if(has(p,'Juggernaut')||has(p,'Hivemind'))return 0;let h=1;if(has(p,'Featherweight'))h*=.5;if(has(p,'Magnetic Boots'))h*=.75;if(has(p,'Hex Magnet'))h*=2;return h}
 function touch(b,s){if(b.last!==s){b.prev=b.last;b.last=s}}
-function usable(p,i){return !p.taken.has(i)&&(CARDS[i][3]!==9||p.lives<9)}
+function usable(p,i){return !p.taken.has(i)&&BIO.card(i)&&(CARDS[i][3]!==9||p.lives<9)}
 // Seeded randomness: same seed + seat + round + reroll count = same offers
 function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function cardRng(...k){let h=RUN.seed|0;for(const v of k)h=Math.imul(h^(v|0),2654435761)+0x9e3779b9|0;return rng(h)}
@@ -186,6 +196,7 @@ function drawCard(p,R,t,out){
  for(let d=0;d<4;d++)for(const tt of [t+d,t-d]){
   if(tt<0||tt>3)continue;
   const pool=CARDS.map((_,i)=>i).filter(i=>CARDS[i][2]===tt&&kindOf(i)==='card'&&usable(p,i)&&!out.includes(i)&&!cc(p).banned.has(i));
+  pool.push(...pool.filter(i=>BIO.own[CARDS[i][0]])); // the map's own cards come up more often
   if(pool.length)return pool[Math.floor(R()*pool.length)]}
  return -1}
 function offerFor(p,lv){
@@ -195,10 +206,10 @@ function offerFor(p,lv){
  // pity: three drafts in a row without a rare guarantees one
  if(x.dryLv!==lv){x.dryLv=lv;if(x.dry>=3&&out.length&&!out.some(i=>CARDS[i][2]>0)){const i=drawCard(p,R,1+Math.floor(R()*2),out);if(i>=0)out[0]=i}x.dry=out.some(i=>CARDS[i][2]>0)?0:x.dry+1}
  // evolutions: own both parts and it can take the last slot
- const evo=CARDS.map((_,i)=>i).filter(i=>kindOf(i)==='evo'&&!p.taken.has(i)&&!x.banned.has(i)&&CARDS[i][5].need.every(n=>has(p,n)));
+ const evo=CARDS.map((_,i)=>i).filter(i=>kindOf(i)==='evo'&&BIO.card(i)&&!p.taken.has(i)&&!x.banned.has(i)&&CARDS[i][5].need.every(n=>has(p,n)));
  let ev=0;if(evo.length&&out.length&&R()<.65){out[out.length-1]=evo[Math.floor(R()*evo.length)];ev=1}
  // curses: from round 3, sometimes (always on a Cursed Run)
- const cur=CARDS.map((_,i)=>i).filter(i=>kindOf(i)==='curse'&&!p.taken.has(i)&&!x.banned.has(i));
+ const cur=CARDS.map((_,i)=>i).filter(i=>kindOf(i)==='curse'&&BIO.card(i)&&!p.taken.has(i)&&!x.banned.has(i));
  if(lv>=3&&out.length>=2&&cur.length&&(hu&&RUN.mod==='cursed'||R()<.22))out[out.length-1-ev]=cur[Math.floor(R()*cur.length)];
  x.foil=new Set(out.filter(i=>CARDS[i][2]<4&&R()<(has(p,'Prism')?.18:.06)));
  if(x.shopLv!==lv){x.shopLv=lv;x.bought=[];x.shop=[];

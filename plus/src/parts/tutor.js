@@ -43,8 +43,8 @@ const TUTOR=(()=>{
  const grab=()=>HOLD()+' '+key('mag'),magCue=()=>caught()?me().ch>.35?'fire':'':coming()&&near(coming())<reach(me())+90?'mag':'';
  const nameOf=(l,id,d)=>{try{return esc1(LOADOUT[l].find(x=>x.id===id)?.name||d).toUpperCase()}catch{return d}};
  // ---- ball lessons: one step per ball. The big card shows it, then it comes to you ----
- const ACT={BLOCK:'shield','BLOCK OR PULSE':'pulse','CATCH AND SHOOT':'mag',CATCH:'mag',SHOOT:'target','HIT IT AWAY':'ship','BE THERE EARLY':'boost','WAIT, THEN BLOCK':'clock','REMEMBER ITS PATH':'eye','KNOCK IT BACK':'ship','PULSE OR CATCH':'pulse'};
- const ball=(k,o={})=>{const d=BALLINFO.get(k);return {id:k,n:1,v:215,ball:k,land:1,card:()=>({pic:BALLINFO.pic(k,'t'),name:d.name,tag:BALLINFO.dm(k),col:BALLINFO.hex(d.col),txt:d.does}),
+ const ACT={BLOCK:'shield','BLOCK OR PULSE':'pulse','CATCH AND SHOOT':'mag',CATCH:'mag',SHOOT:'target','HIT IT AWAY':'ship','BE THERE EARLY':'boost','WAIT, THEN BLOCK':'clock','REMEMBER ITS PATH':'eye','KNOCK IT BACK':'ship','WATCH THE OTHERS':'eye','CATCH OR PULSE':'mag','PULSE OR CATCH':'pulse'};
+ const ball=(k,o={})=>{const d=BALLINFO.get(k);return {id:k,n:1,v:215,ball:k,land:1,card:()=>({pic:BALLINFO.pic(k,'t'),name:d.name,tag:BALLINFO.dm(k)+(BALLINFO.map(k)?' · '+BALLINFO.nice(BALLINFO.map(k))+' only':''),col:BALLINFO.hex(d.col),txt:d.does}),
   say:()=>'<b class="ac">'+VEC.svg(ACT[d.act]||'target')+d.act+'</b>',serve(){serve(alt(.6),this.v,{t:k})},ev(e){if(e[0]==='h'&&e[3]===0)got()},after:1.1,...o}};
  // a breaker from your rival, straight at your ship: only the moment counts
  const breaker=v=>{const q=mine(),[x,y]=foe(),b=mkBall({id:room.nid++,x,y,vx:0,vy:v,tg:me().u,v,age:0,ret:1});BREAKER.arm(room,b,2,30);room.balls.push(b);room.ev.push(['bl',Math.round(x),Math.round(y),2,1,0],['bks',Math.round(x),Math.round(y),2])};
@@ -88,8 +88,9 @@ const TUTOR=(()=>{
    ball('pt',{v:200,serve(){serve(alt(.6),200,{t:'pt',bomb:9.9})},steer:()=>[Engine.toW(room.c,2,room.P[2].u,room.c.PY)[0],-room.c.PY],
     tick(){for(const b of room.balls)if(b.last===2)b.bomb=Math.min(b.bomb,.12);else b.bomb=Math.max(b.bomb,b.last===0&&b.cap<0?2:5)},ev(e){if(e[0]==='boom'&&e[3]===2){L.cheer='HE TOUCHED IT LAST';got()}}}),
    ball('hv',{v:185}),ball('gi',{v:170,ring:1,ev(e){if(e[3]===0&&(e[0]==='h'||e[0]==='pulse'&&room.balls.some(b=>b.last===0)))got()}}),ball('mr',{v:190})]},
-  {id:'tricky',name:'Tricky balls',txt:'Fast, sly and invisible',ic:'ghost',steps:()=>[
-   ball('co',{v:430,serve(){serve(alt(.75),L.ease?300:430,{t:'co'})}}),ball('zz',{v:230,land:0,hint:1}),ball('gh',{v:200,land:0,hint:1}),
+  {id:'tricky',name:'Tricky balls',txt:'Gravity, smoke, mirage',ic:'ghost',steps:()=>[
+   ball('co',{v:430,serve(){serve(alt(.75),L.ease?300:430,{t:'co'})}}),ball('zz',{v:230,land:0,hint:1}),
+   ball('gv',{v:170,serve(){const u=alt(.55);serve(u,170,{t:'gv'});const b=serve(u*.35,150,{off:0});b.z=40}}),ball('sm',{v:210,after:2.2}),ball('gh',{v:200,land:0,hint:1}),
    ball('sl',{v:210,say:()=>me().mag&&!me().pulse?'SEE? YOUR MAGNET SLIPS · BLOCK IT':'<b class="ac">'+VEC.svg('pulse')+'BLOCK OR PULSE</b>',ev(e){if(e[3]===0&&(e[0]==='h'||e[0]==='pulse'&&room.balls.some(b=>b.last===0)))got()}}),
    ball('sp',{v:200,calm:260,land:0,serve(){serve(me().u,210,{t:'sp'})},say:()=>grab()+' CATCH IT',tick(dt){L.h=held()?(L.h||0)+dt:0;if(L.h>.35){L.cheer='CAUGHT: STILL 1 BALL';got()}if(room.balls.length>1&&room.balls.every(b=>b.free>1.1))gone()},ev(e){if(e[0]==='sp')miss('BLOCKED: NOW IT IS 3 · CATCH IT INSTEAD')},cue:()=>caught()?'':magCue()}),
    ball('mi',{n:3,serve(){const u=alt(.6);for(let i=0;i<3;i++){const b=serve(cl(u+(i-1)*24,-LIM(),LIM()),250-i*38,{t:'mi'});b.vz=90+i*40}},tick(){for(const b of room.balls)if(b.last===0&&b.free>1){room.balls=room.balls.filter(q=>q!==b);break}}}),
@@ -158,7 +159,7 @@ const TUTOR=(()=>{
  // a slider moved during a lesson is your own setting: it is saved, and used from the next real match on
  const change0=change;change=function(k,v){if(!A.on)return change0(k,v);const was=cfg[k];change0(k,v);const mine=cfg[k];keep.cfg[k]=mine;if(k in MINE())cfg[k]=was;try{localStorage.swarmRetro2=JSON.stringify(keep.cfg)}catch{}};
  // no wave counter, map-event bar, first-person key card or round banner on top of the lesson
- const hop0=hopper;hopper=function(){if(!A.on)return hop0()};const ym0=youMeter;youMeter=function(){if(!(A.on&&touch()&&W>H&&H<520))return ym0()}; // a phone on its side: the panel would sit on your ship
+ const hop0=hopper;hopper=function(){if(!A.on)return hop0()};const ym0=youMeter;youMeter=function(){if(!(A.on&&touch()&&W>H&&H<520)||DECK.on)return ym0()}; // a phone on its side: the panel would sit on your ship
  const mev0=mevHud;mevHud=function(){if(!A.on)return mev0()};const tip0=FPV.tip;FPV.tip=()=>{if(T.fp)FPV.learned=true;if(!A.on)return tip0()};
  const ev0=events;events=function(){if(A.on&&L)try{room.ev=room.ev.filter(e=>e[0]!=='lv'&&!(e[0]==='su'&&L.s.id!=='su'&&!L.V.seats));if(L.s.id!=='su'&&!L.V.seats)me().sun=0;for(const e of [...room.ev]){if(!A.on||!L)break;react(e)}}catch(e){console.warn(e)}return ev0.apply(this,arguments)};
  function react(e){if(L.over||L.intro>0)return;const s=L.s;
@@ -215,7 +216,7 @@ const TUTOR=(()=>{
   const c=L.over||L.intro>0?null:s.card?.();bar.classList.toggle('card',!!c);bar.classList.toggle('new',!!c&&L.t<2.2);bar.style.setProperty('--k',c?'color-mix(in srgb,'+c.col+' 72%,#fff)':'');
   put(bar,'<div class="th"><span class="tp">'+lv+'</span><span>'+(L.i+1)+' · '+L.V.name.toUpperCase()+'</span>'+(s.n>1&&!(L.intro>0)&&!L.over?'<span class="tp">'+Array.from({length:s.n},(_,i)=>'<i class="'+(i<L.got?'d':'')+'"></i>').join('')+'</span>':'')+'</div>'+(c?'<div class="tc">'+c.pic+'<div><b>'+c.name+'</b><em>'+c.tag+'</em><p>'+c.txt+'</p>':'')+'<div class="tt '+big[0]+'">'+big[1].replace(/ · /g,' <span style="color:var(--mute)">·</span> ')+'</div>'+(c?'</div></div>':''));
   put(hint,touch()?'':key('pause')+' SKIP OR EXIT');bar.hidden=hint.hidden=paused;
-  const nv=document.querySelector('nav')?.getBoundingClientRect(),wide=nv?.width&&W>H*.9;bar.style.maxWidth=wide?Math.max(260,2*(nv.left-10-W/2))+'px':'';if(wide)hint.style.top=nv.bottom+5+'px'} // clear of the buttons in the corner
+  const nv=document.querySelector('nav')?.getBoundingClientRect(),wide=!DECK.on&&nv?.width&&W>H*.9;bar.style.maxWidth=wide?Math.max(260,2*(nv.left-10-W/2))+'px':'';if(wide)hint.style.top=nv.bottom+5+'px'} // clear of the buttons in the corner
  // the on-screen button to tap glows (touch, item bar)
  function glow(a){const id=a&&(touch()?{mag:'#mag',fire:'#pulse',boost:'#boost2'}[a]:'')||(a==='item'?'#itemBar [data-k]:not([data-k=ult])':a==='ult'?'#itemBar [data-k=ult]':''),e=id?document.querySelector(id):null;for(const x of document.querySelectorAll('.tutGlow'))if(x!==e)x.classList.remove('tutGlow');e?.classList.add('tutGlow');if(!a)keyEl.hidden=true;return e}
  // ---------- pictures in the arena: marks, arrows, the open goal ----------

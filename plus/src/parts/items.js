@@ -32,7 +32,7 @@ body.rm #itemBar button.new{animation:none}`;document.head.appendChild(st);
    const fresh=list.find(x=>x.n>(had[x.k]||0)&&!x.cd);if(fresh&&room.ph==='play'&&!known[fresh.k]){known[fresh.k]=1;const [n,ic,a]=INFO[fresh.k],key=keyOf(a);tip.innerHTML='<span>'+n+' ready · '+(touch?'tap it':key?'press '+key:'click it')+'</span>';tip.hidden=false;tipT=2.6}
    bar.append(tip);if(room.ph==='play'){had={};for(const x of list)had[x.k]=x.n}}
  if(bar.hidden!==!list.length)bar.hidden=!list.length;
-  if(list.length){const q=COCKPIT.on()?COCKPIT.panel:null,y=hud.you,m=hud.mob,wd=list.length*61,L=W>H;let c='',s=''; // first person: beside the dashboard, or above the hood when there is no room; arena: next to your panel, or above it
+  if(list.length&&!DECK.on){const q=COCKPIT.on()?COCKPIT.panel:null,y=hud.you,m=hud.mob,wd=list.length*61,L=W>H;let c='',s=''; // first person: beside the dashboard, or above the hood when there is no room; arena: next to your panel, or above it
    if(q){const side=!touch&&(W-q.w)/2>wd+26;c='fp';s='right:'+(side?16:10)+'px;bottom:'+(side?14:Math.round(touch&&L?q.btn+12:q.h+q.lift+12))+'px'}
    else if(touch&&L){c='end';s='right:14px;bottom:'+Math.round(H-(m?m.top:H-90)+14)+'px'}
    else if(y&&!touch&&y.x+y.w+12+wd<W)s='left:'+(y.x+y.w+12)+'px;bottom:'+(H-y.y-y.h)+'px';
