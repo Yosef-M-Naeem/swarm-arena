@@ -2,7 +2,8 @@
 # Starts plus/app/dist/SwarmArena.apk (a DEBUG=1 build) on a running emulator: upright, on its side, a match, the back button. Pictures and the log go to out/.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); P=io.github.yosefmnaeem.swarmarena; mkdir -p out
-trap 'echo "--- log"; adb logcat -d | grep -iE "swarmarena|AndroidRuntime|F DEBUG|chromium|lowmemory|lmkd|libc    " | grep -v "^PIC" | cut -c1-260 | grep -vE 'AppsFilter|Access denied|BroadcastQueue|dexopt|DexInv' | tail -25; grep -E "MemFree|MemAvail" <(adb shell cat /proc/meminfo)' EXIT
+bye(){ echo '--- log'; adb logcat -d | grep -E 'swarmarena|AndroidRuntime|F DEBUG|SwarmArena|chromium|lmkd' | grep -vE '^PIC|AppsFilter|Access denied|BroadcastQueue|dexopt|DexInv|WindowManager' | cut -c1-260 | tail -25 || true; }
+trap bye EXIT
 pic(){ python3 -c "import sys,io,base64;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((700,700));b=io.BytesIO();i.save(b,'JPEG',quality=55);print('PIC',sys.argv[2],base64.b64encode(b.getvalue()).decode())" "out/$1.png" "$1" || true; } # also in the log, small
 shot(){ for i in 1 2 3 4 5; do adb exec-out screencap -p > "out/$1.png" && [ -s "out/$1.png" ] && { pic "$1"; return; }; sleep 3; adb wait-for-device; done; }
 for i in $(seq 30); do [ -n "$(adb shell pidof com.google.android.gms.persistent)" ] && break; sleep 2; done
