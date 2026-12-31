@@ -14,7 +14,7 @@ jobs:
     env: { ANDROID_AVD_HOME: /home/runner/avd }
     strategy:
       fail-fast: false
-      matrix: { api: [36], gpu: [swangle_indirect, swiftshader_indirect, lavapipe] }
+      matrix: { api: [30, 34, 36] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,11 +27,11 @@ jobs:
           mkdir -p $ANDROID_AVD_HOME; for i in 1 2 3; do yes | $T/sdkmanager --install emulator "$I" >/dev/null && break; sleep 5; done; echo no | $T/avdmanager create avd -n p -k "$I" -d pixel_6
           df -h / | tail -1; ls -l /dev/kvm; sed -i 's/^disk.dataPartition.size.*/disk.dataPartition.size=2G/' $ANDROID_AVD_HOME/p.avd/config.ini
       - run: |
-          nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} -memory 4096 -cores 4 > emu.log 2>&1 &
+          nohup $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 4096 -cores 4 > emu.log 2>&1 &
           for i in $(seq 60); do sleep 4; [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; done; tail -4 emu.log; $ANDROID_HOME/platform-tools/adb logcat -G 4M
           [ "$i" -lt 60 ] || { echo 'the phone did not start'; exit 1; }; sleep 45
-      - env: { LOOK: 1, OLD: "${{ matrix.api == 30 && 1 || 0 }}" }
+      - env: { OLD: "${{ matrix.api == 30 && 1 || 0 }}" }
         run: PATH=$ANDROID_HOME/platform-tools:$PATH bash plus/app/android/try.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'android-${{ matrix.api }}-${{ matrix.gpu }}', path: out, retention-days: 3 }
+        with: { name: 'android-${{ matrix.api }}', path: out, retention-days: 3 }

@@ -19,14 +19,7 @@ adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof $P
 js(){ node "$here/js.mjs" "$1"; }
 js 'JSON.stringify({w:innerWidth,h:innerHeight,ua:navigator.userAgent.slice(-60),gl:!!view?.ready?.(),hidden:$("getExe").hidden,secure:isSecureContext})'
 # with the 3D picture held still for a moment the page must be complete (a phone without a graphics card is too busy to draw both)
-js 'window.d0=view.draw;view.draw=()=>{};1'; sleep 6; shot still
-if [ -n "${LOOK:-}" ]; then
-  js 'JSON.stringify(["netBar","maps","go"].map(i=>{const r=$(i).getBoundingClientRect();return [i,Math.round(r.y),Math.round(r.height)]}))'
-  js 'const m=document.querySelector("main");m.style.opacity=.99;1'; sleep 4; shot lookA
-  js 'document.querySelector("main").style.display="none";1'; sleep 3; js 'document.querySelector("main").style.display="";1'; sleep 4; shot lookB
-  js '$("arena").style.visibility="hidden";$("stage").style.visibility="hidden";1'; sleep 4; shot lookC; exit
-fi
-js 'view.draw=d0;1'
+js 'window.d0=view.draw;view.draw=()=>{};1'; sleep 6; shot still; js 'view.draw=d0;1'
 # real fingers: page pixels to screen pixels (density 210), next to the camera strip at the top (upright) or left (on its side)
 at(){ js "(()=>{const r=document.querySelector('$1').getBoundingClientRect(),k=210/160,p=innerWidth<innerHeight,X=(p?540:1200)-innerWidth*k,Y=(p?1200:540)-innerHeight*k;return Math.round(X+(r.x+r.width*${2:-.5})*k)+' '+Math.round(Y+(r.y+r.height/2)*k)})()"; }
 adb shell input tap $(at '#go'); sleep 6; shot ship; adb shell input tap $(at '[data-l=go]'); sleep 20; shot upright
