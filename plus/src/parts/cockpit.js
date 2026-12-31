@@ -193,7 +193,7 @@ const COCKPIT=(()=>{
    // hood: exactly on the paddle line, exactly as wide as the paddle
    hood.position.set(p.u-F.eye[0],-(F.high-HOOD),-F.back);hood.scale.x=wd/(1-BREAKER.STEP*(p.brk||0))/55;(hoodB??=BREAKER.body(hood)).set(p.lives>0?p.brk||0:0);neck.position.set(p.u-F.eye[0],-(F.high-HOOD),PT-F.back);neck.scale.z=F.back+2;
    if(p.lives<lives)hit=1;lives=p.lives;hit=Math.max(0,hit-dt*.85);
-   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ovr+=((p.ovr>0?1:0)-ovr)*Math.min(1,dt*4);ice+=((p.fx?.ice>0||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
+   const mt=p.mag?.45+.55*Math.min(1,p.ch/(p.pulse?pulseCharge(p):charge(p))):0;mg+=(mt-mg)*Math.min(1,dt*7);ovr+=((p.ovr>0?1:0)-ovr)*Math.min(1,dt*4);ice+=((p.fx?.ice>0&&!p.fx.jam||p.fx?.fz>0?1:0)-ice)*Math.min(1,dt*3);
    {const L=sunU.uSun.value.copy(sun.position);L.x-=F.eye[0]*2.2;L.applyAxisAngle(ZA,-F.roll*4-cab.rotation.z);L.applyQuaternion(TQ.copy(world.quaternion).invert()).normalize();sunU.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.4*hit))}
    sunU.uGlass.value.set(g.TX,g.TY,g.zt,g.zr);
    dv=.62+.38*day;const hs=hit*hit*(3-2*hit);

@@ -887,7 +887,7 @@ function rulesResultText(){
 // ---------- online: compact extra state on top of the snapshot ----------
 function rulesSnap(r){
  return {gt:r1(r.gt||0),kt:r1(r.kt||0),cr:r.crown,wt:r.wt,mi:r.miss,
-  E:MEV.pack(r),W:WILD.pack(r),L:LOADOUT.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?r1(p.fx.ice):0,p.chip?r3(p.chip):0,p.fx.wd>0?r1(p.fx.wd):0,BREAKER.pack(p)]),
+  E:MEV.pack(r),W:WILD.pack(r),L:LOADOUT.pack(r),X:r.P.map(p=>[p.fx.fz>0?r1(p.fx.fz):0,p.cb,p.ls?1:0,p.rs>0?r1(p.rs):0,p.team,p.pers,p.st.h,p.st.g,p.st.ko,p.st.cb,p.st.pu,p.st.tr,p.st.ga|0,p.st.saves|0,p.shd>0?r1(p.shd):0,p.fx.ice>0?(p.fx.jam?-1:1)*r1(p.fx.ice):0,p.chip?r3(p.chip):0,p.fx.wd>0?r1(p.fx.wd):0,BREAKER.pack(p)]),
   U:r.pu.map(q=>[q.id,PU_KEYS.indexOf(q.k),Math.round(q.x),Math.round(q.y),r1(q.t)]),
   H:r.hz.map(h=>[HZ_KEYS.indexOf(h.k),Math.round(h.x),Math.round(h.y),h.r,h.o||0,r3(h.a||0),h.w||0])}
 }
@@ -895,7 +895,7 @@ function rulesApply(m,my,R){
  const r=room,c=r.c,rot=my*2*Math.PI/r.N;
  r.gt=+m.gt||0;r.kt=+m.kt||0;r.crown=R(m.cr??-1);r.wt=m.wt??-1;r.miss=m.mi||0;
  MEV.unpack(r,m.E,my,R);WILD.unpack(r,m.W,my);LOADOUT.unpack(r,m.L,my,R);
- (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=a[15]||0;p.chip=a[16]||0;p.fx.wd=a[17]||0;BREAKER.unpack(p,a[18]);p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
+ (m.X||[]).forEach((a,i)=>{const p=r.P[R(i)];if(!p)return;p.fx.fz=a[0];p.shd=a[14]||0;p.fx.ice=Math.abs(a[15]||0);p.fx.jam=a[15]<0?1:0;p.chip=a[16]||0;p.fx.wd=a[17]||0;BREAKER.unpack(p,a[18]);p.cb=a[1];p.ls=a[2];p.rs=a[3];p.team=a[4];p.pers=a[5];p.st={h:a[6],g:a[7],ko:a[8],cb:a[9],pu:a[10],tr:a[11],gf:a[7],hits:a[6],ga:a[12]|0,saves:a[13]|0}});
  r.pu=(m.U||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[2],a[3]);return {id:a[0],k:PU_KEYS[a[1]],x,y,t:a[4]}}).filter(q=>q.k);
  r.hz=(m.H||[]).map(a=>{const [x,y]=Engine.toL(c,my,a[1],a[2]);return {k:HZ_KEYS[a[0]],x,y,r:a[3],o:a[4],a:a[5]-rot,w:a[6]}}).filter(h=>h.k);
 }

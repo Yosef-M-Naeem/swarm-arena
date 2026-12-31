@@ -10,7 +10,7 @@ const Net={role:null,code:'',seat:null,link:null,myId:null,mine:{},humans:{},ass
  epN:0,ep:0,recent:[],evSeq:0,acc:0,sendAcc:0,k:0,lastK:-1,lastSeq:-1,fireN:0,bombN:0,shownLv:0,hostSeen:false,joinT:0,hostGoneT:0,lastLob:'',lastM:null,modsLv:-1,via:''};
 Net.q={ping:null,loss:0,rate:0,level:0}; // link quality for the HUD (guests): ms, 0..1 lost, snapshots a second, 0 none .. 4 very good
 // both sides must play by the same tables; an old saved page next to a new app is told so instead of breaking
-const NETV='10.'+[MK,CARDS.map(c=>c[0]),Object.keys(BALL_TYPES),Object.keys(PICKUPS)].join().split('').reduce((h,c)=>h*33+c.charCodeAt(0)|0,5381).toString(36),NETV_TXT='You and the host have different game versions. Both close the game and open it again, then retry.';
+const NETV='11.'+[MK,CARDS.map(c=>c[0]),Object.keys(BALL_TYPES),Object.keys(PICKUPS)].join().split('').reduce((h,c)=>h*33+c.charCodeAt(0)|0,5381).toString(36),NETV_TXT='You and the host have different game versions. Both close the game and open it again, then retry.';
 let onlineMode=false;
 const PUBLIC_URL='yosef-m-naeem.github.io/swarm-arena';
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',mkCode=()=>Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');

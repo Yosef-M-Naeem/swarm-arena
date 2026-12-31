@@ -708,7 +708,7 @@ function retroView(){
  // =================== MAP EVENTS (mapev.js) + ultimate shield: everything they show in the arena ===================
  const EVC=col(MAPEV[BIOME]?.col||'#f0b44c');
  // ice block for frozen paddles, hat and siren lights for mafia and cops
- const iceG=new THREE.BoxGeometry(1,34,44),iceMt=new THREE.MeshBasicMaterial({color:0xbfe8f8,transparent:true,opacity:.5,depthWrite:false}),deco=seats.map(v=>{const ice=new THREE.Mesh(iceG,iceMt);ice.visible=false;v.g.add(ice);const o={ice};if(KIND===6){o.hat=fxs.hatG(std);v.g.add(o.hat);o.hat.visible=false;o.hat.scale.setScalar(.8);o.sr=[0,1].map(j=>{const b=new THREE.Mesh(fxs.sirenG,lampMat());b.visible=false;v.g.add(b);
+ const iceG=new THREE.BoxGeometry(1,34,44),iceMt=new THREE.MeshBasicMaterial({color:0xbfe8f8,transparent:true,opacity:.5,depthWrite:false}),jamMt=new THREE.MeshBasicMaterial({color:0xf2d06a,transparent:true,opacity:.2,depthWrite:false}),deco=seats.map(v=>{const ice=new THREE.Mesh(iceG,iceMt);ice.visible=false;v.g.add(ice);const o={ice};if(KIND===6){o.hat=fxs.hatG(std);v.g.add(o.hat);o.hat.visible=false;o.hat.scale.setScalar(.8);o.sr=[0,1].map(j=>{const b=new THREE.Mesh(fxs.sirenG,lampMat());b.visible=false;v.g.add(b);
    const m=new THREE.Mesh(v.ship.children[0].geometry,b.material);b.top=new THREE.Raycaster(new THREE.Vector3(j?9:-9,60,0),new THREE.Vector3(0,-1,0)).intersectObject(m)[0]?.point.y??9;return b})}return o}); // the lamps sit on the hull, however flat it is
  let volc=null,lava=null,volcY=-190,volcHit=0,spider=null,stormK=0,ship=null,bowlUp=0,puffT=0,orbT=0;
  if(KIND===4){const v=fxs.volcano(MEV.VR);volc=new THREE.Group();volc.add(v.m);world.add(volc);lava=v.u;volc.visible=false}
@@ -740,7 +740,7 @@ function retroView(){
   if(playing&&dt>0&&(m.st==='warn'||m.st==='idle'&&m.bar>.6)&&(puffT-=dt)<=0){puffT=m.st==='warn'?.12:1.2-m.bar;const a=Math.random()*tau,r=60+Math.random()*(A-120),X=Math.cos(a)*r,Y=Math.sin(a)*r;fxs.burst(KIND===3?'snow':KIND===4?'ember':'fine',X,Y,3,{n:5,col:KIND===3?0xffffff:EVC,col2:0xf4f0e6,speed:24,up:KIND===4?210:120,r:10});if(KIND===4||KIND===2)fxs.burst('dust',X,Y,2,{n:2,col:KIND===4?0x5a504c:0xd8b080,up:40,alpha:.22})}
   for(let i=0;i<N;i++){const p=SP[i];
    // frozen, mafia, cops
-   const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1}
+   const dd=deco[i],alive=p.lives>0&&!p.disabled,y=fl(p.u,PY);dd.ice.visible=alive&&room.P[i].fx?.ice>0;if(dd.ice.visible){dd.ice.position.set(p.u,y+15,PY);dd.ice.scale.x=width(p)*2.1;const jam=!!p.fx.jam;dd.ice.material=jam?jamMt:iceMt;if(jam&&dt>0&&Math.random()<.22){const [jx,jy]=toW(i,p.u+(Math.random()*2-1)*width(p),PY);fxs.burst('spark',jx,jy,16,{n:3,col:0xf2d06a,col2:0xfff6d8,speed:90,up:80,size:.7})}}
    if(dd.hat){const boss=on&&m.boss===i&&alive,cop=on&&m.boss>=0&&!boss&&alive;dd.hat.visible=boss&&!(i===0&&FPV.in);if(boss)dd.hat.position.set(p.u,y+21+Math.sin(T*3)*1.2,PY);dd.sr.forEach((b,j)=>{b.visible=cop&&!(i===0&&FPV.in);if(cop){b.position.set(p.u+(j?9:-9),y+b.top-.6,PY);b.material.color.set(j?0x4a7ae0:0xd84a4a).multiplyScalar(RED?.8:.42+.58*(.5+.5*Math.sin(T*6+j*Math.PI)))}})
     if(m.st==='spin')floorU.uAim.value[i]=m.lit===i?1:floorU.uAim.value[i]*.9;else if(boss)floorU.uAim.value[i]=Math.max(floorU.uAim.value[i],.7)}}
   // roulette wheel on the bowl's lamps points at the lit seat

@@ -10,7 +10,7 @@ const LOADOUT=(()=>{
   {id:'over',name:'Overdrive',desc:'Shots charge at once. Every ball you hit or shoot is super hot.',bars:[5,2,3],icon:'lo_over',time:()=>OVER}];
  const TACS=[
   {id:'vanish',name:'Vanish',desc:'Rivals cannot see your flying balls for a moment.',bars:[4,1,3],icon:'lo_vanish',cd:10.5},
-  {id:'freeze',name:'Freeze',desc:'Ice locks the ship where it lands.',bars:[4,1,4],icon:'lo_freeze',cd:7.5},
+  {id:'freeze',name:'Jam',desc:'A shock stops the ship where it lands.',bars:[4,1,4],icon:'lo_freeze',cd:7.5},
   {id:'wall',name:'Wall',desc:'Bricks in front of you stop 3 balls.',bars:[1,5,2],icon:'lo_wall',cd:10},
   {id:'hook',name:'Hook',desc:'Yanks a ball to you, even a held one.',bars:[3,2,5],icon:'lo_hook',cd:16},
   {id:'dash',name:'Dash',desc:'Zip sideways. Your next return is hot.',bars:[3,4,2],icon:'lo_dash',cd:5},
@@ -53,7 +53,7 @@ const LOADOUT=(()=>{
    const v=d+Math.abs(Math.atan2(dx,dy)-th)*260-(b.cap>=0?120:0);if(v<bd){bd=v;best=b}}return best}
  const mine=(r,s)=>r.balls.filter(b=>b.last===s&&!(b.z>0)&&b.cap<0&&!b.web&&!b.mn&&b.hk==null&&!bomb(b));
  // null = ready, else a short reason for the player
- function why(r,s){const p=r.P[s];if(!p.tack||p.lives<=0||p.disabled||r.ph!=='play')return '';if(MEV.isGun(r,s))return 'NO TACTICAL FOR THE MAFIA';if(r.fuse)return 'NOT IN SUDDEN DEATH';if(p.tc>0)return '';if(p.fx.ice>0)return 'FROZEN';
+ function why(r,s){const p=r.P[s];if(!p.tack||p.lives<=0||p.disabled||r.ph!=='play')return '';if(MEV.isGun(r,s))return 'NO TACTICAL FOR THE MAFIA';if(r.fuse)return 'NOT IN SUDDEN DEATH';if(p.tc>0)return '';if(p.fx.ice>0)return p.fx.jam?'JAMMED':'FROZEN';
   if(p.tack==='hook'&&!hookBall(r,s))return 'NO BALL IN REACH';if((p.tack==='curve'||p.tack==='vanish')&&!mine(r,s).length)return 'NONE OF YOUR BALLS IS FLYING';return null}
  // o.at = world point to aim at (bots), o.u = place to dash to
  function use(r,s,o={}){if(why(r,s)!==null)return false;const p=r.P[s],c=r.c,k=p.tack,[ox,oy]=W(r,s,p.u,c.PY-20);let x=ox,y=oy;
@@ -81,8 +81,8 @@ const LOADOUT=(()=>{
   r.tb=r.tb.filter(q=>q.t>0)}
  function burst(r,q){const c=r.c,s=q.s;ev(r,'tbx',R(q.x),R(q.y),s,ti(q.tk));
   if(q.tk==='mine')r.tb.push({k:'mine',id:r.nid++,s,x:q.x,y:q.y,t:MINE,n:0});
-  else for(const i of rivals(r,s)){const p=r.P[i],[x,y]=W(r,i,p.u,c.PY);if(p.shd>0||p.fx.icd>0||Math.hypot(x-q.x,y-q.y)>130*Math.min(1.25,c.SP))continue; // the bubble keeps ice out, and nobody is frozen twice in a row
-   p.fx.ice=FREEZE;p.fx.icd=FREEZE+3;p.fzb=s;p.fzt=r.gt+FREEZE+.6;ev(r,'tfz',R(x),R(y),i)}}
+  else for(const i of rivals(r,s)){const p=r.P[i],[x,y]=W(r,i,p.u,c.PY);if(p.shd>0||p.fx.icd>0||Math.hypot(x-q.x,y-q.y)>130*Math.min(1.25,c.SP))continue; // the bubble keeps the shock out, and nobody is stopped twice in a row
+   p.fx.ice=FREEZE;p.fx.jam=1;p.fx.icd=FREEZE+3;p.fzb=s;p.fzt=r.gt+FREEZE+.6;ev(r,'tfz',R(x),R(y),i)}}
  // a smoke ball (Moon) hit ship s: the cloud belongs to whoever shot it, else to the one who blocked it. At most 3 clouds at a time
  function puff(r,b,s,x,y){const o=b.prev>=0&&b.prev!==s&&!mate(r,b.prev,s)?b.prev:s,k=1-70/(Math.hypot(x,y)||1),old=r.tb.filter(q=>q.k==='smoke');if(old.length>2)old[0].t=0;
   r.tb.push({k:'smoke',id:r.nid++,s:o,x:x*k,y:y*k,r:SMR*Math.min(1.25,r.c.SP),t:SMOKE});ev(r,'tbx',R(x*k),R(y*k),o,9)}
@@ -174,7 +174,7 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
  const mesh=(mat,n,sh)=>{const m=new THREE.InstancedMesh(box,mat,n);m.frustumCulled=false;m.castShadow=!!sh;m.receiveShadow=!!sh;m.setColorAt(0,c.set(0xffffff));m.count=0;m.n=0;m.max=n;world.add(m);return m};
  const solid=mesh(new THREE.MeshLambertMaterial(),760,true),glow=mesh(new THREE.MeshBasicMaterial(),260),all=[solid,glow];
  const put=(m,x,y,z,w,h,d,col,ry=0,rx=0)=>{if(m.n>=m.max)return;dm.position.set(x,y,z);dm.rotation.set(rx,ry,0);dm.scale.set(w,h,d);dm.updateMatrix();m.setMatrixAt(m.n,dm.matrix);m.setColorAt(m.n++,col)};
- const ICE=K(0xbfe6f6),ICE2=K(0xf2fbff),STEEL=K(0x3c4152),INK=K(0xf4f0e6),SM=[K(0xb9bcc6),K(0xa4a8b4),K(0xced0d6),K(0x9094a2)],o7=[],COL={smoke:SM[0],freeze:ICE,mine:STEEL};
+ const JAM=K(0xf2d06a),JAM2=K(0xfff6d8),STEEL=K(0x3c4152),INK=K(0xf4f0e6),SM=[K(0xb9bcc6),K(0xa4a8b4),K(0xced0d6),K(0x9094a2)],o7=[],COL={smoke:SM[0],freeze:JAM,mine:STEEL};
  const twins=[],mem=new Map(),streak=[];let T=0;
  const twin=i=>twins[i]??=(()=>{const g=seats[i].ship.clone();g.traverse(o=>{if(o.isMesh){o.geometry=BREAKER.whole(o.geometry);o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.castShadow=false}});g.visible=false;seats[i].g.add(g);return {g,k:0,x:0}})();
  {const q=seats[0].ship.children[0],m=new THREE.Mesh(q.geometry,q.material.clone());m.material.transparent=true;m.visible=false;world.add(m)} // never drawn: the twin's see-through shader is built with the others, not in the middle of a match
@@ -186,11 +186,11 @@ LOADOUT.vis=({world,seats,PC,fl,N,PY,toW,BR,fx})=>{
     if(id==='dash'){const p=room.P[s];streak.push({s,t:0,a:p.u,b:p.dtx||p.u})}
     else if(id==='wall'){fx.burst('dust',x,y,4,{n:14,col:0xb9b2a6});fx.burst('shard',x,y,6,{n:8,col:STEEL,size:.7,up:140})}}
    else if(k==='tbx'){const id=e[4]===9?'smoke':LOADOUT.TACS[e[4]]?.id;
-    if(id==='freeze'){fx.ring(x,y,150,{col:ICE,life:.6,alpha:.75,width:1.4});fx.shell(x,y,125,{col:ICE,life:.5});fx.burst('ice',x,y,10,{n:34,col:ICE,col2:ICE2,speed:260,up:220});fx.burst('snow',x,y,12,{n:40,col:0xffffff,r:70});fx.frost(x,y,125,2.6)}
+    if(id==='freeze'){fx.ring(x,y,150,{col:JAM,life:.5,alpha:.7,width:1.4});fx.shell(x,y,125,{col:JAM,life:.4});fx.burst('spark',x,y,10,{n:36,col:JAM,col2:JAM2,speed:300,up:150});fx.burst('glow',x,y,12,{n:1,col:JAM,size:1.1,alpha:.4})}
     else if(id==='smoke')fx.ring(x,y,130,{col:SM[0],life:.5,alpha:.45});
     else if(id==='mine')fx.ring(x,y,110,{col:pc,life:.45});
     else{fx.ring(x,y,190,{col:pc,life:.55});fx.shell(x,y,90,{col:pc,life:.4});fx.burst('spark',x,y,10,{n:36,col:pc,col2:INK,speed:360,up:180});fx.burst('glow',x,y,10,{n:1,col:pc,size:1.6,alpha:.5})}}
-   else if(k==='tfz'){fx.burst('ice',x,y,14,{n:16,col:ICE,col2:ICE2,up:190});fx.burst('snow',x,y,14,{n:14,col:0xffffff})}
+   else if(k==='tfz'){fx.burst('spark',x,y,14,{n:18,col:JAM,col2:JAM2,up:170})}
    else if(k==='twl'){fx.burst('shard',x,y,12,{n:e[4]?6:16,col:pc,col2:STEEL,up:140});fx.burst('dust',x,y,6,{n:e[4]?4:12,col:0xb9b2a6})}
    else if(k==='ulx'){const R=e[4]===2?300:200;fx.shell(x,y,170,{col:pc,life:.6});fx.ring(x,y,R,{col:pc,life:.7,width:1.3});fx.burst('spark',x,y,10,{n:40,col:pc,col2:INK,speed:380,up:200});fx.burst('glint',x,y,14,{n:12,col:pc,col2:INK,up:170,life:1.3})}},
   draw(dt,off){T+=dt;for(const m of all)m.n=0;const r=room,seen=new Set();
@@ -278,10 +278,10 @@ setTimeout(()=>{
   else{auVoice({w:'sine',f:210,f2:90,gl:.1,d:.16,v:.14*v,pan,must:1});auVoice({w:'noise',d:.1,v:.045*v,bp:700,pan,must:1})}};
  EV_SFX.tbx=(x,s,e)=>{const {pan,v}=N(x,s),id=e?.[4]===9?'smoke':LOADOUT.TACS[e?.[4]]?.id;
   if(id==='smoke')auVoice({w:'noise',a:.02,d:.9,v:.07*v,lp:1500,lp2:260,gl:.8,pan,must:1,rv:.3});
-  else if(id==='freeze'){auVoice({w:'noise',d:.14,v:.05*v,hp:3200,pan,must:1});[88,83,95,91].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:j*.035,d:.22,v:.022*v,pan,rv:.5,must:1}))}
+  else if(id==='freeze'){auVoice({w:'noise',d:.09,v:.05*v,hp:2600,pan,must:1});[57,64,52,59,50].forEach((m,j)=>auVoice({w:'square',f:auMtof(m),at:j*.03,d:.05,v:.016*v,pan,must:1}))}
   else if(id==='mine')auVoice({w:'sine',f:62,f2:128,gl:2.2,a:.15,hold:1.7,d:.5,v:.1*v,pan,must:1});
   else{auVoice({w:'sine',f:190,f2:46,gl:.2,d:.34,v:.17*v,pan,must:1});auVoice({w:'noise',a:.002,d:.3,v:.05*v,bp:2400,bp2:500,gl:.25,pan,rv:.35,must:1})}};
- EV_SFX.tfz=(x,s)=>{const {pan,v}=N(x,s,1);[93,86,81].forEach((m,j)=>auVoice({w:'sine',f:auMtof(m),at:j*.05,d:.35,v:.026*v,must:1,rv:.5,pan}));if(s===0)auSay('FROZEN',{at:.15,force:1})};
+ EV_SFX.tfz=(x,s)=>{const {pan,v}=N(x,s,1);[62,55,48].forEach((m,j)=>auVoice({w:'triangle',f:auMtof(m),at:j*.06,d:.14,v:.04*v,must:1,pan}));if(s===0)auSay('JAMMED',{at:.15,force:1})};
  EV_SFX.twl=(x,s,e)=>{const {pan,v}=N(x,s);auVoice({w:'noise',d:.06,v:.05*v,bp:1100,pan});auVoice({w:'sine',f:e?.[4]?170:110,f2:60,gl:.08,d:e?.[4]?.12:.26,v:.12*v,pan,must:1})};
  EV_SFX.ulx=(x,s,e)=>{const me=s===0,{pan,v}=N(x,s,me?1:.8),sw=e?.[4]===2;auDuck(.3,.4,1);SFX.thump(.8);auVoice({w:'noise',a:.14,d:.1,v:.045*v,bp:500,bp2:3600,gl:.2,pan,must:1});
   if(sw){ // an engine that revs up twice and stays there
@@ -289,7 +289,7 @@ setTimeout(()=>{
   else [57,64,69].forEach((m,j)=>[0,.14].forEach(o=>auVoice({w:'tri',f:auMtof(m+(o?12:0)),at:.12+j*.07+o,d:.6,v:.03*v,pan,rv:.45,must:1})));if(me)auSay(sw?'OVERDRIVE':'ULTIMATE',{at:.4,pitch:96,force:1})};
  for(const k of ['tac','ulx','twl','tfz'])AU_OWN.add(k);
  // ---------- short notes ----------
- const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='FROZEN';until=clock+1.5}else if(e[0]==='ulx'&&!(e[3]===0&&FPV.in))rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
+ const ev0=rulesEvents;rulesEvents=function(){for(const e of room.ev){if(e[0]==='tfz'&&e[3]===0&&playing){note='JAMMED';until=clock+1.5}else if(e[0]==='ulx'&&!(e[3]===0&&FPV.in))rulesPop(e[1],e[2],LOADOUT.ULTS[e[4]]?.name.toUpperCase(),C[e[3]],e[3]===0)}return ev0()};
 
  // ---------- the ship choice: one panel, used in the lobby before a match and in its own window ----------
  const css=document.createElement('style');css.textContent=`
@@ -349,7 +349,7 @@ setTimeout(()=>{
   else if(id==='over'){me=52+Math.sin(t*12.6)*5;const on=q(.08,.14)*(1-q(.94,1)),F=['#ffd890','#f28a3c','#b8451c'];rv=52-Math.sin(t*12.6)*9;for(const u of [-6,5])for(let j=0;j<3;j++)P(me+u,55+j*2,2,2,F[j],on*(.6+.4*Math.sin(t*90+j*2)));ms();rs();
    for(let i=0;i<4;i++){const o=.12+i*.2,a=q(o,o+.09),b=q(o+.11,o+.25),x0=[30,76,40,66][i],x1=[82,24,74,30][i];if(t<o||b>=1)continue;const ux=52+Math.sin((o+.1)*12.6)*5;if(b<=0)B(M(x0,ux,a),M(12,47,a),a>=1?'#f28a3c':RV);else{const X=M(ux,x1,b),Y=M(47,3,b);for(let j=1;j<4;j++)P(X-(x1-ux)*.05*j,Y+44*.05*j,3-j*.6,3-j*.6,F[j-1],.8-j*.18);B(X,Y,'#f28a3c',5)}}}
   else if(id==='vanish'){ms();rs();rv=52-q(.3,.8)*14;[[36,70],[60,30]].forEach(([u,v],i)=>{const o=.08+i*.12,a=q(o,o+.6);if(a<=0||a>=1)return;const on=a<.3?1:a<.8?.14:1;P(M(u,v,a)-2,M(48,4,a)-2,4,4,ME,on);if(on<1)P(M(u,v,a)+Math.sin(t*60)*4,M(48,4,a)+Math.cos(t*47)*4,1,1,W2,.7)})}
-  else if(id==='freeze'){ms();const k=q(0,.24),fz=t>.24&&t<.82;rv=t<.24?44+k*8:t<.82?52:52+q(.82,1)*-8;rs(fz?'#9fdcf4':RV);if(k<1)B(52,M(50,9,k),'#9fdcf4',5);if(fz){P(rv-11,4,22,8,'#bfe8f8',.55);for(let i=0;i<7;i++)P(30+i*7,11+i%2*3,2,4,'#e6f8ff')}const k2=q(.36,.66);if(k2>0&&k2<1)B(M(40,34,k2),M(50,3,k2),ME)}
+  else if(id==='freeze'){ms();const k=q(0,.24),fz=t>.24&&t<.82;rv=t<.24?44+k*8:t<.82?52:52+q(.82,1)*-8;rs(fz?'#f2d06a':RV);if(k<1)B(52,M(50,9,k),'#f2d06a',5);if(fz){for(let i=0;i<7;i++)P(rv-12+i*4,3+(i*5+(t*30|0)*3)%11,2,3,i%2?'#fff6d8':'#f2d06a')}const k2=q(.36,.66);if(k2>0&&k2<1)B(M(40,34,k2),M(50,3,k2),ME)}
   else if(id==='wall'){me=M(36,72,q(.22,.4));ms();rs();const s=q(.08,.18),hp=t<.5?3:t<.78?2:1;for(let r=0;r<hp;r++)for(let i=0;i<4;i++)P(24+i*7+(r%2?-2:0),44-r*3+(1-s)*6,6,2,i%2?ME:W2,s);[[.26,34],[.54,38]].forEach(([o,u])=>{const a=q(o,o+.22),b=q(o+.22,o+.42);if(t>o&&t<o+.42)a<1?B(u,M(9,36,a),RV):B(M(u,u+12,b),M(36,4,b),ME)})}
   else if(id==='hook'){ms();rs();const a=q(.12,.24),b=q(.26,.44),c=q(.62,.84),bx=c>0?M(52,40,c):M(70,52,b),by=c>0?M(47,3,c):M(16,47,b);if(a>0&&b<1){const X=M(52,70,a)*(1-b)+bx*b,Y=M(50,16,a)*(1-b)+by*b;for(let i=0;i<14;i++)P(M(52,X,i/13)-.5,M(50,Y,i/13),1,1,i%2?ME:W2)}if(c<1)B(bx,by,b>0?ME:RV)}
   else if(id==='dash'){const k=q(.3,.37),b=q(.9,1);me=M(26,80,k)-54*b;if(t>.3&&t<.52)for(let i=0;i<3;i++)P(26,51+i*2,M(0,46,k),1,i===1?W2:ME,.8*(1-q(.36,.52)));ms();rs();const a=q(.1,.42),c=q(.42,.66);if(c<1)a<1?B(80,M(9,49,a),RV):(B(M(80,44,c),M(49,3,c),'#f2622c',5),P(M(80,44,c)+2,M(49,3,c)+4,2,3,'#f0b44c',.7))}

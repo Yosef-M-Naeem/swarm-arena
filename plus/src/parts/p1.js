@@ -74,7 +74,7 @@ const CARDS=[
  ['Twin Coil','Aimed shots fly 25% faster',1,2,p=>p.m.shot+=.25],
  ['Nitro','Move speed +25%',1,4,p=>p.m.speed+=.25],
  ['Field Medic','Restore 2 lives',1,9,p=>heal(p,2)],
- ['Hot Potato','F launches a 6 s bomb. Whoever touched it last loses 2 lives. Reload 20 s',2,6,p=>p.m.bomb=1],
+ ['Hot Potato','You launch a 6 s bomb. Whoever touched it last loses 2 lives. Reload 20 s',2,6,p=>p.m.bomb=1],
  ['Heat Seeker','Aimed shots curve onto the goal you aim at',2,3,p=>p.m.seek=1],
  ['Magnet Storm','Magnet reach +45 · charge −25%',2,2,p=>{p.m.reach+=45;p.m.charge+=.25}],
  ['Inferno','Full-charge shots deal +1 damage',2,1,p=>p.m.dmg+=1],
